@@ -1,0 +1,14 @@
+-rootPath
+/home/leonidas/programming/qt projects/fn_service
+-cmake-output
+-output-file
+/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug/.qt_plugins/Qt6_QmlPlugins_Imports_appfn_service.cmake
+-importPath
+/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug/fn_service
+-importPath
+/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug
+-importPath
+/usr/lib/x86_64-linux-gnu/qt6/qml
+-qrcFiles
+/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug/.rcc/qmake_fn_service.qrc
+/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug/.rcc/appfn_service_raw_qml_0.qrc

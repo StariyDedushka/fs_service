@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/fn_service/">
+    <file alias="Main.qml">/home/leonidas/programming/qt projects/fn_service/Main.qml</file>
+  </qresource>
+</RCC>
+

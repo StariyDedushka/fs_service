@@ -1,0 +1,5 @@
+module fn_service
+typeinfo appfn_service.qmltypes
+prefer :/fn_service/
+Main 1.0 Main.qml
+
