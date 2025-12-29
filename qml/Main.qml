@@ -1,8 +1,82 @@
 import QtQuick
+import QtQuick.Controls
+import QtQml.Models
 
 Window {
-    width: 640
-    height: 480
+    id: main
+    width: 920
+    height: 680
+    minimumWidth: 480
+    minimumHeight: 360
     visible: true
-    title: qsTr("Hello World")
+    title: qsTr("FS Service")
+
+    TabBar {
+        id: topBar
+        CustomTabButton {
+            btnTextContent: "Главная"
+        }
+
+        CustomTabButton {
+            btnTextContent: "Журналы и графики"
+        }
+
+        CustomTabButton {
+            btnTextContent: "Отчеты"
+        }
+
+        CustomTabButton {
+            btnTextContent: "Помощь"
+        }
+    }
+
+    TableView {
+        id: tableLeft
+        model: ListModel {
+
+        }
+
+        delegate: Rectangle {
+            implicitHeight: 300
+            implicitWidth: 200
+            color: "#EEEEEE"
+            border.width: 1
+            border.color: "#DDDDDD"
+            radius: 15
+        }
+
+
+    }
+
+    SideBar {
+        id: sidebar
+
+    }
+
+    Button {
+        id: btnTest
+        text: "Pipiska"
+        flat: true
+        property color btnColor: "#FFFFFF"
+        background: Rectangle {
+            implicitWidth: 20
+            implicitHeight: 10
+            border.color: btnTest.down ? "#FFCCCC" : "CCCCCC"
+            color: btnTest.down ? "#CCCCCC" : "transparent"
+            border.width: 1
+            radius: 15
+
+
+
+        }
+
+        onClicked: {
+            color: Qt.darker(btnColor, 1.5)
+        }
+
+        x: parent.width / 2
+        y: parent.height / 2
+    }
+
+
 }

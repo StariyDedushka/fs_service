@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/fn_service">
-    <file alias="qmldir">/home/leonidas/programming/qt projects/fn_service/build/Qt_6_4_2-Debug/fn_service/qmldir</file>
-  </qresource>
-</RCC>
-
