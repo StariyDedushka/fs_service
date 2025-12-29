@@ -108,16 +108,17 @@ source_group("Source Files" FILES ${SOURCE_FILES})
 source_group("QML Files" FILES ${QML_FILES})
 source_group("Resources" FILES ${CMAKE_CURRENT_BINARY_DIR}/qml_resources.qrc)
 
+
 # Копируем QML файлы в директорию сборки для отладки
 # Эта команда позволит Qt Creator видеть QML файлы в build директории
-add_custom_command(TARGET appfs_service POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory
-        $<TARGET_FILE_DIR:appfs_service>/qml
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/qml
-	$<TARGET_FILE_DIR:appfs_service>/qml
-    COMMENT "Copying QML files to build directory"
-)
+# add_custom_command(TARGET appfs_service POST_BUILD
+#     COMMAND ${CMAKE_COMMAND} -E make_directory
+#         $<TARGET_FILE_DIR:appfs_service>/qml
+#     COMMAND ${CMAKE_COMMAND} -E copy_directory
+#         ${CMAKE_CURRENT_SOURCE_DIR}/qml
+# 	$<TARGET_FILE_DIR:appfs_service>/qml
+#     COMMENT "Copying QML files to build directory"
+# )
 
 
 # Устанавливаем каталоги для Qt Creator

@@ -1,9 +1,9 @@
 #include "graphics.h"
-#include "ui_grapthics.h"
+#include "ui_graphics.h"
 
-grapthics::grapthics(ExportDataFromBytes *exp,QWidget *parent) :
+Graphics::Graphics(ExportDataFromBytes *exp,QWidget *parent) :
   QWidget(parent),
-  ui(std::make_unique<Ui::grapthics>()),storage(DeviceInfoStorage::getInstanse()),expData(exp)
+  ui(std::make_unique<Ui::Graphics>()),storage(DeviceInfoStorage::getInstanse()),expData(exp)
 {
   ui->setupUi(this);
   UpperTempControlLine=new QCPItemLine (ui->graphicsView);
@@ -66,10 +66,10 @@ grapthics::grapthics(ExportDataFromBytes *exp,QWidget *parent) :
     }
 }
 
-grapthics::~grapthics(){}
+Graphics::~Graphics(){}
 
 
-void grapthics::drawGraph(){
+void Graphics::drawGraph(){
   QVector<double> iTemp;
   QVector<double> iHumid;
   QVector<double> eTemp;
@@ -122,7 +122,7 @@ void grapthics::drawGraph(){
   ui->graphicsView->replot();
 }
 
-void grapthics::on_inTemp_stateChanged(int arg1)
+void Graphics::on_inTemp_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(0)->setVisible(true);
@@ -135,7 +135,7 @@ void grapthics::on_inTemp_stateChanged(int arg1)
 }
 
 
-void grapthics::on_outTemp_stateChanged(int arg1)
+void Graphics::on_outTemp_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(1)->setVisible(true);
@@ -148,7 +148,7 @@ void grapthics::on_outTemp_stateChanged(int arg1)
 }
 
 
-void grapthics::on_iHumid_stateChanged(int arg1)
+void Graphics::on_iHumid_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(2)->setVisible(true);
@@ -161,7 +161,7 @@ void grapthics::on_iHumid_stateChanged(int arg1)
 }
 
 
-void grapthics::on_outHumid_stateChanged(int arg1)
+void Graphics::on_outHumid_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(3)->setVisible(true);
@@ -174,7 +174,7 @@ void grapthics::on_outHumid_stateChanged(int arg1)
 }
 
 
-void grapthics::on_partialPressure_stateChanged(int arg1)
+void Graphics::on_partialPressure_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(4)->setVisible(true);
@@ -187,7 +187,7 @@ void grapthics::on_partialPressure_stateChanged(int arg1)
 }
 
 
-void grapthics::on_dewPoint_stateChanged(int arg1)
+void Graphics::on_dewPoint_stateChanged(int arg1)
 {
   if(arg1==2){
       ui->graphicsView->graph(5)->setVisible(true);
@@ -200,23 +200,23 @@ void grapthics::on_dewPoint_stateChanged(int arg1)
 
 }
 
-void grapthics::on_pushButton_2_clicked()
+void Graphics::on_pushButton_2_clicked()
 {
   drawGraph();
 }
 
 
-void grapthics::on_comboBox_currentIndexChanged(int index)
+void Graphics::on_comboBox_currentIndexChanged(int index)
 {
   RangeInSeconds= ui->comboBox->itemText(index).toInt();
 }
 
-double grapthics::calculatePartialPressure(float Temp, float Humid){
+double Graphics::calculatePartialPressure(float Temp, float Humid){
   double saturationPressure= 6.1078 * std::pow(10, (7.5 * Temp) / (Temp + 237.3));
   return (Humid / 100.0) * saturationPressure;
 };
 
-double grapthics::calculateDewPoint(float temperature, float relativeHumidity) {
+double Graphics::calculateDewPoint(float temperature, float relativeHumidity) {
   const double a = 17.27;
   const double b = 237.7;
   double alpha = (a * temperature) / (b + temperature) + std::log(relativeHumidity / 100.0);
@@ -224,7 +224,7 @@ double grapthics::calculateDewPoint(float temperature, float relativeHumidity) {
   return dewPoint;
 }
 
-void grapthics::on_controlTemp_clicked(bool checked)
+void Graphics::on_controlTemp_clicked(bool checked)
 {
   QString model=storage.getModelDevice();
   int8_t iTempL=0;
@@ -259,7 +259,7 @@ void grapthics::on_controlTemp_clicked(bool checked)
 }
 
 
-void grapthics::on_controlHumid_clicked(bool checked)
+void Graphics::on_controlHumid_clicked(bool checked)
 {
   QString model=storage.getModelDevice();
   uint8_t iHumidL=0;
@@ -294,12 +294,12 @@ void grapthics::on_controlHumid_clicked(bool checked)
 }
 
 
-void grapthics::on_Print_clicked()
+void Graphics::on_Print_clicked()
 {
   print();
 }
 
-void grapthics::setupPrinter(QPrinter &printer, const QString &filePath)
+void Graphics::setupPrinter(QPrinter &printer, const QString &filePath)
 {
   printer.setOutputFileName(filePath);
   printer.setResolution(600);
@@ -307,7 +307,7 @@ void grapthics::setupPrinter(QPrinter &printer, const QString &filePath)
   printer.setFullPage(true);
 }
 
-void grapthics::setupPainter(QPainter &painter, QPrinter &printer)
+void Graphics::setupPainter(QPainter &painter, QPrinter &printer)
 {
   if (!painter.begin(&printer)) {
       qWarning() << "Failed to begin painting.";
@@ -315,7 +315,7 @@ void grapthics::setupPainter(QPainter &painter, QPrinter &printer)
     }
 }
 
-void grapthics::renderContent(QPainter &painter, QPrinter &printer)
+void Graphics::renderContent(QPainter &painter, QPrinter &printer)
 {
   QSize contentSize = this->ui->graphicsView->size();
   QRect pageRect = printer.pageRect();
@@ -351,7 +351,7 @@ void grapthics::renderContent(QPainter &painter, QPrinter &printer)
 }
 
 
-void grapthics::on_printToPdf_clicked()
+void Graphics::on_printToPdf_clicked()
 {
   QString filePath = QFileDialog::getSaveFileName(this, storage.getPdfPath(), "График_"+storage.getFromDateDB().date().toString("dd_MM_yy"), "*.pdf");
   if (filePath.isEmpty())
@@ -380,7 +380,7 @@ void grapthics::on_printToPdf_clicked()
   painter.end();
 }
 
-void grapthics::print()
+void Graphics::print()
 {
   QPrinter printer(QPrinter::HighResolution);
   printer.setOutputFormat(QPrinter::NativeFormat);
@@ -406,7 +406,7 @@ void grapthics::print()
 }
 
 
-void grapthics::on_controlTempOut_clicked(bool checked)
+void Graphics::on_controlTempOut_clicked(bool checked)
 {
   if(checked){
       auto Range=storage.getRangeFor211();
@@ -428,7 +428,7 @@ void grapthics::on_controlTempOut_clicked(bool checked)
 }
 
 
-void grapthics::on_controlHumidOut_clicked(bool checked)
+void Graphics::on_controlHumidOut_clicked(bool checked)
 {
   if(checked){
       auto Range=storage.getRangeFor211();

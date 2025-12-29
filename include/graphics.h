@@ -24,6 +24,9 @@ public:
 public slots:
   void drawGraph();
 
+signals:
+
+
 private slots:
 
   void on_inTemp_stateChanged(int arg1);

@@ -14,69 +14,95 @@ Window {
     TabBar {
         id: topBar
         CustomTabButton {
-            btnTextContent: "Главная"
+            btnTextContent: qsTr("Главная")
         }
 
         CustomTabButton {
-            btnTextContent: "Журналы и графики"
+            btnTextContent: qsTr("Журналы и графики")
         }
 
         CustomTabButton {
-            btnTextContent: "Отчеты"
+            btnTextContent: qsTr("Отчеты")
         }
 
         CustomTabButton {
-            btnTextContent: "Помощь"
+            btnTextContent: qsTr("Помощь")
         }
     }
 
-    TableView {
-        id: tableLeft
-        model: ListModel {
+    StackView {
+       id: mainView
+       width: parent.width
+       height: parent.height
+       anchors.centerIn: parent
 
-        }
+       Item {
+           id: tabMain
+           Rectangle {
+                id: mainBackground
 
-        delegate: Rectangle {
-            implicitHeight: 300
-            implicitWidth: 200
-            color: "#EEEEEE"
-            border.width: 1
-            border.color: "#DDDDDD"
-            radius: 15
-        }
+                TableView {
+                    id: tableLeft
+                    model: ListModel {
+
+                    }
+
+                    delegate: Rectangle {
+                        implicitHeight: 300
+                        implicitWidth: 200
+                        color: "#EEEEEE"
+                        border.width: 1
+                        border.color: "#DDDDDD"
+                        radius: 15
+                    }
 
 
+                }
+
+                SideBar {
+                    id: sidebar
+
+                }
+
+                Button {
+                    id: btnTest
+                    text: "TestButton"
+                    flat: true
+                    property color btnColor: "#FFFFFF"
+                    background: Rectangle {
+                        implicitWidth: 20
+                        implicitHeight: 10
+                        border.color: btnTest.down ? "#FFCCCC" : "CCCCCC"
+                        color: btnTest.down ? "#CCCCCC" : "transparent"
+                        border.width: 1
+                        radius: 15
+
+
+
+                    }
+
+                    onClicked: {
+                        color: Qt.darker(btnColor, 1.5)
+                    }
+
+                    x: parent.width / 2
+                    y: parent.height / 2
+                }
+
+            }
+       }
+       Item {
+           id: tabCharts
+
+       }
+
+       Item {
+           id: tabReports
+       }
+
+       Item {
+           id: tabHelp
+       }
     }
-
-    SideBar {
-        id: sidebar
-
-    }
-
-    Button {
-        id: btnTest
-        text: "Pipiska"
-        flat: true
-        property color btnColor: "#FFFFFF"
-        background: Rectangle {
-            implicitWidth: 20
-            implicitHeight: 10
-            border.color: btnTest.down ? "#FFCCCC" : "CCCCCC"
-            color: btnTest.down ? "#CCCCCC" : "transparent"
-            border.width: 1
-            radius: 15
-
-
-
-        }
-
-        onClicked: {
-            color: Qt.darker(btnColor, 1.5)
-        }
-
-        x: parent.width / 2
-        y: parent.height / 2
-    }
-
 
 }
