@@ -1,3 +1,4 @@
 build/
 *.user
-chartjs/node_modules
+include/
+resources/
