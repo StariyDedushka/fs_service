@@ -28,12 +28,6 @@ add_subdirectory(src/serial)
 # Создаем исполняемый файл
 add_executable(${PROJECT_NAME}
     src/main.cpp
-    src/mainwindow.cpp
-    src/mainwindow.h
-    src/dialog.cpp
-    src/dialog.h
-    src/users.cpp
-    src/users.h
     src/applicationcontext.cpp
     src/applicationcontext.h
     src/UI/ui.qrc
