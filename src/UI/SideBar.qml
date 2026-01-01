@@ -5,61 +5,116 @@ import QtQuick.Controls
 Rectangle {
     id: root
     color: "#BBBBBB"
+
     x: parent.width - (width + 30)
-    y: parent.height - (height + 40)
-    width: 70
+    y: parent.height + (height + 40)
+
+    width: expanded ? 250 : btnBurger.width + 20
     height: parent.height - 80
-    radius: 15
 
-    Image {
-        id: imgburger
-        source: "qrc:/resources/menu-burger.png"
-        y: 15
+    bottomLeftRadius: 15
+    topLeftRadius: 15
+
+    property bool expanded: true
+
+
+    // burger
+    StackedIconButton {
+        id: btnBurger
         anchors.horizontalCenter: parent.horizontalCenter
-        antialiasing: true
-        width: 50
-        height: 50
-    }
-
-    Button {
-        width: 50
-        height: 50
+        onClicked {
+            root.expanded: root.expanded ? false : true
+        }
 
         background: Image {
-            id: imgsave
-            source: "qrc:/resources/disk.png"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: imgburger.y + height + 15
-            width: parent.width
-            height: parent.height
+            source: "qrc:/resources/menu-burger.png"
         }
     }
 
-    Image {
-        id: imgload
-        source: "qrc:/resources/download.png"
+    // save
+    StackedIconButton {
+        id: btnSave
         anchors.horizontalCenter: parent.horizontalCenter
-        y: imgsave.y + height + 15
-        width: 50
-        height: 50
+
+        background: Image {
+            source: "qrc:/resources/save.png"
+        }
     }
 
-    Image {
-        id: imgjournal
-        source: "qrc:/resources/journal.png"
-        y: imgload.y + height + 15
+    // load
+    StackedIconButton {
+        id: btnLoad
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 50
-        height: 50
+
+        background: Image {
+            source: "qrc:/resources/load.png"
+        }
     }
 
-    Image {
-        id: imgstats
-        source: "qrc:/resources/stats.png"
-        y: imgjournal.y + height + 15
+    // journal
+    StackedIconButton {
+        id: btnJournal
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 50
-        height: 50
+
+        background: Image {
+            source: "qrc:/resources/journal.png"
+        }
+    }
+
+    // stats
+    StackedIconButton {
+        id: btnStats
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        background: Image {
+            source: "qrc:/resources/stats.png"
+        }
+    }
+
+    Item {
+        id: intervalsControls
+        anchors.right: parent.left
+        width: 150
+        height: 100
+        y: parent.height + height
+        visible: root.expanded
+
+        Rectangle {
+            id: period
+            width: 120
+            height: 25
+            anchors.top: parent
+            anchors.left: parent.left + 60
+            radius: 15
+            color: "#FFFFFF"
+
+            TextInput {
+                width: parent.width
+                displayText: qsTr("Период, минуты")
+                onTextEdited: textEdited()
+                anchors.centerIn: parent
+                visible: parent.visible
+            }
+        }
+
+        Rectangle {
+            id: delay
+            width: 120
+            height: 25
+            anchors.top: period.bottom
+            anchors.left: parent.left + 60
+            radius: 15
+            color: "#FFFFFF"
+            visible: root.expanded
+
+            TextInput {
+                width: parent.width
+                displayText: qsTr("Задержка, минуты")
+                onTextEdited: textEdited()
+                anchors.centerIn: parent
+                visible: parent.visible
+            }
+        }
     }
 
 }

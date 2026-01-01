@@ -1,0 +1,8 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="resources/">
+    <file>/home/leonidas/programming/qt projects/fs_service/resources/save.png</file>
+    <file>/home/leonidas/programming/qt projects/fs_service/resources/load.png</file>
+    <file>/home/leonidas/programming/qt projects/fs_service/resources/stats.png</file>
+    <file>/home/leonidas/programming/qt projects/fs_service/resources/journal.png</file>
+    <file>/home/leonidas/programming/qt projects/fs_service/resources/menu-burger.png</file>
+</qresource></RCC>

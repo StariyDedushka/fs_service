@@ -65,32 +65,50 @@ Window {
 
                 }
 
+                Item {
+                 id: saveLoadRow
+                 anchors.top: tableLeft
+                 x: 200
+
+
                 Button {
-                    id: btnTest
-                    text: "TestButton"
-                    flat: true
-                    property color btnColor: "#FFFFFF"
-                    background: Rectangle {
-                        implicitWidth: 20
-                        implicitHeight: 10
-                        border.color: btnTest.down ? "#FFCCCC" : "CCCCCC"
-                        color: btnTest.down ? "#CCCCCC" : "transparent"
-                        border.width: 1
-                        radius: 15
+                      id: btnLoad
+                      text: "Загрузить"
+                      flat: true
+                      x: parent.x
+                      y: parent.height / 2
 
+                      background: Rectangle {
+                          implicitWidth: 20
+                          implicitHeight: 10
+                          border.color: parent.down ? "#FFCCCC" : "CCCCCC"
+                          color: parent.down ? "#CCCCCC" : "transparent"
+                          border.width: 1
+                          radius: 15
 
-
-                    }
-
-                    onClicked: {
-                        color: Qt.darker(btnColor, 1.5)
-                    }
-
-                    x: parent.width / 2
-                    y: parent.height / 2
+                     }
                 }
 
+                Button {
+                      id: btnSave
+                      text: "Загрузить"
+                      flat: true
+                      x: parent.x
+                      y: parent.height / 2
+
+                      background: Rectangle {
+                          implicitWidth: 20
+                          implicitHeight: 10
+                          border.color: parent.down ? "#FFCCCC" : "CCCCCC"
+                          color: parent.down ? "#CCCCCC" : "transparent"
+                          border.width: 1
+                          radius: 15
+
+                     }
+
+              }
             }
+       }
        }
 
        // Страница с графиками и журналами
