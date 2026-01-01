@@ -32,5 +32,8 @@ private:
     std::shared_ptr<QObject> btn_tab_reports;
     std::shared_ptr<QObject> btn_tab_help;
 
+public:
+    ApplicationContext();
+    ~ApplicationContext();
 
 };
