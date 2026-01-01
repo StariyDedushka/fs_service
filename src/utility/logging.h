@@ -2,7 +2,7 @@
 #define LOGGING_H
 
 #include <QDir>
-#include <QMessageBox>
+// #include <QMessageBox>
 #include <QCoreApplication>
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/rotating_file_sink.h>

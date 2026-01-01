@@ -87,11 +87,13 @@ public:
   ~ DeviceInfoStorage();
 
 private:
-  DeviceInfoStorage();
+  DeviceInfoStorage() = default;
   DeviceInfoStorage(const DeviceInfoStorage&)=delete;
   DeviceInfoStorage& operator=(const DeviceInfoStorage)=delete;
+
   //========================================================================
-  bool controllSettings[9]{false};
+
+  bool controlSettings[9]{false};
   bool isInSensor=true;
   float temperature=0.0;
   float humids=0.0;

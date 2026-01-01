@@ -25,7 +25,6 @@ add_subdirectory(src/UI)
 add_subdirectory(src/utility)
 add_subdirectory(src/serial)
 
-
 # Создаем исполняемый файл
 add_executable(${PROJECT_NAME}
     src/main.cpp
@@ -37,7 +36,8 @@ add_executable(${PROJECT_NAME}
     src/users.h
     src/applicationcontext.cpp
     src/applicationcontext.h
-    ${CMAKE_CURRENT_BINARY_DIR}/src/UI/ui.qrc
+    src/UI/ui.qrc
+    src/UI/icons.qrc
 )
 
 
@@ -72,6 +72,10 @@ source_group("Source Files" FILES
     src/dialog.cpp
     src/users.cpp
     src/applicationcontext.cpp
+)
+
+source_group("QML files" FILES
+    src/UI/*.qml
 )
 
 # Для отладки: выводим информацию о путях
