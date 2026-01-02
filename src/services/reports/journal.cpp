@@ -1,7 +1,7 @@
 #include "journal.h"
 
 Journal::Journal(const QString &location, const QString &organization, const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp)
-  : location(location), organization(organization), responsiblePerson(responsiblePerson),storage(DeviceInfoStorage::getInstanse()),entries(exp)
+  : location(location), organization(organization), responsiblePerson(responsiblePerson),storage(DeviceInfoStorage::getInstance()),entries(exp)
 {
   QString innerSensor="Внутренний датчик";
   QString externalSensor="Внешний датчик";

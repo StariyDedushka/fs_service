@@ -8,11 +8,12 @@
 #include <QLocale>
 #include <QTextStream>
 #include <QDesktopServices>
-#include <vector>
-#include <algorithm>
+// #include <vector>
+// #include <algorithm>
 #include "logging.h"
 #include "globaldefines.h"
-#include "serialportmanager.h"
+// #include "serialportmanager.h"
+#include "deviceinfostorage.h"
 
 
 class ExportCSV: public QObject

@@ -1,10 +1,10 @@
 # Сначала создаем список QML файлов
 set(QML_FILES
-    StackedIconButton.qml
-    CustomTabButton.qml
-    Main.qml
-    SideBar.qml
-    temp_humidity.js
+    qml/StackedIconButton.qml
+    qml/CustomTabButton.qml
+    qml/Main.qml
+    qml/SideBar.qml
+    scripts/temp_humidity.js
 )
 
 set(ICON_FILES
@@ -15,8 +15,7 @@ set(ICON_FILES
     ${CMAKE_SOURCE_DIR}/resources/menu-burger.png
 )
 
-message("The icon files are located in ${ICON_PREFIX}")
-message("Icon files detected ${ICON_FILES}")
+message("Icon files located ${ICON_FILES}")
 
 # Динамическое создание QRC для .qml файлов
 set(QRC_CONTENT "<!DOCTYPE RCC><RCC version=\"1.0\"><qresource prefix=\"/\">")
@@ -45,28 +44,22 @@ set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
 # Записываем QRC файл
 file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc ${QRC_CONTENT})
 # Создаем библиотеку UI
-add_library(UI_lib STATIC)
+add_library(ui SHARED)
 
 # Добавляем QRC ресурсы к библиотеке
-qt6_add_resources(UI_lib "ui_resources"
+qt6_add_resources(ui "ui_resources"
     ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc
     ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc
 )
 
 # Устанавливаем свойства библиотеки
-target_include_directories(UI_lib
+target_include_directories(ui
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(UI_lib
+target_link_libraries(ui
     PRIVATE
-    Qt6::Core
+    # Qt6::Core
     Qt6::Quick
 )
-
-
-# Копируем QML файлы в бинарную директорию для сборки
-# foreach(qml_file ${QML_FILES})
-#     configure_file(${qml_file} ${CMAKE_CURRENT_BINARY_DIR}/${qml_file} COPYONLY)
-# endforeach()

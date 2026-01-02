@@ -1,0 +1,22 @@
+add_library(serial STATIC
+    serialportmanager.cpp
+    serialportmanager.h
+    exportdatafrombytes.cpp
+    exportdatafrombytes.h
+)
+
+target_include_directories(serial
+    PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    # Где главный проект будет искать заголовки библиотеки
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    # Где внешние проекты будут искать заголовки этой библиотеки
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
+target_link_libraries(serial
+    PUBLIC
+    Qt6::SerialPort
+    storage
+    utils
+)

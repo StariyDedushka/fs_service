@@ -1,42 +1,52 @@
 #include "deviceinfostorage.h"
 
 
-DeviceInfoStorage&  DeviceInfoStorage::getInstanse(){
-  static DeviceInfoStorage instanse;
-  return instanse;
+DeviceInfoStorage&  DeviceInfoStorage::getInstance(){
+  static DeviceInfoStorage instance;
+  return instance;
 } ;
 
 //==================getters==================
 QString DeviceInfoStorage::getModelDevice(){
   return ModelDevice;
 };
+
 QByteArray DeviceInfoStorage::getDeviceInfo(){
   return deviceInfo;
 };
+
 QDateTime DeviceInfoStorage::getDateTime(){
   return dataTime;
 };
+
 QString DeviceInfoStorage::getFwVersion(){
   return fwVersion;
 };
+
 QString DeviceInfoStorage::getSnDevice(){
   return snDevice;
 };
+
 float DeviceInfoStorage::getTemperature(){
   return temperature;
 };
+
 float DeviceInfoStorage::getHumid(){
   return humids;
 };
+
 uint8_t DeviceInfoStorage::getVolumeLevel(){
   return VolumeLevel;
 };
+
 QDate DeviceInfoStorage::getVerificationDate(){
   return VerificationDate;
 };
+
 uint32_t DeviceInfoStorage::getBlockSizeValue(){
   return BlockSizeValue;
 };
+
 uint8_t DeviceInfoStorage::getRangeValue(){
   return RangeValue;
 };

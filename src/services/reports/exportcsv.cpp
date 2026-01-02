@@ -1,7 +1,7 @@
 #include "exportcsv.h"
 
 
-ExportCSV::ExportCSV():storage(DeviceInfoStorage::getInstanse()){
+ExportCSV::ExportCSV():storage(DeviceInfoStorage::getInstance()){
   FromDb=storage.getFromDateDB();
   ToDb=storage.getToDateDB();
 };
@@ -37,7 +37,7 @@ uint16_t ExportCSV::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlen
 
 void ExportCSV::startExportProcess(){
   defaultFileAddr=storage.getCsvPath()+"/TMFC_"+storage.getModelDevice()+storage.getFromDateDB().toString("_dd_MM_yyyy_hh_mm")+"_"+storage.getToDateDB().toString("dd_MM_yyyy_hh_mm")+".csv";
-  Logging::logInfo("CSV full file path "+defaultFileAddr.toStdString());
+  Logger::logInfo("CSV full file path "+defaultFileAddr.toStdString());
   //qDebug()<<defaultFileAddr;
 
   QFile f(defaultFileAddr);

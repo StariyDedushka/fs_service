@@ -16,24 +16,25 @@ find_package(spdlog
     NO_DEFAULT_PATH
 )
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Core PrintSupport Sql SerialPort)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Core PrintSupport Sql SerialPort Gui)
 
 qt_standard_project_setup()
 
-add_subdirectory(src/reports)
-add_subdirectory(src/UI)
-add_subdirectory(src/utility)
-add_subdirectory(src/serial)
+add_subdirectory(src/utils)
+add_subdirectory(src/core)
+add_subdirectory(src/services)
+add_subdirectory(src/services/serial)
+add_subdirectory(src/services/reports)
+add_subdirectory(src/services/storage)
+add_subdirectory(src/ui)
+
 
 # Создаем исполняемый файл
 add_executable(${PROJECT_NAME}
-    src/main.cpp
-    src/applicationcontext.cpp
-    src/applicationcontext.h
-    src/UI/ui.qrc
-    src/UI/icons.qrc
+    src/core/main.cpp
+    src/ui/ui.qrc
+    src/ui/icons.qrc
 )
-
 
 # Устанавливаем свойства для правильной работы в Qt Creator
 set_target_properties(${PROJECT_NAME} PROPERTIES
@@ -46,49 +47,30 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
-    reports_lib
-    utility_lib
-    serial_lib
-    ui_lib
-    Qt6::Core
+    services
+    core
+    # utility
+    ui
 )
 
-source_group("Header Files" FILES
-    src/mainwindow.h
-    src/dialog.h
-    src/users.h
-    src/applicationcontext.h
+# Из-за проблем с путями в Qt6 нужно явно указать эти пути для некоторых модулей
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${Qt6Core_INCLUDE_DIRS}
+    ${Qt6Gui_INCLUDE_DIRS}
+    ${Qt6PrintSupport_INCLUDE_DIRS}
+    ${Qt6SerialPort_INCLUDE_DIRS}
 )
 
-source_group("Source Files" FILES
-    src/main.cpp
-    src/mainwindow.cpp
-    src/dialog.cpp
-    src/users.cpp
-    src/applicationcontext.cpp
-)
 
-source_group("QML files" FILES
-    src/UI/*.qml
-)
+# source_group("QML files" FILES
+#     src/ui/*.qml
+# )
 
 # Для отладки: выводим информацию о путях
 message(STATUS "Binary dir: ${CMAKE_CURRENT_BINARY_DIR}")
 message(STATUS "Source dir: ${CMAKE_CURRENT_SOURCE_DIR}")
 
-# Группировка файлов в IDE
-# source_group("Header Files" FILES ${HEADER_FILES})
-# source_group("Source Files" FILES ${SOURCE_FILES})
-# source_group("QML Files" FILES ${QML_FILES})
 
 # Копирование INI файла
 configure_file(FS_Service.ini ${CMAKE_CURRENT_BINARY_DIR}/FS_Service.ini COPYONLY)
 
-# Копирование ресурсов
-file(COPY resources DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
-
-# Устанавливаем каталоги для Qt Creator
-set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_GLOBAL_SOURCE_DIRS
-    "src"
-    "include"
-)

@@ -1,7 +1,0 @@
-<!DOCTYPE RCC><RCC version="1.0"><qresource prefix="/">
-    <file>StackedIconButton.qml</file>
-    <file>CustomTabButton.qml</file>
-    <file>Main.qml</file>
-    <file>SideBar.qml</file>
-    <file>temp_humidity.js</file>
-</qresource></RCC>

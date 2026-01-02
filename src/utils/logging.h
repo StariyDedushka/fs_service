@@ -7,7 +7,7 @@
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 
-class Logging
+class Logger
 {
 public:
   static void logInfo(const std::string& message);
@@ -15,8 +15,8 @@ public:
   static void logWarning(const std::string& message);
 
 private:
- static std::shared_ptr<spdlog::logger>getLogger();
- static std::shared_ptr<spdlog::logger>logger;
+ static std::shared_ptr<spdlog::logger> getLogger();
+ static std::shared_ptr<spdlog::logger> logger;
 };
 
 #endif // LOGGING_H

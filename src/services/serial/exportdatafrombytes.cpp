@@ -1,6 +1,6 @@
 #include "exportdatafrombytes.h"
 
-ExportDataFromBytes::ExportDataFromBytes():storage(DeviceInfoStorage::getInstanse()){}
+ExportDataFromBytes::ExportDataFromBytes():storage(DeviceInfoStorage::getInstance()){}
 
 
 uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter){

@@ -2,6 +2,7 @@
 #define JOURNAL_H
 
 #include <QObject>
+// приставки QtGui и QtPrintSupport по какой-то причине обязательны, видимо моя проблема с поиском путей в инсталляции
 #include <QPdfWriter>
 #include <QTextDocument>
 #include <QTextCursor>

@@ -2,9 +2,9 @@
 
 
 // Инициализация статического члена класса
-std::shared_ptr<spdlog::logger> Logging::logger = nullptr;
+std::shared_ptr<spdlog::logger> Logger::logger = nullptr;
 
-std::shared_ptr<spdlog::logger> Logging::getLogger() {
+std::shared_ptr<spdlog::logger> Logger::getLogger() {
     if (!logger) {
 
         QString logDirPath = QCoreApplication::applicationDirPath() + "/logs";
@@ -25,14 +25,14 @@ std::shared_ptr<spdlog::logger> Logging::getLogger() {
     return logger;
 }
 
-void Logging::logInfo(const std::string &message) {
+void Logger::logInfo(const std::string &message) {
     getLogger()->info(message);
 }
 
-void Logging::logError(const std::string &message) {
+void Logger::logError(const std::string &message) {
     getLogger()->error(message);
 }
 
-void Logging::logWarning(const std::string &message) {
+void Logger::logWarning(const std::string &message) {
     getLogger()->warn(message);
 }

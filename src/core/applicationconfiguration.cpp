@@ -1,12 +1,12 @@
 #include "applicationconfiguration.h"
 
 
-ApplicationConfiguration::ApplicationConfiguration():storage(DeviceInfoStorage::getInstanse())
+ApplicationConfiguration::ApplicationConfiguration():storage(DeviceInfoStorage::getInstance())
 {   
   QFile file("FS_Service.ini");
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
       qDebug() << "Unable to open the file!";
-      Logging::logInfo("Unable to open the file!");
+      Logger::logInfo("Unable to open the file!");
     }
 
   QString fileContent;
@@ -24,7 +24,7 @@ ApplicationConfiguration::ApplicationConfiguration():storage(DeviceInfoStorage::
   QFile outFile("temp.ini");
   if (!outFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
       qDebug() << "Unable to open the file for writing!";
-      Logging::logInfo("Unable to open the file for writing!");
+      Logger::logInfo("Unable to open the file for writing!");
     }
 
   QTextStream out(&outFile);
@@ -38,38 +38,38 @@ ApplicationConfiguration::ApplicationConfiguration():storage(DeviceInfoStorage::
 
   //AdobePath=settings2->value("eARPath.text").toString();
   AdobePath=QString::fromStdString(ini["General"]["eARPath.text"]);
-  Logging::logInfo("AdobePath " +AdobePath.toStdString());
+  Logger::logInfo("AdobePath " +AdobePath.toStdString());
   qDebug()<<"AdobePath"<<AdobePath;
 
   //DBasePath=settings2->value("eDataDir.text").toString();
   DBasePath=QString::fromStdString(ini["General"]["eDataDir.text"]);
-  Logging::logInfo("DBasePath "+DBasePath.toStdString());
+  Logger::logInfo("DBasePath "+DBasePath.toStdString());
   storage.setDataBasePath(DBasePath);
   qDebug()<<"DBasePath"<<DBasePath;
 
  // CsvPath=settings2->value("eXlsxDir.text").toString();
   CsvPath=QString::fromStdString(ini["General"]["eXlsxDir.text"]);
-  Logging::logInfo("CsvPath "+CsvPath.toStdString());
+  Logger::logInfo("CsvPath "+CsvPath.toStdString());
   storage.setCsvPath(CsvPath);
   qDebug()<<"CsvPath"<<CsvPath;
 
  // PdfPath=settings2->value("ePdfDir.text").toString();
   PdfPath=QString::fromStdString(ini["General"]["ePdfDir.text"]);
-  Logging::logInfo("PdfPath "+PdfPath.toStdString());
+  Logger::logInfo("PdfPath "+PdfPath.toStdString());
   storage.setPdfPath(PdfPath);
   qDebug()<<"PdfPath"<<PdfPath;
 
 
   ResPerson= QString::fromStdString(ini["General"]["eRespPersonN.text"]);
-  Logging::logInfo("RespPerson "+ResPerson.toStdString());
+  Logger::logInfo("RespPerson "+ResPerson.toStdString());
   qDebug()<<ResPerson;
 
   CompanyN= QString::fromStdString(ini["General"]["eCompanyN.text"]);
-  Logging::logInfo("CompanyN "+CompanyN.toStdString());
+  Logger::logInfo("CompanyN "+CompanyN.toStdString());
   qDebug()<<CompanyN;
 
   CityN=QString::fromStdString(ini["General"]["eTHLocationN.text"]);
-  Logging::logInfo("CityN "+CityN.toStdString());
+  Logger::logInfo("CityN "+CityN.toStdString());
   qDebug()<<CityN;
 }
 

@@ -3,7 +3,7 @@
 #include <QDebug>//for debug
 
 
-SerialPortManager::SerialPortManager():serial(new QSerialPort(this)),storage(DeviceInfoStorage::getInstanse())
+SerialPortManager::SerialPortManager():serial(new QSerialPort(this)),storage(DeviceInfoStorage::getInstance())
 {
   //setting port to default for 101/211 TMFC
   serial->setBaudRate(QSerialPort::Baud9600);
@@ -57,13 +57,13 @@ bool SerialPortManager::askSerialPort()
 
       if(deviceName != DEV_1XX && deviceName != DEV_2XX){
           qDebug()<<serial->portName()<<" no get correct answer not given\n";
-          Logging::logWarning(serial->portName().toStdString()+" no get correct answer not given");
+          Logger::logWarning(serial->portName().toStdString()+" no get correct answer not given");
           closeSerialPort();
           return false;
         }
       else{
           qDebug()<<"hello "<<deviceName<<"\n";
-          Logging::logInfo(serial->portName().toStdString()+" connected device "+deviceName.toStdString());
+          Logger::logInfo(serial->portName().toStdString()+" connected device "+deviceName.toStdString());
           QString PortName=serial->portName();
           QString numberPort="";
 
@@ -90,7 +90,7 @@ void SerialPortManager::auto_search_com_ports(){
             };
         }
     }
-  Logging::logWarning("No one devices in the system not given correct answer");
+  Logger::logWarning("No one devices in the system not given correct answer");
 };
 
 //connect button on manual connection section
@@ -101,7 +101,7 @@ void SerialPortManager::manualPortConnect(){
         }
       else{
           qDebug()<<"can't open port\n";
-          Logging::logWarning("Manual chosed port is not response");
+          Logger::logWarning("Manual chosed port is not response");
         }
     }
 };
@@ -109,7 +109,7 @@ void SerialPortManager::manualPortConnect(){
 void SerialPortManager::closeSerialPort(){
   if (serial->isOpen()){
       qDebug()<<serial->portName()<<" serial was closed\n";
-      Logging::logInfo(serial->portName().toStdString()+" was closed");
+      Logger::logInfo(serial->portName().toStdString()+" was closed");
       serial->close();
       statusUpdate(false);
     }
@@ -120,11 +120,11 @@ void SerialPortManager::writeData(const QByteArray &data){
   const qint64 written = serial->write(data);//maybe we can use less capacity value
   if (written == data.size()) {
       qDebug()<<written<<" bytes was written";
-      Logging::logInfo(QString::number(written).toStdString()+" bytes written to port");
+      Logger::logInfo(QString::number(written).toStdString()+" bytes written to port");
     } else {
       qDebug()<<"Failed to write all data to port %1.\n"
                 "Error: "<<serial->errorString()<<"\n";
-      Logging::logError("Failed to write all data to"+serial->portName().toStdString()+"Error: "+serial->errorString().toStdString());
+      Logger::logError("Failed to write all data to"+serial->portName().toStdString()+"Error: "+serial->errorString().toStdString());
     }
 };
 
@@ -146,7 +146,7 @@ void SerialPortManager::readFwVersion(){
       //----------------update
 
       if(receivedData.size()==5){
-          for(const char& it:qAsConst(receivedData)){
+          for(const char& it:std::as_const(receivedData)){
               fwVersion+=QString::number(it);
             }
           storage.setFwVersion(fwVersion);
@@ -155,13 +155,13 @@ void SerialPortManager::readFwVersion(){
       else{
           if(repeatTimes<10){
               qDebug()<<"fw getting fail, repeat";
-              Logging::logWarning("fw getting fail, repeat for get");
+              Logger::logWarning("fw getting fail, repeat for get");
               receivedData.clear();
               ++repeatTimes;
               delay(500);
               readFwVersion();
             }else{
-              Logging::logWarning("fw getting fail, tryed 10 times");
+              Logger::logWarning("fw getting fail, tryed 10 times");
             }
         }
       qDebug()<<"fw: "<<fwVersion;
@@ -246,11 +246,11 @@ void SerialPortManager::readDateTimeFromDevice(){
           if(repeatTimes<10){
               delay(500);
               qDebug()<<"Read divice datetime fail, repeat";
-              Logging::logWarning("Read divice datetime fail, repeat to read");
+              Logger::logWarning("Read divice datetime fail, repeat to read");
               ++repeatTimes;
               readDateTimeFromDevice();
             }else{
-              Logging::logError("Read divice datetime fail, tryed more 10 times");
+              Logger::logError("Read divice datetime fail, tryed more 10 times");
             }
         }
 
@@ -346,17 +346,17 @@ void SerialPortManager::getTempHumid(){
           storage.setTemperature(temp*0.1);
           storage.setHumid(humid*0.1);
           qDebug()<<"temp: "<<temp*0.1<<"humid"<<humid*0.1;
-          Logging::logInfo("temp: "+QString::number(temp*0.1).toStdString()+", humid: "+QString::number(humid*0.1).toStdString());
+          Logger::logInfo("temp: "+QString::number(temp*0.1).toStdString()+", humid: "+QString::number(humid*0.1).toStdString());
           repeatTimes=0;
         }else{
           if(repeatTimes<10){
               delay(500);
-              Logging::logInfo("tempHumid getting fail,repeat to get");
+              Logger::logInfo("tempHumid getting fail,repeat to get");
               qDebug()<<"tempHumid getting fail,repeat";
               ++repeatTimes;
               getTempHumid();
             }else{
-              Logging::logError("tempHumid getting fail,tryed more 10 times");
+              Logger::logError("tempHumid getting fail,tryed more 10 times");
             }
         }
     }
@@ -533,12 +533,12 @@ void SerialPortManager::getVerificationDate(){
   VerificationDate.setDate(year.toInt(), mounth.toInt(),day.toInt());
   if(!VerificationDate.isValid()||VerificationDate.isNull()){
       qDebug()<<"no valid ver date, getted "<<deviceInfo;
-      Logging::logError("no valid ver date, getted "+deviceInfo.toStdString());
+      Logger::logError("no valid ver date, getted "+deviceInfo.toStdString());
       // askSerialPort(); without repeat request, healfing in future
     }
   storage.setVerificationDate(VerificationDate);
   qDebug()<<"VerificationDate "<<VerificationDate.toString("dd.MM.yyyy");
-  Logging::logInfo("VerificationDate "+VerificationDate.toString("dd.MM.yyyy").toStdString());
+  Logger::logInfo("VerificationDate "+VerificationDate.toString("dd.MM.yyyy").toStdString());
 };
 
 //write new current verification date to device
@@ -561,7 +561,7 @@ void SerialPortManager::setVerificationDate(){
   //delay(500);
   storage.setVerificationDate(VerificationDate);
   qDebug()<<"new verification date setted";
-  Logging::logWarning("new verification date setted");
+  Logger::logWarning("new verification date setted");
   emit verificationDateRecorded();
 };
 
@@ -596,7 +596,7 @@ void SerialPortManager::setHighBaudRate(){
       delay(800);
       serial->setBaudRate(b);
       qDebug()<<"speed is setted: "<<serial->baudRate();
-      Logging::logInfo("speed is setted: "+QString::number(serial->baudRate()).toStdString());
+      Logger::logInfo("speed is setted: "+QString::number(serial->baudRate()).toStdString());
     }
 };
 

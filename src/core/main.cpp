@@ -1,11 +1,6 @@
-#include "mainwindow.h"
-#include "dialog.h"
-#include "exportcsv.h"
-#include "exportdatafrombytes.h"
-#include "applicationconfiguration.h"
-#include "users.h"
-#include <QApplication>
+#include "applicationcontext.h"
 #include <QDir>
+#include <QApplication>
 
 
 bool enableMainFunctionality = true;
@@ -17,6 +12,7 @@ int main(int argc, char *argv[])
   dir.mkpath(".");
 
   QApplication a(argc, argv);
+  ApplicationContext appContext;
 
   QCommandLineParser parser;
   parser.setApplicationDescription("The application for download and parse data from 102/212 TMFC devices.");
@@ -44,7 +40,7 @@ int main(int argc, char *argv[])
         }
     } else {
       qDebug() << "Version parameter not specified.";
-      Logging::logInfo("Version parameter not specified.");
+      Logger::logInfo("Version parameter not specified.");
     }
 
   if (parser.isSet(setupOption)) {
@@ -54,12 +50,6 @@ int main(int argc, char *argv[])
     }
 
 
-  ExportDataFromBytes parsedData;
-  SerialPortManager SerialPM;
-  ApplicationConfiguration appConfig;
-  Users us(appConfig);
-  MainWindow w(&us,&SerialPM,&parsedData,&appConfig);
-  w.show();
 
   return a.exec();
 }
