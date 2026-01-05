@@ -5,8 +5,9 @@
 #include <QByteArray>
 #include <QObject>
 #include <QVector>
+#include <QDateTime>
 
-#include "deviceinfostorage.h"
+class DeviceInfoStorage;
 
 class ExportDataFromBytes: public QObject
 {

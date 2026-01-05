@@ -1,16 +1,19 @@
 #include <QtCore>
 #include <QtQmlCore/QtQmlCore>
-#include "exportdatafrombytes.h"
-#include "serialportmanager.h"
-#include "exportcsv.h"
-#include "journal.h"
-#include "applicationconfiguration.h"
 
 /**
  * @brief The ApplicationContext class manages instances of objects
  * @details This class manages the lifetime and interaction of all the business logic in the application. It's main purpose is to allow easy
  * connections for communication within business logic
  */
+
+class ExportDataFromBytes;
+class SerialPortManager;
+class ExportCSV;
+class Journal;
+class ApplicationConfiguration;
+class DeviceInfoStorage;
+class Logger;
 
 class ApplicationContext : public QObject {
 

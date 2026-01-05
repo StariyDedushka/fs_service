@@ -17,6 +17,7 @@ target_include_directories(serial
 target_link_libraries(serial
     PUBLIC
     Qt6::SerialPort
+    PRIVATE
     storage
     utils
 )

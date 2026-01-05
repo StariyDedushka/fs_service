@@ -1,8 +1,26 @@
 add_library(core STATIC
-    applicationcontext.cpp
-    applicationcontext.h
-    applicationconfiguration.cpp
-    applicationconfiguration.h
+    # Application
+    application/applicationcontext.cpp
+    application/applicationcontext.h
+    application/applicationconfiguration.cpp
+    application/applicationconfiguration.h
+    application/qmlengine.cpp
+    application/qmlengine.h
+
+    # ViewModels
+    viewmodels/viewmodelbase.cpp
+    viewmodels/viewmodelbase.h
+    viewmodels/mainviewmodel.cpp
+    viewmodels/mainviewmodel.h
+    viewmodels/deviceviewmodel.cpp
+    viewmodels/deviceviewmodel.h
+    viewmodels/journalviewmodel.cpp
+    viewmodels/journalviewmodel.h
+
+    # Navigation
+    navigation/navigationcontroller.cpp
+    navigation/navigationcontroller.h
+
     main.cpp
     ini.h
 )
@@ -21,6 +39,7 @@ target_include_directories(core
 target_link_libraries(core
     PUBLIC
     Qt6::Core
+    PRIVATE
     serial
     reports
     storage

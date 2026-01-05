@@ -15,6 +15,5 @@ target_include_directories(storage
 target_link_libraries(storage
     PRIVATE
     Qt6::Core
-    PRIVATE
     utils
 )

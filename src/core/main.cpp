@@ -1,10 +1,11 @@
-#include "applicationcontext.h"
+#include "application/applicationcontext.h"
 #include <QDir>
 #include <QApplication>
-
+#include "logging.h"
 
 bool enableMainFunctionality = true;
 bool enableSaveToDb=false;
+class Logger;
 
 int main(int argc, char *argv[])
 {

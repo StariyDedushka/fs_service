@@ -10,11 +10,11 @@ set(CMAKE_PREFIX_PATH ${QT_PATH})
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
 
-find_package(spdlog
-    NAMES spdlog
-    PATHS ${CMAKE_SOURCE_DIR}/include/spdlog/build
-    NO_DEFAULT_PATH
-)
+# find_package(spdlog
+#     NAMES spdlog
+#     PATHS ${CMAKE_SOURCE_DIR}/include/spdlog/build
+#     NO_DEFAULT_PATH
+# )
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Core PrintSupport Sql SerialPort Gui)
 
@@ -49,7 +49,7 @@ target_link_libraries(${PROJECT_NAME}
     PRIVATE
     services
     core
-    # utility
+    utils
     ui
 )
 
@@ -60,15 +60,6 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${Qt6PrintSupport_INCLUDE_DIRS}
     ${Qt6SerialPort_INCLUDE_DIRS}
 )
-
-
-# source_group("QML files" FILES
-#     src/ui/*.qml
-# )
-
-# Для отладки: выводим информацию о путях
-message(STATUS "Binary dir: ${CMAKE_CURRENT_BINARY_DIR}")
-message(STATUS "Source dir: ${CMAKE_CURRENT_SOURCE_DIR}")
 
 
 # Копирование INI файла

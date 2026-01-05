@@ -1,4 +1,5 @@
 #include "exportdatafrombytes.h"
+#include "deviceinfostorage.h"
 
 ExportDataFromBytes::ExportDataFromBytes():storage(DeviceInfoStorage::getInstance()){}
 
