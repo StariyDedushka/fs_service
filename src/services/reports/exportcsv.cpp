@@ -1,9 +1,10 @@
 #include "exportcsv.h"
 
 
-ExportCSV::ExportCSV():storage(DeviceInfoStorage::getInstance()){
-  FromDb=storage.getFromDateDB();
-  ToDb=storage.getToDateDB();
+ExportCSV::ExportCSV()
+    : storage(*DeviceInfoStorage::instance()){
+        FromDb=storage.getFromDateDB();
+        ToDb=storage.getToDateDB();
 };
 
 /**

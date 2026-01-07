@@ -3,7 +3,9 @@
 #include <QDebug>//for debug
 
 
-SerialPortManager::SerialPortManager():serial(new QSerialPort(this)),storage(DeviceInfoStorage::getInstance())
+SerialPortManager::SerialPortManager()
+    : serial(new QSerialPort(this))
+    , storage(*DeviceInfoStorage::instance())
 {
   //setting port to default for 101/211 TMFC
   serial->setBaudRate(QSerialPort::Baud9600);

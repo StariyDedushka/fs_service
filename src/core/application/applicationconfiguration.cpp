@@ -1,7 +1,8 @@
 #include "applicationconfiguration.h"
 
 
-ApplicationConfiguration::ApplicationConfiguration():storage(DeviceInfoStorage::getInstance())
+ApplicationConfiguration::ApplicationConfiguration()
+    : storage(*DeviceInfoStorage::instance())
 {   
   QFile file("FS_Service.ini");
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {

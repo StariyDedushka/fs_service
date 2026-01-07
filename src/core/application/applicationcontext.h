@@ -1,5 +1,6 @@
 #include <QtCore>
 #include <QtQmlCore/QtQmlCore>
+#include <QQmlApplicationEngine>
 
 /**
  * @brief The ApplicationContext class manages instances of objects
@@ -18,44 +19,60 @@ class Logger;
 class ApplicationContext : public QObject {
 
     Q_OBJECT
-    Q_PROPERTY(ApplicationConfiguration *config READ config CONSTANT)
-    Q_PROPERTY(Logger *logger READ logger CONSTANT)
-    Q_PROPERTY(DeviceInfoStorage *deviceInfo READ deviceInfo CONSTANT)
+    // Q_PROPERTY(ApplicationConfiguration *config READ config CONSTANT)
+    // Q_PROPERTY(Logger *logger READ logger CONSTANT)
+    // Q_PROPERTY(DeviceInfoStorage *deviceInfo READ deviceInfo CONSTANT)
 
-private:
+public:
+    ApplicationContext();
+    ~ApplicationContext();
+    /**
+     * @brief registerContextToQml
+     * @details registers this class in the QML engine for it to be available from the QML files
+     * @param QML engine to register this class in
+     * @param context object to register in the QML engine
+     */
+    void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
 
     /**
      * @brief config getter
      * @return managed pointer to ApplicationConfiguration service class
      */
-    ApplicationConfiguration *config() const { return configObj.get(); }
+    ApplicationConfiguration *config() const { return configPtr.get(); }
+
+    /**
+     * @brief ExportCSV getter
+     * @return managed pointer to ExportSCV service class
+     */
+
+    ExportCSV *csvExporter() const { return csvExporterPtr.get(); }
 
     /**
      * @brief logger getter
      * @return managed pointer to Logger service class
      */
 
-    Logger *logger() const { return loggerObj.get(); }
+    Logger *logger() const { return loggerPtr.get(); }
 
     /**
      * @brief device info storage getter
-     * @return managed pointer to DeviceInfoStorage service class
+     * @return unmanaged pointer to DeviceInfoStorage service class
      */
-    DeviceInfoStorage *deviceInfo() const { return deviceInfoObj.get(); }
+    DeviceInfoStorage *deviceInfo() const { return deviceInfoPtr; }
 
+    /**
+     * @brief device info storage getter
+     * @return unmanaged pointer to DeviceInfoStorage service class
+     */
+    SerialPortManager *serialManager() const { return serialManagerPtr.get(); }
+
+private:
     // singleton services
-    std::unique_ptr<DeviceInfoStorage> deviceInfoObj;
-    std::unique_ptr<ApplicationConfiguration> configObj;
-    std::unique_ptr<Logger> loggerObj;
+    DeviceInfoStorage *deviceInfoPtr;
+    std::unique_ptr<ApplicationConfiguration> configPtr;
+    std::unique_ptr<Logger> loggerPtr;
+    std::unique_ptr<ExportCSV> csvExporterPtr;
+    std::unique_ptr<SerialPortManager> serialManagerPtr;
 
-    Q_INVOKABLE Journal *createJournal();
-    Q_INVOKABLE ExportCSV *createCsvExporter();
-    Q_INVOKABLE SerialPortManager *createSerialManager();
-    Q_INVOKABLE ExportDataFromBytes *createBinaryExporter();
-
-public:
-    ApplicationContext();
-    ~ApplicationContext();
-    void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
 
 };

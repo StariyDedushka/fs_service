@@ -16,6 +16,8 @@ add_library(core STATIC
     viewmodels/deviceviewmodel.h
     viewmodels/journalviewmodel.cpp
     viewmodels/journalviewmodel.h
+    viewmodels/tablemodel.cpp
+    viewmodels/tablemodel.h
 
     # Navigation
     navigation/navigationcontroller.cpp
@@ -39,6 +41,7 @@ target_include_directories(core
 target_link_libraries(core
     PUBLIC
     Qt6::Core
+    Qt6::Qml
     PRIVATE
     serial
     reports

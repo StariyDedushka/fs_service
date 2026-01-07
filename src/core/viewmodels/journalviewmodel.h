@@ -1,0 +1,5 @@
+#ifndef JOURNALVIEWMODEL_H
+#define JOURNALVIEWMODEL_H
+
+
+#endif

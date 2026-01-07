@@ -12,7 +12,7 @@ class DeviceInfoStorage: public QObject
 public:
 
     ~DeviceInfoStorage() = default;
-    static DeviceInfoStorage& getInstance();
+    static DeviceInfoStorage* instance();
     /**
      * @brief Getters for retrieving stored variables.
      *
@@ -92,6 +92,7 @@ private:
 
     //========================================================================
 
+    static DeviceInfoStorage *instancePtr;
     bool controlSettings[9]{false};
     bool isInSensor=true;
     float temperature=0.0;
