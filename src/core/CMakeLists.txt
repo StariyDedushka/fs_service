@@ -38,6 +38,7 @@ target_include_directories(core
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
+
 target_link_libraries(core
     PUBLIC
     Qt6::Core

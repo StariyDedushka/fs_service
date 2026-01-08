@@ -16,8 +16,8 @@ int main(int argc, char *argv[])
   dir.mkpath(".");
 
   QApplication a(argc, argv);
-  QQmlApplicationEngine engine;
   ApplicationContext appContext;
+  QQmlApplicationEngine engine;
   appContext.registerContextToQml(engine, appContext);
 
   QCommandLineParser parser;

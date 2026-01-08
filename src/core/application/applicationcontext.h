@@ -15,6 +15,7 @@ class Journal;
 class ApplicationConfiguration;
 class DeviceInfoStorage;
 class Logger;
+class TableModel;
 
 class ApplicationContext : public QObject {
 
@@ -66,6 +67,12 @@ public:
      */
     SerialPortManager *serialManager() const { return serialManagerPtr.get(); }
 
+    /**
+     * @brief setProperty
+     * @details sets a custom property in the QML engine. Allows to interact with a model from QML
+     */
+    void initializeQmlTypes();
+
 private:
     // singleton services
     DeviceInfoStorage *deviceInfoPtr;
@@ -73,6 +80,7 @@ private:
     std::unique_ptr<Logger> loggerPtr;
     std::unique_ptr<ExportCSV> csvExporterPtr;
     std::unique_ptr<SerialPortManager> serialManagerPtr;
+    QQmlApplicationEngine *m_engine;
 
 
 };

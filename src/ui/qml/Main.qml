@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import fs_service.ViewModels 1.0
 
 Window {
     id: main
@@ -10,6 +11,8 @@ Window {
     minimumHeight: 360
     visible: true
     title: qsTr("FS Service")
+
+
 
     Rectangle {
         anchors.fill: parent
@@ -87,20 +90,41 @@ Window {
                                 anchors.fill: parent
                                 anchors.margins: 10
 
-                                model: ListModel {
-                                    ListElement { name: "Устройство 1"; value: "100" }
-                                    ListElement { name: "Устройство 2"; value: "200" }
-                                    ListElement { name: "Устройство 3"; value: "300" }
+                                // model: ListModel {
+                                //     ListElement { name: "Устройство 1"; value: "100" }
+                                //     ListElement { name: "Устройство 2"; value: "200" }
+                                //     ListElement { name: "Устройство 3"; value: "300" }
+                                // }
+                                model: TableModel {
+                                    id: tableLeftModel
                                 }
 
+    Component.onCompleted: {
+            console.log("=== DEBUG MODEL ===");
+            console.log("Model type:", typeof tableLeftModel);
+            console.log("Model object:", tableLeftModel);
+            console.log("Model count:", tableLeftModel.count);
+            console.log("Model methods:", Object.keys(tableLeftModel));
+
+            // Проверяем, есть ли данные
+            if (tableLeftModel && tableLeftModel.rowCount) {
+                console.log("rowCount:", tableLeftModel.rowCount());
+                console.log("columnCount:", tableLeftModel.columnCount());
+            }
+
+            // Проверяем TableView
+            console.log("TableView model:", tableLeft.model);
+            console.log("TableView count:", tableLeft.count);
+        }
+
+
                                 delegate: Rectangle {
-                                    width: tableLeft.width
-                                    height: 40
+                                    implicitWidth: tableLeft.width / tableLeftModel.columnCount()
+                                    implicitHeight: 40
                                     color: index % 2 === 0 ? "#FFFFFF" : "#F5F5F5"
                                     border.width: 1
                                     border.color: "#DDDDDD"
                                     radius: 5
-
                                     Row {
                                         anchors.fill: parent
                                         anchors.margins: 5
@@ -108,13 +132,13 @@ Window {
 
                                         Text {
                                             text: name
-                                            width: parent.width * 0.7
+                                            width: parent.width * 2
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
 
                                         Text {
                                             text: value
-                                            width: parent.width * 0.3
+                                            width: parent.width * 1
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
                                     }

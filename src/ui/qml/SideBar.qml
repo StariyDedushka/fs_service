@@ -23,7 +23,8 @@ Rectangle {
         id: buttonColumn
         anchors.top: parent.top
         anchors.topMargin: 20
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.right: parent.right
+        anchors.rightMargin: 25
         spacing: 15
 
         // burger
