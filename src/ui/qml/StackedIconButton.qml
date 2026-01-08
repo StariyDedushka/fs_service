@@ -1,14 +1,32 @@
 import QtQuick
 import QtQuick.Controls
 
-Button {
-    required property StackedIconButton topNeighbor
-    y: topNeighbor ? topNeighbor.y + height + 15 : parent + 15
+Rectangle {
+    id: control
+    width: 60
+    height: 60
+    color: "transparent"
+    property alias source: icon.source
 
-    background: Image {
-        required property string source
-        width: parent.width
-        height: parent.height
-        anchors.horizontalCenter: parent.horizontalCenter
+    // Исправлено позиционирование
+    property Item topNeighbor: null
+    anchors.top: topNeighbor ? topNeighbor.bottom : parent.top
+    anchors.topMargin: topNeighbor ? 15 : 20
+    anchors.horizontalCenter: parent.horizontalCenter
+
+    Image {
+        id: icon
+        anchors.centerIn: parent
+        width: 32
+        height: 32
+        sourceSize.width: 32
+        sourceSize.height: 32
     }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: control.clicked()
+    }
+
+    signal clicked()
 }

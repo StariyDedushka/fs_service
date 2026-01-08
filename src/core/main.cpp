@@ -4,8 +4,11 @@
 #include "logging.h"
 
 bool enableMainFunctionality = true;
-bool enableSaveToDb=false;
+bool enableSaveToDb = false;
+
 class Logger;
+class ApplicationContext;
+
 
 int main(int argc, char *argv[])
 {
@@ -13,19 +16,21 @@ int main(int argc, char *argv[])
   dir.mkpath(".");
 
   QApplication a(argc, argv);
+  QQmlApplicationEngine engine;
   ApplicationContext appContext;
+  appContext.registerContextToQml(engine, appContext);
 
   QCommandLineParser parser;
-  parser.setApplicationDescription("The application for download and parse data from 102/212 TMFC devices.");
+  parser.setApplicationDescription("The application for downloading and parsing data from 102/212 TMFC devices.");
   parser.addHelpOption();
 
-  QCommandLineOption versionOption("version", "Set the version for on/off save to data base Sql lite", "V02.28.8R5");
+  QCommandLineOption versionOption("version", "Set the version to turn saving to database on/off ", "V02.28.8R5");
   parser.addOption(versionOption);
 
-  QCommandLineOption setupOption("setup", "Run program with all functional");
+  QCommandLineOption setupOption("setup", "Run program with full functionality");
   parser.addOption(setupOption);
 
-  QCommandLineOption reportOption("report", "Run program with only report function");
+  QCommandLineOption reportOption("report", "Run program with only the report function");
   parser.addOption(reportOption);
 
   parser.process(a);
@@ -34,7 +39,7 @@ int main(int argc, char *argv[])
       QString versionValue = parser.value(versionOption);
       qDebug() << "Version specified:" << versionValue;
       //here we check version
-      if(versionValue=="V02.28.8R5"){
+      if(versionValue == "V02.28.8R5"){
           enableSaveToDb=false;
         }else{
           enableSaveToDb=true;

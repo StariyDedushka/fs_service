@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-// import QtQml.Models
+import QtQuick.Layouts
 
 Window {
     id: main
@@ -11,121 +11,225 @@ Window {
     visible: true
     title: qsTr("FS Service")
 
-    TabBar {
-        id: topBar
-        CustomTabButton {
-            btnTextContent: qsTr("Главная")
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: "#f0f0f0"
 
-        CustomTabButton {
-            btnTextContent: qsTr("Журналы и графики")
-        }
+        // Верхняя панель с вкладками
+        TabBar {
+            id: topBar
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 40
 
-        CustomTabButton {
-            btnTextContent: qsTr("Отчеты")
-        }
-
-        CustomTabButton {
-            btnTextContent: qsTr("Помощь")
-        }
-    }
-
-    StackView {
-       id: mainView
-       width: parent.width
-       height: parent.height
-       anchors.centerIn: parent
-
-       // Главная страница с таблицами вывода устройства
-       Item {
-           id: tabMain
-           Rectangle {
-                id: mainBackground
-
-                TableView {
-                    id: tableLeft
-                    model: ListModel {
-
-                    }
-
-                    delegate: Rectangle {
-                        implicitHeight: 300
-                        implicitWidth: 200
-                        color: "#EEEEEE"
-                        border.width: 1
-                        border.color: "#DDDDDD"
-                        radius: 15
-                    }
-
-
-                }
-
-                SideBar {
-                    id: sidebar
-
-                }
-
-                Item {
-                 id: saveLoadRow
-                 anchors.top: tableLeft
-                 x: 200
-
-
-                Button {
-                      id: btnLoad
-                      text: "Загрузить"
-                      flat: true
-                      x: parent.x
-                      y: parent.height / 2
-
-                      background: Rectangle {
-                          implicitWidth: 20
-                          implicitHeight: 10
-                          border.color: parent.down ? "#FFCCCC" : "CCCCCC"
-                          color: parent.down ? "#CCCCCC" : "transparent"
-                          border.width: 1
-                          radius: 15
-
-                     }
-                }
-
-                Button {
-                      id: btnSave
-                      text: "Загрузить"
-                      flat: true
-                      x: parent.x
-                      y: parent.height / 2
-
-                      background: Rectangle {
-                          implicitWidth: 20
-                          implicitHeight: 10
-                          border.color: parent.down ? "#FFCCCC" : "CCCCCC"
-                          color: parent.down ? "#CCCCCC" : "transparent"
-                          border.width: 1
-                          radius: 15
-
-                     }
-
-              }
+            CustomTabButton {
+                btnTextContent: qsTr("Главная")
+                onClicked: loadPage(0)
             }
-       }
-       }
 
-       // Страница с графиками и журналами
-       Item {
-           id: tabCharts
+            CustomTabButton {
+                btnTextContent: qsTr("Журналы и графики")
+                onClicked: loadPage(1)
+            }
 
-       }
+            CustomTabButton {
+                btnTextContent: qsTr("Отчеты")
+                onClicked: loadPage(2)
+            }
 
-       // Страница с отчётами
-       Item {
-           id: tabReports
-       }
+            CustomTabButton {
+                btnTextContent: qsTr("Помощь")
+                onClicked: loadPage(3)
+            }
+        }
 
-       // Страница помощи
-       Item {
-           id: tabHelp
-       }
+        // StackView для переключения страниц
+        StackView {
+            id: stackView
+            anchors.top: topBar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+
+            initialItem: mainPage
+
+            // Страница 1: Главная
+            Component {
+                id: mainPage
+                Item {
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#bbbbbb"
+
+                        // Сайдбар справа (только на главной странице)
+                        SideBar {
+                            id: sidebar
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                        }
+
+                        // Основная область контента (слева от сайдбара)
+                        Rectangle {
+                            id: mainContent
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.right: sidebar.left
+                            anchors.margins: 10
+                            color: "#EEEEEE"
+                            radius: 10
+
+                            // Таблица
+                            TableView {
+                                id: tableLeft
+                                anchors.fill: parent
+                                anchors.margins: 10
+
+                                model: ListModel {
+                                    ListElement { name: "Устройство 1"; value: "100" }
+                                    ListElement { name: "Устройство 2"; value: "200" }
+                                    ListElement { name: "Устройство 3"; value: "300" }
+                                }
+
+                                delegate: Rectangle {
+                                    width: tableLeft.width
+                                    height: 40
+                                    color: index % 2 === 0 ? "#FFFFFF" : "#F5F5F5"
+                                    border.width: 1
+                                    border.color: "#DDDDDD"
+                                    radius: 5
+
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: 5
+                                        spacing: 10
+
+                                        Text {
+                                            text: name
+                                            width: parent.width * 0.7
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+
+                                        Text {
+                                            text: value
+                                            width: parent.width * 0.3
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Кнопки загрузки/сохранения
+                            Row {
+                                id: saveLoadRow
+                                anchors.bottom: parent.bottom
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottomMargin: 20
+                                spacing: 20
+
+                                Button {
+                                    id: btnLoad
+                                    text: "Загрузить"
+                                    width: 100
+                                    height: 40
+
+                                    background: Rectangle {
+                                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                                        border.color: "#CCCCCC"
+                                        border.width: 1
+                                        radius: 15
+                                    }
+                                }
+
+                                Button {
+                                    id: btnSave
+                                    text: "Сохранить"
+                                    width: 100
+                                    height: 40
+
+                                    background: Rectangle {
+                                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                                        border.color: "#CCCCCC"
+                                        border.width: 1
+                                        radius: 15
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Страница 2: Журналы и графики
+            Component {
+                id: chartsPage
+                Item {
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#d4edda"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Журналы и графики"
+                            font.pixelSize: 24
+                        }
+                    }
+                }
+            }
+
+            // Страница 3: Отчеты
+            Component {
+                id: reportsPage
+                Item {
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#d1ecf1"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Отчеты"
+                            font.pixelSize: 24
+                        }
+                    }
+                }
+            }
+
+            // Страница 4: Помощь
+            Component {
+                id: helpPage
+                Item {
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#fff3cd"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Помощь"
+                            font.pixelSize: 24
+                        }
+                    }
+                }
+            }
+        }
     }
 
+    // Функция для переключения страниц
+    function loadPage(pageIndex) {
+        switch(pageIndex) {
+            case 0:
+                stackView.replace(mainPage);
+                break;
+            case 1:
+                stackView.replace(chartsPage);
+                break;
+            case 2:
+                stackView.replace(reportsPage);
+                break;
+            case 3:
+                stackView.replace(helpPage);
+                break;
+        }
+    }
 }
