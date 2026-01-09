@@ -23,6 +23,7 @@ foreach(file ${QML_FILES})
     set(QRC_CONTENT "${QRC_CONTENT}\n    <file>${file}</file>")
 endforeach()
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>icons.qrc</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/colorize.frag.qsb</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
 set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
 
@@ -62,5 +63,6 @@ target_include_directories(ui
 target_link_libraries(ui
     PRIVATE
     # Qt6::Core
+    Qt6::Quick
     Qt6::Quick
 )

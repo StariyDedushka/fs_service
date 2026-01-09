@@ -84,13 +84,42 @@ Window {
                             color: "#EEEEEE"
                             radius: 10
 
+                            // заголовок таблицы 1
+                            // Rectangle {
+                            //     id: headerTableLeft
+                            //     width: 400
+                            //     anchors.left: parent.left
+                            //     anchors.top: parent.top
+                            //     anchors.margins: 10
+                            //     height: 40
+                            //     topLeftRadius: 15
+                            //     topRightRadius: 15
+
+                            //     Row {
+                            //         Text {
+                            //             text: qsTr("Интервал")
+                            //         }
+
+                            //         Text {
+                            //             text: qsTr("Температура, *C")
+                            //         }
+
+                            //         Text {
+                            //             text: qsTr("Погрешность")
+                            //         }
+
+                            //         Text {
+                            //             text: qsTr("Тип погрешности")
+                            //         }
+                            //     }
+                            // }
                             // Таблица 1
                             TableView {
                                 id: tableLeft
                                 anchors.left: parent.left
                                 anchors.top: parent.top
-                                anchors.bottom: saveLoadRow.top
                                 anchors.margins: 10
+                                height: 400
                                 width: 400
 
                                 model: TableModelIntervals {
@@ -127,9 +156,9 @@ Window {
                                 id: tableRight
                                 anchors.left: tableLeft.right
                                 anchors.top: parent.top
-                                anchors.bottom: saveLoadRow.top
                                 anchors.margins: 10
                                 width: 200
+                                height: 400
 
                                 model: TableModelViolations {
                                     id: tableRightModel
@@ -160,9 +189,10 @@ Window {
                             // Кнопки загрузки/сохранения
                             Row {
                                 id: saveLoadRow
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottomMargin: 20
+                                width: tableLeft.width
+                                anchors.horizontalCenter: tableLeft.horizontalCenter
+                                anchors.top: tableLeft.bottom
+                                anchors.topMargin: 40
                                 spacing: 20
 
                                 Button {

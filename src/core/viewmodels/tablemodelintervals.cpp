@@ -5,6 +5,8 @@
 TableModelIntervals::TableModelIntervals(QObject *parent)
     : QAbstractTableModel(parent)
 {
+
+    createHeader();
     for(int i = 0; i < 10; i++) {
         RowData data;
         data.interval = QString::number(i * 5);
@@ -15,6 +17,15 @@ TableModelIntervals::TableModelIntervals(QObject *parent)
     }
 
     qDebug() << "[TableModelIntervals] Создан, строк:" << m_data.size();
+}
+
+void TableModelIntervals::createHeader() {
+    RowData header;
+    header.interval = "Интервал, сек.";
+    header.temperature = "Температура, °С";
+    header.error = "Допуск, мин.";
+    header.errorType = "Тип допуска";
+    m_data.append(header);
 }
 
 int TableModelIntervals::rowCount(const QModelIndex &parent) const

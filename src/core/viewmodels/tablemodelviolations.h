@@ -27,6 +27,11 @@ public:
     explicit TableModelViolations(QObject *parent = nullptr);
 
     /**
+     * @brief fill out the table header
+     */
+    void createHeader();
+
+    /**
      * @brief number of rows
      * @param model index parent, unused
      * @return number of rows

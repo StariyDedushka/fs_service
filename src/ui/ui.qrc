@@ -5,4 +5,5 @@
     <file>qml/SideBar.qml</file>
     <file>scripts/temp_humidity.js</file>
     <file>icons.qrc</file>
+    <file>shaders/colorize.frag.qsb</file>
 </qresource></RCC>

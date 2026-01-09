@@ -22,9 +22,34 @@ Rectangle {
         sourceSize.height: parent.height
     }
 
+    ShaderEffect {
+        id: shader
+        anchors.fill: icon
+        property variant source: icon
+        property color newColor: "white"
+        property real alphaThreshold: 0.01
+        property vector4d colorUniform: Qt.vector4d(
+               newColor.r,
+               newColor.g,
+               newColor.b,
+               newColor.a
+           )
+
+       property real thresholdUniform: alphaThreshold
+
+        fragmentShader: "qrc:/shaders/colorize.frag.qsb"
+    }
+
     MouseArea {
         anchors.fill: parent
         onClicked: control.clicked()
+        hoverEnabled: true
+        onEntered: {
+            shader.newColor = "#CCCCCC"
+        }
+        onExited: {
+            shader.newColor = "#FFFFFF"
+        }
     }
 
     signal clicked()

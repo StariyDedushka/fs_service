@@ -5,6 +5,7 @@
 TableModelViolations::TableModelViolations(QObject *parent)
     : QAbstractTableModel(parent)
 {
+    createHeader();
     for(int i = 0; i < 10; i++) {
         RowData data;
         data.counted = QString::number(i * 5);
@@ -13,6 +14,13 @@ TableModelViolations::TableModelViolations(QObject *parent)
     }
 
     qDebug() << "[TableModelViolations] Создан, строк:" << m_data.size();
+}
+
+void TableModelViolations::createHeader() {
+    RowData header;
+    header.counted = "Зачтено";
+    header.total = "Всего";
+    m_data.append(header);
 }
 
 int TableModelViolations::rowCount(const QModelIndex &parent) const
