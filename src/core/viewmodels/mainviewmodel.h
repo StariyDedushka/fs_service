@@ -5,6 +5,7 @@
 #include <QtCore>
 #include "viewmodelbase.h"
 #include "tablemodelintervals.h"
+#include "tablemodelviolations.h"
 
 class MainViewModel : public ViewModelBase {
     Q_OBJECT
@@ -61,8 +62,8 @@ public:
     void sidePanel_freq_edited();
 
 private:
-    TableModelIntervals table_left;
-    TableModelIntervals table_right;
+    TableModelIntervals table_intervals;
+    TableModelViolations table_violations;
     QVariant m_tableData;
     bool m_expanded;
 
