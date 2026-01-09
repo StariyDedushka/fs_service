@@ -84,44 +84,23 @@ Window {
                             color: "#EEEEEE"
                             radius: 10
 
-                            // Таблица
+                            // Таблица 1
                             TableView {
                                 id: tableLeft
-                                anchors.fill: parent
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.bottom: saveLoadRow.top
                                 anchors.margins: 10
+                                width: 400
 
-                                // model: ListModel {
-                                //     ListElement { name: "Устройство 1"; value: "100" }
-                                //     ListElement { name: "Устройство 2"; value: "200" }
-                                //     ListElement { name: "Устройство 3"; value: "300" }
-                                // }
-                                model: TableModel {
+                                model: TableModelIntervals {
                                     id: tableLeftModel
                                 }
-
-    Component.onCompleted: {
-            console.log("=== DEBUG MODEL ===");
-            console.log("Model type:", typeof tableLeftModel);
-            console.log("Model object:", tableLeftModel);
-            console.log("Model count:", tableLeftModel.count);
-            console.log("Model methods:", Object.keys(tableLeftModel));
-
-            // Проверяем, есть ли данные
-            if (tableLeftModel && tableLeftModel.rowCount) {
-                console.log("rowCount:", tableLeftModel.rowCount());
-                console.log("columnCount:", tableLeftModel.columnCount());
-            }
-
-            // Проверяем TableView
-            console.log("TableView model:", tableLeft.model);
-            console.log("TableView count:", tableLeft.count);
-        }
-
 
                                 delegate: Rectangle {
                                     implicitWidth: tableLeft.width / tableLeftModel.columnCount()
                                     implicitHeight: 40
-                                    color: index % 2 === 0 ? "#FFFFFF" : "#F5F5F5"
+                                    color: (row % 2) === 0 ? "#FFFFFF" : "#F5F5F5"
                                     border.width: 1
                                     border.color: "#DDDDDD"
                                     radius: 5
@@ -131,16 +110,49 @@ Window {
                                         spacing: 10
 
                                         Text {
-                                            text: name
-                                            width: parent.width * 2
-                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width * 0.2
+
+                                            text: column === 0 ? interval :
+                                                    column === 1 ? temperature :
+                                                    column === 2 ? error :
+                                                    column === 3 ? errorType : ""
+                                            }
                                         }
 
+                                    }
+                                }
+
+                            // Таблица 2
+                            TableView {
+                                id: tableRight
+                                anchors.left: tableLeft.right
+                                anchors.top: parent.top
+                                anchors.bottom: saveLoadRow.top
+                                anchors.margins: 10
+                                width: 200
+
+                                model: TableModelViolations {
+                                    id: tableRightModel
+                                }
+
+                                delegate: Rectangle {
+                                    implicitWidth: tableRight.width / tableRightModel.columnCount()
+                                    implicitHeight: 40
+                                    color: (row % 2) === 0 ? "#FFFFFF" : "#F5F5F5"
+                                    border.width: 1
+                                    border.color: "#DDDDDD"
+                                    radius: 5
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: 5
+                                        spacing: 10
+
                                         Text {
-                                            text: value
                                             width: parent.width * 1
-                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: column === 0 ? counted :
+                                                    column === 1 ? total : ""
                                         }
+
                                     }
                                 }
                             }

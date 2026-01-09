@@ -15,7 +15,7 @@ class Journal;
 class ApplicationConfiguration;
 class DeviceInfoStorage;
 class Logger;
-class TableModel;
+class TableModelIntervals;
 
 class ApplicationContext : public QObject {
 

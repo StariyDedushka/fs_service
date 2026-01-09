@@ -5,7 +5,7 @@
 #include <QVector>
 #include <QHash>
 
-class TableModel : public QAbstractTableModel
+class TableModelViolations : public QAbstractTableModel
 {
     Q_OBJECT
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
@@ -13,22 +13,20 @@ class TableModel : public QAbstractTableModel
 public:
     // Роли для QML
     enum CustomRoles {
-        NameRole = Qt::UserRole + 1,    // Доступ как model.name
-        ValueRole = Qt::UserRole + 2,   // Доступ как model.value
-        DisplayRole = Qt::DisplayRole   // Для TableView
+        CountedRole = Qt::UserRole + 1,    // Доступ как model.interval
+        TotalRole = Qt::UserRole + 2,   // Доступ как model.temperature
+        DisplayRole = Qt::DisplayRole,   // Для TableView
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModel(QObject *parent = nullptr);
+    explicit TableModelViolations(QObject *parent = nullptr);
 
-    // Обязательные методы QAbstractTableModel
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    // QML-доступные методы
-    Q_INVOKABLE void addItem(const QString &name, const QString &value);
+    Q_INVOKABLE void addItem(const QString &counted, const QString &total);
     Q_INVOKABLE void removeItem(int index);
     Q_INVOKABLE void clear();
     Q_INVOKABLE QVariant get(int row, const QString &roleName) const;
@@ -39,8 +37,10 @@ signals:
 
 private:
     struct RowData {
-        QString name;
-        QString value;
+        QString counted;
+        QString total;
     };
+
+
     QVector<RowData> m_data;
 };

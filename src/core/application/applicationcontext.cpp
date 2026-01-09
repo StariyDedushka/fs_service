@@ -4,7 +4,8 @@
 #include "exportcsv.h"
 #include "logging.h"
 #include "applicationconfiguration.h"
-#include "viewmodels/tablemodel.h"
+#include "viewmodels/tablemodelintervals.h"
+#include "viewmodels/tablemodelviolations.h"
 
 ApplicationContext::ApplicationContext() {
     loggerPtr = std::make_unique<Logger>();
@@ -27,6 +28,7 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 }
 
 void ApplicationContext::initializeQmlTypes() {
-    qmlRegisterType<TableModel>("fs_service.ViewModels", 1, 0, "TableModel");
+    qmlRegisterType<TableModelIntervals>("fs_service.ViewModels", 1, 0, "TableModelIntervals");
+    qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
 }
 

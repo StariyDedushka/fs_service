@@ -16,8 +16,10 @@ add_library(core STATIC
     viewmodels/deviceviewmodel.h
     viewmodels/journalviewmodel.cpp
     viewmodels/journalviewmodel.h
-    viewmodels/tablemodel.cpp
-    viewmodels/tablemodel.h
+    viewmodels/tablemodelintervals.cpp
+    viewmodels/tablemodelintervals.h
+    viewmodels/tablemodelviolations.cpp
+    viewmodels/tablemodelviolations.h
 
     # Navigation
     navigation/navigationcontroller.cpp

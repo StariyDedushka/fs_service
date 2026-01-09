@@ -4,7 +4,7 @@ import QtQuick.Controls
 Rectangle {
     id: root
     color: "#aaaaaa"
-    width: expanded ? 250 : 50
+    width: expanded ? 250 : 75
     height: parent.height
 
     anchors.right: parent.right
@@ -24,7 +24,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.topMargin: 20
         anchors.right: parent.right
-        anchors.rightMargin: 25
+        anchors.rightMargin: 10
         spacing: 15
 
         // burger
@@ -33,8 +33,6 @@ Rectangle {
             source: "qrc:/resources/menu-burger.png"
             onClicked: {
                 root.expanded = !root.expanded
-                console.log("btn burger clicked!")
-                console.log("expanded?", root.expanded)
             }
         }
 
@@ -42,28 +40,28 @@ Rectangle {
         StackedIconButton {
             id: btnSave
             source: "qrc:/resources/save.png"
-            topNeighbor: btnBurger
+            // topNeighbor: btnBurger
         }
 
         // load
         StackedIconButton {
             id: btnLoad
             source: "qrc:/resources/load.png"
-            topNeighbor: btnSave
+            // topNeighbor: btnSave
         }
 
         // journal
         StackedIconButton {
             id: btnJournal
             source: "qrc:/resources/journal.png"
-            topNeighbor: btnLoad
+            // topNeighbor: btnLoad
         }
 
         // stats
         StackedIconButton {
             id: btnStats
             source: "qrc:/resources/stats.png"
-            topNeighbor: btnJournal
+            // topNeighbor: btnJournal
         }
     }
 

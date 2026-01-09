@@ -4,7 +4,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtCore>
 #include "viewmodelbase.h"
-#include "tablemodel.h"
+#include "tablemodelintervals.h"
 
 class MainViewModel : public ViewModelBase {
     Q_OBJECT
@@ -61,8 +61,8 @@ public:
     void sidePanel_freq_edited();
 
 private:
-    TableModel table_left;
-    TableModel table_right;
+    TableModelIntervals table_left;
+    TableModelIntervals table_right;
     QVariant m_tableData;
     bool m_expanded;
 
