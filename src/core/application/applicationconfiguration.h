@@ -62,7 +62,7 @@ public:
   QString getCityN();
 
 private:
-  std::unique_ptr<QSettings> settings = std::make_unique<QSettings>("FS_Service.ini", QSettings::IniFormat);
+  std::unique_ptr<QSettings> settings  =  std::make_unique<QSettings>("FS_Service.ini", QSettings::IniFormat);
   DeviceInfoStorage &storage;
   QString AdobePath;
   QString DBasePath;

@@ -18,7 +18,7 @@ set(ICON_FILES
 message("Icon files located ${ICON_FILES}")
 
 # Динамическое создание QRC для .qml файлов
-set(QRC_CONTENT "<!DOCTYPE RCC><RCC version=\"1.0\"><qresource prefix=\"/\">")
+set(QRC_CONTENT "<!DOCTYPE RCC><RCC version = \"1.0\"><qresource prefix = \"/\">")
 foreach(file ${QML_FILES})
     set(QRC_CONTENT "${QRC_CONTENT}\n    <file>${file}</file>")
 endforeach()
@@ -34,10 +34,10 @@ file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc ${QRC_CONTENT})
 
 
 # Динамическое создание QRC для иконок
-set(QRC_CONTENT "<!DOCTYPE RCC><RCC version=\"1.0\">")
-set(QRC_CONTENT "${QRC_CONTENT}\n<qresource prefix=\"/\">")
+set(QRC_CONTENT "<!DOCTYPE RCC><RCC version = \"1.0\">")
+set(QRC_CONTENT "${QRC_CONTENT}\n<qresource prefix = \"/\">")
 foreach(file ${ICON_FILES})
-    set(QRC_CONTENT "${QRC_CONTENT}\n    <file alias=\"resources/${file}\">${file}</file>")
+    set(QRC_CONTENT "${QRC_CONTENT}\n    <file alias = \"resources/${file}\">${file}</file>")
 endforeach()
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
 set(QRC_CONTENT "${QRC_CONTENT}</RCC>")

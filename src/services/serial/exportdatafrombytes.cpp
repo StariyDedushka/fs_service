@@ -6,14 +6,14 @@ ExportDataFromBytes::ExportDataFromBytes()
 
 
 uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter){
-  uint16_t value=0;
-  for(int i=0;i<bitlengh;++i){
-      uint32_t byteIndex = (startBit+i)/8+iter;
-      uint8_t bitIndex = 7-((startBit+i)%8);
-      value<<=1;
-      value|=data[byteIndex]>>bitIndex & 0x01;
+  uint16_t value = 0;
+  for(int i = 0;i<bitlengh; +  + i){
+      uint32_t byteIndex  =  (startBit + i)/8 + iter;
+      uint8_t bitIndex  =  7-((startBit + i)%8);
+      value<< = 1;
+      value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit+=bitlengh;
+  startBit +  = bitlengh;
   return value;
 };
 
@@ -21,99 +21,99 @@ uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint
 void ExportDataFromBytes::ExportServiceAndDataPoints(){
   storageParsedData.clear();
   //copy data from storage class
-  QByteArray data = storage.getDataBlock();
+  QByteArray data  =  storage.getDataBlock();
 
   //parse date from first Service data block(count days sinse 01.01.2015)
-  uint8_t from=21;
-  uint16_t DaysAfter2015=exportBits(data,from,16,0);
+  uint8_t from = 21;
+  uint16_t DaysAfter2015 = exportBits(data,from,16,0);
 
   QDate start(2015,1,1);
-  QDate target= start.addDays(DaysAfter2015);
+  QDate target =  start.addDays(DaysAfter2015);
 
   //for add minutes every loop
   QTime time(0,0,0);
-  QTime n_time= time;
+  QTime n_time =  time;
 
-  startDateTime=storage.getFromDateDB();
-  endDateTime=storage.getToDateDB();
+  startDateTime = storage.getFromDateDB();
+  endDateTime = storage.getToDateDB();
 
-  uint32_t count_db=0;
+  uint32_t count_db = 0;
 
-  bool* arr=storage.getControlSettings();
+  bool* arr = storage.getControlSettings();
 
   //parse setted range control temp and humid
-  for(uint8_t it=1;it<=9;++it){
-      if(it<=4){
+  for(uint8_t it = 1;it< = 9; +  + it){
+      if(it< = 4){
           if(arr[it]&&!startTempAverage){
-              startTempAverage=it;
+              startTempAverage = it;
             }
           if(arr[it]){
-              endTempAverage=it+1;
+              endTempAverage = it + 1;
             }
         }
-      if(it<=9&&it>4){
+      if(it< = 9&&it>4){
           if(arr[it]&&!startHumidAverage){
-              startHumidAverage=it-4;
+              startHumidAverage = it-4;
             }
           if(arr[it]){
-              endHumidAverage=it-3;
+              endHumidAverage = it-3;
             }
         }
     }
 
   uint8_t tempArray[]{0,2,8,15,25,30};
   uint8_t humidArray[]{0,20,30,50,65,80};
-  startTempAverage=tempArray[startTempAverage];
-  endTempAverage=tempArray[endTempAverage];
-  startHumidAverage=humidArray[startHumidAverage];
-  endHumidAverage=humidArray[endHumidAverage];
+  startTempAverage = tempArray[startTempAverage];
+  endTempAverage = tempArray[endTempAverage];
+  startHumidAverage = humidArray[startHumidAverage];
+  endHumidAverage = humidArray[endHumidAverage];
 
   //main loop data parse
-  for(int i=0;i<data.size();i+=6){
-      uint8_t flags=data[i]>>4;
-      bool flag1 = flags & 0x01;
-      bool flag2 = flags & 0x02;
-      bool flag3 = flags & 0x04;
-      bool flag4 = flags & 0x08;
+  for(int i = 0;i<data.size();i +  = 6){
+      uint8_t flags = data[i]>>4;
+      bool flag1  =  flags & 0x01;
+      bool flag2  =  flags & 0x02;
+      bool flag3  =  flags & 0x04;
+      bool flag4  =  flags & 0x08;
 
       if(flag1&&!flag2&&!flag3&&!flag4){
-          uint8_t startBit=4;
-          cntrlIsOn=exportBits(data,startBit,1,i);
+          uint8_t startBit = 4;
+          cntrlIsOn = exportBits(data,startBit,1,i);
           startBit++;
-          int16_t extTemp=exportBits(data,startBit,11,i);
+          int16_t extTemp = exportBits(data,startBit,11,i);
           //for negative numbers
           if(extTemp>1023){
-              extTemp|=1<<15;
-              extTemp|=1<<14;
-              extTemp|=1<<13;
-              extTemp|=1<<12;
-              extTemp|=1<<11;
+              extTemp |= 1<<15;
+              extTemp|= 1<<14;
+              extTemp|= 1<<13;
+              extTemp|= 1<<12;
+              extTemp|= 1<<11;
             }
-          uint16_t extHumid=exportBits(data,startBit,10,i);
-          int16_t intTemp=exportBits(data,startBit,11,i);
+          uint16_t extHumid = exportBits(data,startBit,10,i);
+          int16_t intTemp = exportBits(data,startBit,11,i);
           //for negative numbers
           if(intTemp>1023){
-              intTemp|=1<<15;
-              intTemp|=1<<14;
-              intTemp|=1<<13;
-              intTemp|=1<<12;
-              intTemp|=1<<11;
+              intTemp|= 1<<15;
+              intTemp|= 1<<14;
+              intTemp|= 1<<13;
+              intTemp|= 1<<12;
+              intTemp|= 1<<11;
             }
-          uint16_t intHumid=exportBits(data,startBit,10,i);
+          uint16_t intHumid = exportBits(data,startBit,10,i);
 
-          float eTemp= (float)extTemp/10;
-          float eHumid = (float)extHumid/10;
-          float iTemp= (float)intTemp/10;
-          float iHumid = (float) intHumid/10;
+          float eTemp =  (float)extTemp/10;
+          float eHumid  =  (float)extHumid/10;
+          float iTemp =  (float)intTemp/10;
+          float iHumid  =  (float) intHumid/10;
 
-          if(minT>iTemp||minT==(-50)) minT=iTemp;
-          if(maxT<iTemp||maxT==70) maxT=iTemp;
-          if(minH>iHumid||minH==0)minH=iHumid;
-          if(maxH<iHumid||maxH==100)maxH=iHumid;
+          if(minT>iTemp||minT == (-50)) minT = iTemp;
+          if(maxT<iTemp||maxT == 70) maxT = iTemp;
+          if(minH>iHumid||minH == 0)minH = iHumid;
+          if(maxH<iHumid||maxH == 100)maxH = iHumid;
 
           count_db++;
-          time=n_time;
-          n_time=time.addSecs(60);
+          time = n_time;
+          n_time = time.addSecs(60);
           QDateTime date;
           date.setDate(target);
           date.setTime(n_time);
@@ -122,14 +122,14 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
 
       //read service data for parse date and time
       if(flag2&&!flag1){
-          uint8_t startBit=5;
-          uint16_t ranges=exportBits(data,startBit,16,i);
-          uint16_t DaysAfter2015=exportBits(data,startBit,16,i);
-          uint16_t Minutes=exportBits(data,startBit,11,i);
-          target=start.addDays(DaysAfter2015);
+          uint8_t startBit = 5;
+          uint16_t ranges = exportBits(data,startBit,16,i);
+          uint16_t DaysAfter2015 = exportBits(data,startBit,16,i);
+          uint16_t Minutes = exportBits(data,startBit,11,i);
+          target = start.addDays(DaysAfter2015);
           n_time.setHMS(0,0,0);
           time.setHMS(0,0,0);
-          n_time=time.addSecs(Minutes*60);
+          n_time = time.addSecs(Minutes*60);
         }
 
     }

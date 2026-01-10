@@ -1,4 +1,4 @@
-<!DOCTYPE RCC><RCC version="1.0"><qresource prefix="/">
+<!DOCTYPE RCC><RCC version = "1.0"><qresource prefix = "/">
     <file>qml/StackedIconButton.qml</file>
     <file>qml/CustomTabButton.qml</file>
     <file>qml/Main.qml</file>

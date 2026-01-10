@@ -30,7 +30,7 @@ public:
    */
   struct Data{
     QDateTime date;
-    //eTemp=array[0], eHumid=array[1], iTemp=array[2], iHumid=array[3]
+    //eTemp = array[0], eHumid = array[1], iTemp = array[2], iHumid = array[3]
     std::array <float,4>values;
 
     Data();
@@ -64,21 +64,21 @@ private:
   uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter);
   QVector<Data> storageParsedData;///< Vector of parsed data
   DeviceInfoStorage &storage;
-  float maxT=70;
-  float minT=-50;
-  float maxH=100;
-  float minH=0;
+  float maxT = 70;
+  float minT = -50;
+  float maxH = 100;
+  float minH = 0;
   QDateTime startDateTime;
   QDateTime endDateTime;
-  uint8_t startTempAverage=0;
-  uint8_t endTempAverage=0;
-  uint8_t startHumidAverage=0;
-  uint8_t endHumidAverage=0;
-  int8_t startExTempAverage=0;
-  int8_t endExTempAverage=0;
-  uint8_t startExHumidAverage=0;
-  uint8_t endExHumidAverage=0;
-  bool cntrlIsOn=false;
+  uint8_t startTempAverage = 0;
+  uint8_t endTempAverage = 0;
+  uint8_t startHumidAverage = 0;
+  uint8_t endHumidAverage = 0;
+  int8_t startExTempAverage = 0;
+  int8_t endExTempAverage = 0;
+  uint8_t startExHumidAverage = 0;
+  uint8_t endExHumidAverage = 0;
+  bool cntrlIsOn = false;
 };
 
 #endif // EXPORTDATAFROMBYTES_H

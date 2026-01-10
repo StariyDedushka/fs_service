@@ -7,12 +7,12 @@ TableModelIntervals::TableModelIntervals(QObject *parent)
 {
 
     createHeader();
-    for(int i = 0; i < 10; i++) {
+    for(int i  =  0; i < 10; i +  + ) {
         RowData data;
-        data.interval = QString::number(i * 5);
-        data.temperature = QString::number(i * 6 % 20);
-        data.error = QString::number(i * 10 % 12);
-        data.errorType = "test";
+        data.interval  =  QString::number(i * 5);
+        data.temperature  =  QString::number(i * 6 % 20);
+        data.error  =  QString::number(i * 10 % 12);
+        data.errorType  =  "test";
         m_data.append(data);
     }
 
@@ -21,10 +21,10 @@ TableModelIntervals::TableModelIntervals(QObject *parent)
 
 void TableModelIntervals::createHeader() {
     RowData header;
-    header.interval = "Интервал, сек.";
-    header.temperature = "Температура, °С";
-    header.error = "Допуск, мин.";
-    header.errorType = "Тип допуска";
+    header.interval  =  "Интервал, сек.";
+    header.temperature  =  "Температура, °С";
+    header.error  =  "Допуск, мин.";
+    header.errorType  =  "Тип допуска";
     m_data.append(header);
 }
 
@@ -47,31 +47,31 @@ QVariant TableModelIntervals::data(const QModelIndex &index, int role) const
 {
     // Проверяем валидность индекса
     if (!index.isValid() ||
-        index.row() < 0 || index.row() >= m_data.size() ||
-        index.column() < 0 || index.column() >= rowCount()) {
+        index.row() < 0 || index.row() >=  m_data.size() ||
+        index.column() < 0 || index.column() >=  rowCount()) {
         return QVariant();
     }
 
-    const RowData &row = m_data.at(index.row());
+    const RowData &row  =  m_data.at(index.row());
 
     // Обрабатываем разные роли
-    if (role == Qt::DisplayRole) {
+    if (role  ==  Qt::DisplayRole) {
         // Для TableView: возвращаем данные для конкретной колонки
-        if(index.column() == 0)
+        if(index.column()  ==  0)
             return row.interval;
-        else if(index.column() == 1)
+        else if(index.column()  ==  1)
             return row.temperature;
-        else if(index.column() == 2)
+        else if(index.column()  ==  2)
             return row.error;
-        else if(index.column() == 3)
+        else if(index.column()  ==  3)
             return row.errorType;
-    } else if (role == IntervalRole) {
+    } else if (role  ==  IntervalRole) {
         return row.interval;
-    } else if (role == TemperatureRole) {
+    } else if (role  ==  TemperatureRole) {
         return row.temperature;
-    } else if(role == ErrorRole) {
+    } else if(role  ==  ErrorRole) {
         return row.error;
-    } else if(role == ErrorTypeRole) {
+    } else if(role  ==  ErrorTypeRole) {
         return row.errorType;
     }
 
@@ -82,27 +82,27 @@ QHash<int, QByteArray> TableModelIntervals::roleNames() const
 {
     // Определяем имена ролей для QML
     QHash<int, QByteArray> roles;
-    roles[Qt::DisplayRole] = "display";
-    roles[IntervalRole] = "interval";
-    roles[TemperatureRole] = "temperature";
-    roles[ErrorRole] = "error";
-    roles[ErrorTypeRole] = "errorType";
+    roles[Qt::DisplayRole]  =  "display";
+    roles[IntervalRole]  =  "interval";
+    roles[TemperatureRole]  =  "temperature";
+    roles[ErrorRole]  =  "error";
+    roles[ErrorTypeRole]  =  "errorType";
     return roles;
 }
 
 void TableModelIntervals::addItem(const QString &interval, const QString &temperature,
                         const QString &error, const QString &errorType)
 {
-    // qDebug() << "[TableModelIntervals] Добавляем:" << name << "=" << value;
+    // qDebug() << "[TableModelIntervals] Добавляем:" << name << " = " << value;
 
     // Начинаем вставку строки
     beginInsertRows(QModelIndex(), m_data.size(), m_data.size());
 
     RowData newRow;
-    newRow.interval = interval;
-    newRow.temperature = temperature;
-    newRow.error = error;
-    newRow.errorType = errorType;
+    newRow.interval  =  interval;
+    newRow.temperature  =  temperature;
+    newRow.error  =  error;
+    newRow.errorType  =  errorType;
     m_data.append(newRow);
 
     endInsertRows();
@@ -113,7 +113,7 @@ void TableModelIntervals::addItem(const QString &interval, const QString &temper
 
 void TableModelIntervals::removeItem(int index)
 {
-    if (index < 0 || index >= m_data.size()) {
+    if (index < 0 || index >=  m_data.size()) {
         qWarning() << "[TableModelIntervals] Неверный индекс для удаления:" << index;
         return;
     }
@@ -145,21 +145,21 @@ void TableModelIntervals::clear()
 
 QVariant TableModelIntervals::get(int row, const QString &roleName) const
 {
-    if (row < 0 || row >= m_data.size()) {
+    if (row < 0 || row >=  m_data.size()) {
         return QVariant();
     }
 
-    const RowData &rowData = m_data.at(row);
+    const RowData &rowData  =  m_data.at(row);
 
-    if (roleName == "interval" || roleName == "intervalRole") {
+    if (roleName  ==  "interval" || roleName  ==  "intervalRole") {
         return rowData.interval;
-    } else if (roleName == "temperature" || roleName == "temperatureRole") {
+    } else if (roleName  ==  "temperature" || roleName  ==  "temperatureRole") {
         return rowData.temperature;
-    } else if(roleName == "error" || roleName == "errorRole") {
+    } else if(roleName  ==  "error" || roleName  ==  "errorRole") {
         return rowData.error;
-    } else if(roleName == "errorType" || roleName == "errorTypeRole" ) {
+    } else if(roleName  ==  "errorType" || roleName  ==  "errorTypeRole" ) {
         return rowData.errorType;
-    } else if (roleName == "display") {
+    } else if (roleName  ==  "display") {
         // Для первой колонки
         return rowData.interval;
     }
@@ -170,15 +170,15 @@ QVariant TableModelIntervals::get(int row, const QString &roleName) const
 
 void TableModelIntervals::debugInfo() const
 {
-    qDebug() << "=== TableModelIntervals Debug Info ===";
+    qDebug() << " ==  =  TableModelIntervals Debug Info  ==  = ";
     qDebug() << "Всего строк:" << rowCount();
     qDebug() << "Колонок:" << columnCount();
     qDebug() << "Данные в памяти:" << m_data.size();
 
-    for (int i = 0; i < m_data.size(); ++i) {
+    for (int i  =  0; i < m_data.size();  +  + i) {
         qDebug() << "  Строка" << i << ":"
-                 << "interval =" << m_data[i].interval
-                 << "temperature =" << m_data[i].temperature;
+                 << "interval  = " << m_data[i].interval
+                 << "temperature  = " << m_data[i].temperature;
     }
-    qDebug() << "=== Конец отладки ===";
+    qDebug() << " ==  =  Конец отладки  ==  = ";
 }

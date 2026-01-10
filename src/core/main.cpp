@@ -3,8 +3,8 @@
 #include <QApplication>
 #include "logging.h"
 
-bool enableMainFunctionality = true;
-bool enableSaveToDb = false;
+bool enableMainFunctionality  =  true;
+bool enableSaveToDb  =  false;
 
 class Logger;
 class ApplicationContext;
@@ -36,13 +36,13 @@ int main(int argc, char *argv[])
   parser.process(a);
 
   if (parser.isSet(versionOption)) {
-      QString versionValue = parser.value(versionOption);
+      QString versionValue  =  parser.value(versionOption);
       qDebug() << "Version specified:" << versionValue;
       //here we check version
-      if(versionValue == "V02.28.8R5"){
-          enableSaveToDb=false;
+      if(versionValue  ==  "V02.28.8R5"){
+          enableSaveToDb = false;
         }else{
-          enableSaveToDb=true;
+          enableSaveToDb = true;
         }
     } else {
       qDebug() << "Version parameter not specified.";
@@ -50,9 +50,9 @@ int main(int argc, char *argv[])
     }
 
   if (parser.isSet(setupOption)) {
-      enableMainFunctionality=true;
+      enableMainFunctionality = true;
     }else if(parser.isSet(reportOption)){
-      enableMainFunctionality=false;
+      enableMainFunctionality = false;
     }
 
 

@@ -61,19 +61,19 @@ public slots:
 
 
 private:
-  QString defaultFileAddr="DB.csv";
+  QString defaultFileAddr = "DB.csv";
   DeviceInfoStorage &storage;
   QDateTime FromDb;
   QDateTime ToDb;
-  bool includeTableOfContents =false;
-  bool includeHeaderOnEveryPage =false;
-  bool showEveryMinute =true;
-  bool showEveryNMinutesEachHour  = false;
-  bool calculateAverageEveryNMinutes  = false;
-  bool showEveryMinuteMultipleOfN  = false;
-  uint8_t nMinutesInterval =1;
-  uint8_t averageInterval =2;
-  uint8_t nMultiple=1;
+  bool includeTableOfContents  = false;
+  bool includeHeaderOnEveryPage  = false;
+  bool showEveryMinute  = true;
+  bool showEveryNMinutesEachHour   =  false;
+  bool calculateAverageEveryNMinutes   =  false;
+  bool showEveryMinuteMultipleOfN   =  false;
+  uint8_t nMinutesInterval  = 1;
+  uint8_t averageInterval  = 2;
+  uint8_t nMultiple = 1;
   uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter);
 
 };

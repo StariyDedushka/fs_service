@@ -45,10 +45,10 @@ Rectangle {
         onClicked: control.clicked()
         hoverEnabled: true
         onEntered: {
-            shader.newColor = "#CCCCCC"
+            shader.newColor  =  "#CCCCCC"
         }
         onExited: {
-            shader.newColor = "#FFFFFF"
+            shader.newColor  =  "#FFFFFF"
         }
     }
 

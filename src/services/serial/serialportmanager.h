@@ -36,7 +36,7 @@ public:
   bool getConnectStatus() const;
 
   // Public member to hold the process bar value.
-  uint32_t processBarValue = 0;
+  uint32_t processBarValue  =  0;
 
   // Array to manage control settings for the device.
   bool controllSettings[9] { false };
@@ -90,7 +90,7 @@ signals:
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
   uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
-  uint8_t repeatTimes=0;
+  uint8_t repeatTimes = 0;
   uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
   void resetSpeed(); // Resets the speed settings.
   void delay(int milliseconds);

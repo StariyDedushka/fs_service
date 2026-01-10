@@ -5,4 +5,4 @@ new Chart(
 	{
 		type: 'bar'
 		data: {
-			labels: data.map(row => row.year),
+			labels: data.map(row  = > row.year),

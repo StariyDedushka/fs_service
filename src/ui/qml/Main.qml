@@ -129,7 +129,7 @@ Window {
                                 delegate: Rectangle {
                                     implicitWidth: tableLeft.width / tableLeftModel.columnCount()
                                     implicitHeight: 40
-                                    color: (row % 2) === 0 ? "#FFFFFF" : "#F5F5F5"
+                                    color: (row % 2)  ==  =  0 ? "#FFFFFF" : "#F5F5F5"
                                     border.width: 1
                                     border.color: "#DDDDDD"
                                     radius: 5
@@ -141,10 +141,10 @@ Window {
                                         Text {
                                             width: parent.width * 0.2
 
-                                            text: column === 0 ? interval :
-                                                    column === 1 ? temperature :
-                                                    column === 2 ? error :
-                                                    column === 3 ? errorType : ""
+                                            text: column  ==  =  0 ? interval :
+                                                    column  ==  =  1 ? temperature :
+                                                    column  ==  =  2 ? error :
+                                                    column  ==  =  3 ? errorType : ""
                                             }
                                         }
 
@@ -167,7 +167,7 @@ Window {
                                 delegate: Rectangle {
                                     implicitWidth: tableRight.width / tableRightModel.columnCount()
                                     implicitHeight: 40
-                                    color: (row % 2) === 0 ? "#FFFFFF" : "#F5F5F5"
+                                    color: (row % 2)  ==  =  0 ? "#FFFFFF" : "#F5F5F5"
                                     border.width: 1
                                     border.color: "#DDDDDD"
                                     radius: 5
@@ -178,8 +178,8 @@ Window {
 
                                         Text {
                                             width: parent.width * 1
-                                            text: column === 0 ? counted :
-                                                    column === 1 ? total : ""
+                                            text: column  ==  =  0 ? counted :
+                                                    column  ==  =  1 ? total : ""
                                         }
 
                                     }

@@ -11,7 +11,7 @@ class DeviceInfoStorage: public QObject
 {
 public:
 
-    ~DeviceInfoStorage() = default;
+    ~DeviceInfoStorage()  =  default;
     static DeviceInfoStorage* instance();
     /**
      * @brief Getters for retrieving stored variables.
@@ -86,17 +86,17 @@ public:
     void setSensorType211(bool isInner);
 
 private:
-    DeviceInfoStorage() = default;
-    DeviceInfoStorage(const DeviceInfoStorage&)=delete;
-    DeviceInfoStorage& operator=(const DeviceInfoStorage)=delete;
+    DeviceInfoStorage()  =  default;
+    DeviceInfoStorage(const DeviceInfoStorage&) = delete;
+    DeviceInfoStorage& operator = (const DeviceInfoStorage) = delete;
 
-    //========================================================================
+    // ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  == 
 
     static DeviceInfoStorage *instancePtr;
     bool controlSettings[9]{false};
-    bool isInSensor=true;
-    float temperature=0.0;
-    float humids=0.0;
+    bool isInSensor = true;
+    float temperature = 0.0;
+    float humids = 0.0;
     int8_t InTempLowerControl;
     int8_t InTempUpperControl;
     int8_t OutTempLowerControl;
@@ -105,9 +105,9 @@ private:
     uint8_t InHumidUpperControl;
     uint8_t OutHumidLowerControl;
     uint8_t OutHumidUpperControl;
-    uint8_t VolumeLevel=0;
-    uint8_t RangeValue=0;
-    uint32_t BlockSizeValue=0;
+    uint8_t VolumeLevel = 0;
+    uint8_t RangeValue = 0;
+    uint32_t BlockSizeValue = 0;
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;
