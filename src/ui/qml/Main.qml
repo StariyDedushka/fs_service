@@ -71,6 +71,53 @@ Window {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
+
+                            Rectangle {
+                                id: intervalRect
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.margins: 20
+                                anchors.leftMargin: 80
+
+                                width: 120
+                                height: 40
+                                radius: 10
+                                color: "white"
+                                border.color: "#DDDDDD"
+                                border.width: 1
+                                opacity: parent.expanded ? 1 : 0
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 200
+                                        easing.type: Easing.InOutQuad
+                                    }
+                                }
+
+
+                                TextEdit {
+                                    id: editInterval
+                                    anchors.fill: parent
+                                    verticalAlignment: TextEdit.AlignVCenter
+                                    textMargin: 10
+                                    font.pixelSize: 16
+                                    enabled: sidebar.expanded
+                                }
+                            }
+
+                            Rectangle {
+                                id: delayRect
+                                radius: 20
+                                anchors.right: parent.left
+                                anchors.top: intervalRect.top
+                                anchors.margins: 20
+                                width: 80
+                                height: 20
+                                color: "red"
+                                TextEdit {
+                                    id: editDelay
+                                    anchors.fill: parent
+                                }
+                            }
                         }
 
                         // Основная область контента (слева от сайдбара)
@@ -84,35 +131,6 @@ Window {
                             color: "#EEEEEE"
                             radius: 10
 
-                            // заголовок таблицы 1
-                            // Rectangle {
-                            //     id: headerTableLeft
-                            //     width: 400
-                            //     anchors.left: parent.left
-                            //     anchors.top: parent.top
-                            //     anchors.margins: 10
-                            //     height: 40
-                            //     topLeftRadius: 15
-                            //     topRightRadius: 15
-
-                            //     Row {
-                            //         Text {
-                            //             text: qsTr("Интервал")
-                            //         }
-
-                            //         Text {
-                            //             text: qsTr("Температура, *C")
-                            //         }
-
-                            //         Text {
-                            //             text: qsTr("Погрешность")
-                            //         }
-
-                            //         Text {
-                            //             text: qsTr("Тип погрешности")
-                            //         }
-                            //     }
-                            // }
                             // Таблица 1
                             TableView {
                                 id: tableLeft

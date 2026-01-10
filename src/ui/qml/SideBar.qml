@@ -4,7 +4,7 @@ import QtQuick.Controls
 Rectangle {
     id: root
     color: "#aaaaaa"
-    width: expanded ? 250 : 75
+    width: expanded ? expandedWidth : minimizedWidth
     height: parent.height
 
     anchors.right: parent.right
@@ -14,6 +14,8 @@ Rectangle {
     radius: 15
 
     property bool expanded: true
+    property int expandedWidth: 350
+    property int minimizedWidth: 75
 
     Behavior on width {
         NumberAnimation { duration: 200; easing.type: Easing.InOutQuad }
