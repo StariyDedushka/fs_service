@@ -1,0 +1,175 @@
+import QtQuick
+import QtQuick.Controls
+import fs_service.ViewModels 1.0
+
+Item {
+    id: root
+    Rectangle {
+        anchors.fill: parent
+        color: "#bbbbbb"
+
+        // Сайдбар справа (только на главной странице)
+        SideBar {
+            id: sidebar
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+
+            Item {
+                id: sidebarContents
+                opacity: parent.expanded ? 1 : 0
+                enabled: parent.expanded
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 120
+                        easing.type: "InOutQuad"
+                    }
+                }
+
+                Column {
+                    id: paramsColumn
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.topMargin: 50
+                    anchors.leftMargin: 30
+                    spacing: 15
+                    LabeledField {
+                        id: intervalField
+                        labelText: qsTr("Интервал, мин.")
+                        borderColor: "#999999"
+                    }
+                    LabeledField {
+                        id: delayField
+                        labelText: qsTr("Задержка, мин.")
+                        borderColor: "#999999"
+                    }
+                }
+            }
+
+
+        }
+
+        // Основная область контента (слева от сайдбара)
+        Rectangle {
+            id: mainContent
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: sidebar.left
+            anchors.margins: 10
+            color: "#EEEEEE"
+            radius: 10
+
+            // Таблица 1
+            TableView {
+                id: tableLeft
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: 10
+                height: 400
+                width: 400
+
+                model: TableModelIntervals {
+                    id: tableLeftModel
+                }
+
+                delegate: Rectangle {
+                    implicitWidth: tableLeft.width / tableLeftModel.columnCount()
+                    implicitHeight: 40
+                    color: (row % 2) == 0 ? "#FFFFFF" : "#F5F5F5"
+                    border.width: 1
+                    border.color: "#DDDDDD"
+                    radius: 5
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        spacing: 10
+
+                        Text {
+                            width: parent.width * 0.2
+
+                            text: column == 0 ? interval :
+                                    column == 1 ? temperature :
+                                    column == 2 ? error :
+                                    column == 3 ? errorType : ""
+                            }
+                        }
+
+                    }
+                }
+
+            // Таблица 2
+            TableView {
+                id: tableRight
+                anchors.left: tableLeft.right
+                anchors.top: parent.top
+                anchors.margins: 10
+                width: 200
+                height: 400
+
+                model: TableModelViolations {
+                    id: tableRightModel
+                }
+
+                delegate: Rectangle {
+                    implicitWidth: tableRight.width / tableRightModel.columnCount()
+                    implicitHeight: 40
+                    color: (row % 2) == 0 ? "#FFFFFF" : "#F5F5F5"
+                    border.width: 1
+                    border.color: "#DDDDDD"
+                    radius: 5
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        spacing: 10
+
+                        Text {
+                            width: parent.width * 1
+                            text: column == 0 ? counted :
+                                    column == 1 ? total : ""
+                        }
+
+                    }
+                }
+            }
+
+            // Кнопки загрузки/сохранения
+            Row {
+                id: saveLoadRow
+                width: tableLeft.width
+                anchors.horizontalCenter: tableLeft.horizontalCenter
+                anchors.top: tableLeft.bottom
+                anchors.topMargin: 40
+                spacing: 20
+
+                Button {
+                    id: btnLoad
+                    text: "Загрузить"
+                    width: 100
+                    height: 40
+
+                    background: Rectangle {
+                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                        border.color: "#CCCCCC"
+                        border.width: 1
+                        radius: 15
+                    }
+                }
+
+                Button {
+                    id: btnSave
+                    text: "Сохранить"
+                    width: 100
+                    height: 40
+
+                    background: Rectangle {
+                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                        border.color: "#CCCCCC"
+                        border.width: 1
+                        radius: 15
+                    }
+                }
+            }
+        }
+    }
+}

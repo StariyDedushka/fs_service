@@ -6,7 +6,7 @@ TableModelViolations::TableModelViolations(QObject *parent)
     : QAbstractTableModel(parent)
 {
     createHeader();
-    for(int i  =  0; i < 10; i +  + ) {
+    for(int i  =  0; i < 10; i++) {
         RowData data;
         data.counted  =  QString::number(i * 5);
         data.total  =  QString::number(i * 6 % 20);
@@ -148,15 +148,15 @@ QVariant TableModelViolations::get(int row, const QString &roleName) const
 
 void TableModelViolations::debugInfo() const
 {
-    qDebug() << " ==  =  TableModelViolations Debug Info  ==  = ";
+    qDebug() << " ==  =  TableModelViolations Debug Info ==  ";
     qDebug() << "Всего строк:" << rowCount();
     qDebug() << "Колонок:" << columnCount();
     qDebug() << "Данные в памяти:" << m_data.size();
 
-    for (int i  =  0; i < m_data.size();  +  + i) {
+    for (int i  =  0; i < m_data.size(); ++i) {
         qDebug() << "  Строка" << i << ":"
                  << "counted  = " << m_data[i].counted
                  << "total  = " << m_data[i].total;
     }
-    qDebug() << " ==  =  Конец отладки  ==  = ";
+    qDebug() << " ==  =  Конец отладки ==  ";
 }

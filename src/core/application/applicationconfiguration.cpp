@@ -14,7 +14,7 @@ ApplicationConfiguration::ApplicationConfiguration()
   QTextStream in(&file);
   while (!in.atEnd()) {
       QString line  =  in.readLine();
-      fileContent  +  =  line  +  "\n";
+      fileContent  +=  line  +  "\n";
     }
   file.close();
 

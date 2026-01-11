@@ -8,7 +8,7 @@ DeviceInfoStorage* DeviceInfoStorage::instance(){
   return instancePtr;
 } ;
 
-// ==  ==  ==  ==  ==  ==  ==  ==  == getters ==  ==  ==  ==  ==  ==  ==  ==  == 
+// == == = == = == = == = getters == == = == = == = == = 
 QString DeviceInfoStorage::getModelDevice(){
   return ModelDevice;
 };
@@ -90,7 +90,7 @@ QString  DeviceInfoStorage::getPdfPath(){
     return isInSensor;
   };
 
-// ==  ==  ==  ==  ==  ==  ==  ==  == setters ==  ==  ==  ==  ==  ==  ==  ==  == 
+// == == = == = == = == = setters == == = == = == = == = 
 void DeviceInfoStorage::setModelDevice(QString deviceModel){
   ModelDevice = deviceModel;
 };
@@ -148,7 +148,7 @@ void DeviceInfoStorage::setToDateDB(QDateTime to){
 };
 
 void DeviceInfoStorage::setControlSettings(bool* array){
-  for(uint8_t it = 1;it< = 9; +  + it){
+  for(uint8_t it = 1;it <= 9;++it){
     controlSettings[it] = array[it];
     }
 };

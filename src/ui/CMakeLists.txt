@@ -4,6 +4,12 @@ set(QML_FILES
     qml/CustomTabButton.qml
     qml/Main.qml
     qml/SideBar.qml
+    qml/DevicePage.qml
+    qml/ReportsPage.qml
+    qml/ChartsPage.qml
+    qml/HelpPage.qml
+    qml/LabeledField.qml
+
     scripts/temp_humidity.js
 )
 
@@ -23,7 +29,7 @@ foreach(file ${QML_FILES})
     set(QRC_CONTENT "${QRC_CONTENT}\n    <file>${file}</file>")
 endforeach()
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>icons.qrc</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/colorize.frag.qsb</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/recolor-filter.frag.qsb</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
 set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
 

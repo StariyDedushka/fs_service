@@ -49,7 +49,7 @@ void Journal::createJournal(const QString &fileName) {
   tableFormat.setColumnWidthConstraints(constraints);
   int rows = 4;//default
 
-  if(entries.size()! = 0){
+  if(entries.size() != 0){
       rows  =  (reportData.size()*2) + 2;
       qDebug()<<"rows"<<rows;
     }
@@ -79,7 +79,7 @@ void Journal::createJournal(const QString &fileName) {
 
   // Set the data values
   QStringList data  =  {"Дата","Время", "T,°С", "Rh, %", "Примечание"};
-  for (int column  =  0; column < columns;  +  + column) {
+  for (int column  =  0; column < columns; ++column) {
       QTextTableCell dataCell  =  table->cellAt(1, column); // Second row
       QTextCursor dataCursor  =  dataCell.firstCursorPosition();
       dataCursor.setBlockFormat(format);
@@ -89,11 +89,11 @@ void Journal::createJournal(const QString &fileName) {
   drawEntries(*table);
   QString fileN = fileName;
   if(sensorType == "Внутренний датчик"){
-      fileN +  = "_in";
+      fileN += "_in";
     }else{
-    fileN +  = "_out";
+    fileN += "_out";
     }
-  fileN +  = ".pdf";
+  fileN += ".pdf";
   // Create a QPdfWriter
   QPdfWriter writer(fileN);
 
@@ -196,7 +196,7 @@ void Journal::drawHeader(QTextDocument &document) const {
 void Journal::drawEntries(QTextTable& table) const {
   int row  =  2; // Starting from the third row, assuming the first two rows are headers
 
-  for (int it  =  0; it < reportData.size();  +  + it) {
+  for (int it  =  0; it < reportData.size(); ++it) {
       // First half of the day
       QTextTableCell dataCell  =  table.cellAt(row, 0);
       QTextCursor dataCursor  =  dataCell.firstCursorPosition();
@@ -209,7 +209,7 @@ void Journal::drawEntries(QTextTable& table) const {
       dataCell  =  table.cellAt(row, 2);
       dataCursor  =  dataCell.firstCursorPosition();
 
-      if (reportData[it].middleTempFirstHalf ! =  1000) {
+      if (reportData[it].middleTempFirstHalf  !=  1000) {
           dataCursor.insertText(QString::number(reportData[it].middleTempFirstHalf, 'f', 1));
         } else {
           dataCursor.insertText("-");
@@ -218,7 +218,7 @@ void Journal::drawEntries(QTextTable& table) const {
       dataCell  =  table.cellAt(row, 3);
       dataCursor  =  dataCell.firstCursorPosition();
 
-      if (reportData[it].middleHumidFirstHalf ! =  1000) {
+      if (reportData[it].middleHumidFirstHalf  !=  1000) {
           dataCursor.insertText(QString::number(reportData[it].middleHumidFirstHalf, 'f', 1));
         } else {
           dataCursor.insertText("-");
@@ -232,7 +232,7 @@ void Journal::drawEntries(QTextTable& table) const {
       dataCell  =  table.cellAt(row  +  1, 2);
       dataCursor  =  dataCell.firstCursorPosition();
 
-      if (reportData[it].middleTempSecondHalf ! =  1000) {
+      if (reportData[it].middleTempSecondHalf  !=  1000) {
           dataCursor.insertText(QString::number(reportData[it].middleTempSecondHalf, 'f', 1));
         } else {
           dataCursor.insertText("-");
@@ -241,7 +241,7 @@ void Journal::drawEntries(QTextTable& table) const {
       dataCell  =  table.cellAt(row  +  1, 3);
       dataCursor  =  dataCell.firstCursorPosition();
 
-      if (reportData[it].middleHumidSecondHalf ! =  1000) {
+      if (reportData[it].middleHumidSecondHalf  !=  1000) {
           dataCursor.insertText(QString::number(reportData[it].middleHumidSecondHalf, 'f', 1));
         } else {
           dataCursor.insertText("-");
@@ -251,7 +251,7 @@ void Journal::drawEntries(QTextTable& table) const {
       table.mergeCells(row, 0, 2, 1);
 
       // Move to the next set of rows
-      row  +  =  2;
+      row  +=  2;
     }
 }
 
@@ -273,7 +273,7 @@ void Journal::calculateRangeOfEachDay() {
           qDebug()<<"no valid date";
         }
 
-      if (entry.date.date() ! =  currentDay.date()) {
+      if (entry.date.date()  !=  currentDay.date()) {
           float tempFirst  =  tempFirstHalf.empty() ? 1000 : std::accumulate(tempFirstHalf.begin(), tempFirstHalf.end(), 0.0f) / tempFirstHalf.size();
           float tempSecond  =  tempSecondHalf.empty() ? 1000 : std::accumulate(tempSecondHalf.begin(), tempSecondHalf.end(), 0.0f) / tempSecondHalf.size();
           float humidFirst  =  humidFirstHalf.empty() ? 1000 : std::accumulate(humidFirstHalf.begin(), humidFirstHalf.end(), 0.0f) / humidFirstHalf.size();
@@ -292,7 +292,7 @@ void Journal::calculateRangeOfEachDay() {
         }
 
       // Add entry values to the correct half-day based on the time
-      if (entry.date.time() >=  startTimeF && entry.date.time() < =  endTimeF) {
+      if (entry.date.time() >=  startTimeF && entry.date.time()  <=  endTimeF) {
           if(storage->isInnerSensor()){
               tempFirstHalf.push_back(entry.values[2]);
               humidFirstHalf.push_back(entry.values[3]);
@@ -300,7 +300,7 @@ void Journal::calculateRangeOfEachDay() {
               tempFirstHalf.push_back(entry.values[0]);
               humidFirstHalf.push_back(entry.values[1]);
             }
-        } else if (entry.date.time() >=  startTimeS && entry.date.time() < =  endTimeS) {
+        } else if (entry.date.time() >=  startTimeS && entry.date.time()  <=  endTimeS) {
           if(storage->isInnerSensor()){
               tempSecondHalf.push_back(entry.values[2]);
               humidSecondHalf.push_back(entry.values[3]);

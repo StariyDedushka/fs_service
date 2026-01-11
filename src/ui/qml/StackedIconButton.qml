@@ -25,19 +25,16 @@ Rectangle {
     ShaderEffect {
         id: shader
         anchors.fill: icon
+        layer.smooth: true
+        layer.enabled: true
+        layer.textureSize: Qt.size(width * 2, height * 2)
+
         property variant source: icon
-        property color newColor: "white"
-        property real alphaThreshold: 0.01
-        property vector4d colorUniform: Qt.vector4d(
-               newColor.r,
-               newColor.g,
-               newColor.b,
-               newColor.a
-           )
+        property color targetColor: "white"
+        property real threshold: 0.01
 
-       property real thresholdUniform: alphaThreshold
 
-        fragmentShader: "qrc:/shaders/colorize.frag.qsb"
+        fragmentShader: "qrc:/shaders/recolor-filter.frag.qsb"
     }
 
     MouseArea {
@@ -45,10 +42,10 @@ Rectangle {
         onClicked: control.clicked()
         hoverEnabled: true
         onEntered: {
-            shader.newColor  =  "#CCCCCC"
+            shader.targetColor  =  "#CCCCCC"
         }
         onExited: {
-            shader.newColor  =  "#FFFFFF"
+            shader.targetColor  =  "#FFFFFF"
         }
     }
 

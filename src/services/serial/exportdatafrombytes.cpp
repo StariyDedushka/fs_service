@@ -7,13 +7,13 @@ ExportDataFromBytes::ExportDataFromBytes()
 
 uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh; +  + i){
+  for(int i = 0;i<bitlengh;++i){
       uint32_t byteIndex  =  (startBit + i)/8 + iter;
       uint8_t bitIndex  =  7-((startBit + i)%8);
-      value<< = 1;
+      value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit +  = bitlengh;
+  startBit += bitlengh;
   return value;
 };
 
@@ -42,8 +42,8 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
   bool* arr = storage.getControlSettings();
 
   //parse setted range control temp and humid
-  for(uint8_t it = 1;it< = 9; +  + it){
-      if(it< = 4){
+  for(uint8_t it = 1;it <= 9;++it){
+      if(it <= 4){
           if(arr[it]&&!startTempAverage){
               startTempAverage = it;
             }
@@ -51,7 +51,7 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
               endTempAverage = it + 1;
             }
         }
-      if(it< = 9&&it>4){
+      if(it <= 9&&it>4){
           if(arr[it]&&!startHumidAverage){
               startHumidAverage = it-4;
             }
@@ -69,7 +69,7 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
   endHumidAverage = humidArray[endHumidAverage];
 
   //main loop data parse
-  for(int i = 0;i<data.size();i +  = 6){
+  for(int i = 0;i<data.size();i += 6){
       uint8_t flags = data[i]>>4;
       bool flag1  =  flags & 0x01;
       bool flag2  =  flags & 0x02;

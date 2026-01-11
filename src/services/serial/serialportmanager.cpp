@@ -51,13 +51,13 @@ bool SerialPortManager::askSerialPort()
       storage.setDeviceInfo(receivedData);
       QByteArray deviceInfo = storage.getDeviceInfo();
 
-      for(uint8_t it = 0;it<3; +  + it){
-          deviceName +  = deviceInfo[it];
+      for(uint8_t it = 0;it<3;++it){
+          deviceName += deviceInfo[it];
         }
 
       storage.setModelDevice(deviceName);
 
-      if(deviceName ! =  DEV_1XX && deviceName ! =  DEV_2XX){
+      if(deviceName  !=  DEV_1XX && deviceName  !=  DEV_2XX){
           qDebug()<<serial->portName()<<" no get correct answer not given\n";
           Logger::logWarning(serial->portName().toStdString() + " no get correct answer not given");
           closeSerialPort();
@@ -69,8 +69,8 @@ bool SerialPortManager::askSerialPort()
           QString PortName = serial->portName();
           QString numberPort = "";
 
-          for(int chr = 3;chr<PortName.size(); +  + chr){
-              numberPort +  = PortName[chr];
+          for(int chr = 3;chr<PortName.size();++chr){
+              numberPort += PortName[chr];
             }
           return true;
         }
@@ -149,7 +149,7 @@ void SerialPortManager::readFwVersion(){
 
       if(receivedData.size() == 5){
           for(const char& it:std::as_const(receivedData)){
-              fwVersion +  = QString::number(it);
+              fwVersion += QString::number(it);
             }
           storage.setFwVersion(fwVersion);
           repeatTimes = 0;
@@ -159,7 +159,7 @@ void SerialPortManager::readFwVersion(){
               qDebug()<<"fw getting fail, repeat";
               Logger::logWarning("fw getting fail, repeat for get");
               receivedData.clear();
-               +  + repeatTimes;
+              ++repeatTimes;
               delay(500);
               readFwVersion();
             }else{
@@ -176,7 +176,7 @@ void SerialPortManager::readSnDevice(){
       QByteArray deviceInfo =  storage.getDeviceInfo();
       if(deviceInfo.size()  ==  32){
           QString str;
-          for(int it  =  10; it < 16;  +  + it){
+          for(int it  =  10; it < 16; ++it){
               str += QString::number(deviceInfo[it]);
             }
           storage.setSnDevice(str);
@@ -249,7 +249,7 @@ void SerialPortManager::readDateTimeFromDevice(){
               delay(500);
               qDebug()<<"Read divice datetime fail, repeat";
               Logger::logWarning("Read divice datetime fail, repeat to read");
-               +  + repeatTimes;
+              ++repeatTimes;
               readDateTimeFromDevice();
             }else{
               Logger::logError("Read divice datetime fail, tryed more 10 times");
@@ -309,7 +309,7 @@ QString SerialPortManager::getPortName()const{
 uint8_t SerialPortManager::getPortNumber()const{
   QString PortName = serial->portName();
   QString numberPort = "";
-  for(int chr = 3;chr< serial->portName() .size(); +  + chr){
+  for(int chr = 3;chr< serial->portName() .size();++chr){
       numberPort += PortName[chr];
     }
   return numberPort.toInt();
@@ -355,7 +355,7 @@ void SerialPortManager::getTempHumid(){
               delay(500);
               Logger::logInfo("tempHumid getting fail,repeat to get");
               qDebug()<<"tempHumid getting fail,repeat";
-               +  + repeatTimes;
+              ++repeatTimes;
               getTempHumid();
             }else{
               Logger::logError("tempHumid getting fail,tryed more 10 times");
@@ -401,7 +401,7 @@ void SerialPortManager::readFlashAddr(const uint8_t cmd, const uint8_t lng, cons
           if (receivedData.size() > static_cast<int>(processBarValue)) {
               retryCount  =  0; // если получены новые данные, сбрасываем счетчик попыток
             } else {
-               +  + retryCount; // увеличиваем счетчик при отсутствии новых данных
+              ++retryCount; // увеличиваем счетчик при отсутствии новых данных
             }
 
           processBarValue  =  receivedData.size();
@@ -423,8 +423,8 @@ void SerialPortManager::controlSettings(){
 
   storage.setRangeValue(receivedData[1]);
 
-  for(int it = 1;it< = 128;it<< = 1){
-       +  + count;
+  for(int it = 1;it <= 128;it <<= 1){
+      ++count;
       if(res & it){
           controllSettings[count] = true;
         }
@@ -455,13 +455,13 @@ void SerialPortManager::writeToFlashByte(const uint8_t address, const int8_t byt
 void SerialPortManager::createButtonsMaskByte(){
   uint8_t count_true = 0;
 
-  for(uint8_t it = 0;it<8; +  + it){
+  for(uint8_t it = 0;it<8;++it){
       if(controllSettings[it + 1] == true&&it + 1 == 1){
-          count_true +  = 1;
+          count_true += 1;
         }
       else{
           if(controllSettings[it + 1]){
-              count_true +  = qPow(2,it);
+              count_true += qPow(2,it);
             }
         }
     }
@@ -527,7 +527,7 @@ void SerialPortManager::getVerificationDate(){
   QByteArray deviceInfo = storage.getDeviceInfo();
 
   year = QString::number(BcdToByte(deviceInfo[28]));
-  year +  = QString::number(BcdToByte(deviceInfo[29]));
+  year += QString::number(BcdToByte(deviceInfo[29]));
   mounth = QString::number(BcdToByte(deviceInfo[30]));
   day = QString::number(BcdToByte(deviceInfo[31]));
 
@@ -554,7 +554,7 @@ void SerialPortManager::setVerificationDate(){
   date[2]  =  static_cast<uint8_t>((VerificationDate.month()%100)&0xFF);
   date[3]  =  static_cast<uint8_t>((VerificationDate.day()%100)&0xFF);
 
-  for(uint8_t it = 0;it<4; +  + it){
+  for(uint8_t it = 0;it<4;++it){
       writeToFlashByte((0x12 + it),ByteToBcd(date[it]));
       delay(500);
     }
@@ -583,7 +583,7 @@ uint8_t SerialPortManager::ByteToBcd(uint8_t Value)
   while (Value >=  10)
     {
       bcdhigh++;
-      Value - =  10;
+      Value -= 10;
     }
   return  (uint8_t)((uint8_t)(bcdhigh << 4) | Value);
 };
@@ -643,7 +643,7 @@ void SerialPortManager::setControlRange(){
 };
 
 void SerialPortManager::getBlock(){
-  if(serial->isOpen()&&storage.getBlockSizeValue()! = 0){
+  if(serial->isOpen()&&storage.getBlockSizeValue() != 0){
       int32_t bytes = storage.getBlockSizeValue();
       delay(1000);
       if(bytes>1000){
@@ -665,7 +665,7 @@ void SerialPortManager::getBlock(){
       fromDateTime.setDate(dateFrom);
       fromDateTime.setTime(timeFrom);
       storage.setFromDateDB(fromDateTime);
-      for(int it = receivedData.size()-6;it>0;it- = 6){
+      for(int it = receivedData.size()-6;it>0;it-= 6){
           QByteArray temp;
           temp.push_back(receivedData[it]);
           uint8_t flags = receivedData[it]>>4;
@@ -716,13 +716,13 @@ void SerialPortManager::getAllData(){
 
 uint16_t SerialPortManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter ){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh; +  + i){
+  for(int i = 0;i<bitlengh;++i){
       uint32_t byteIndex  =  (startBit + i)/8 + iter;
       uint8_t bitIndex  =  7-((startBit + i)%8);
-      value<< = 1;
+      value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit +  = bitlengh;
+  startBit += bitlengh;
   return value;
 };
 

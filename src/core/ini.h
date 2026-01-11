@@ -117,10 +117,10 @@ namespace mINI
 			if (!a.empty())
 			{
 				std::size_t pos  =  0;
-				while ((pos  =  str.find(a, pos)) ! =  std::string::npos)
+				while ((pos  =  str.find(a, pos))  !=  std::string::npos)
 				{
 					str.replace(pos, a.size(), b);
-					pos  +  =  b.size();
+					pos  +=  b.size();
 				}
 			}
 		}
@@ -167,7 +167,7 @@ namespace mINI
 			INIStringUtil::toLower(key);
 #endif
 			auto it  =  dataIndexMap.find(key);
-			bool hasIt  =  (it ! =  dataIndexMap.end());
+			bool hasIt  =  (it  !=  dataIndexMap.end());
 			std::size_t index  =  (hasIt) ? it->second : setEmpty(key);
 			return data[index].second;
 		}
@@ -199,7 +199,7 @@ namespace mINI
 			INIStringUtil::toLower(key);
 #endif
 			auto it  =  dataIndexMap.find(key);
-			if (it ! =  dataIndexMap.end())
+			if (it  !=  dataIndexMap.end())
 			{
 				data[it->second].second  =  obj;
 			}
@@ -225,7 +225,7 @@ namespace mINI
 			INIStringUtil::toLower(key);
 #endif
 			auto it  =  dataIndexMap.find(key);
-			if (it ! =  dataIndexMap.end())
+			if (it  !=  dataIndexMap.end())
 			{
 				std::size_t index  =  it->second;
 				data.erase(data.begin()  +  index);
@@ -287,12 +287,12 @@ namespace mINI
 			if (firstCharacter  ==  '[')
 			{
 				auto commentAt  =  line.find_first_of(';');
-				if (commentAt ! =  std::string::npos)
+				if (commentAt  !=  std::string::npos)
 				{
 					line  =  line.substr(0, commentAt);
 				}
 				auto closingBracketAt  =  line.find_last_of(']');
-				if (closingBracketAt ! =  std::string::npos)
+				if (closingBracketAt  !=  std::string::npos)
 				{
 					auto section  =  line.substr(1, closingBracketAt - 1);
 					INIStringUtil::trim(section);
@@ -303,7 +303,7 @@ namespace mINI
 			auto lineNorm  =  line;
 			INIStringUtil::replace(lineNorm, "\\ = ", "  ");
 			auto equalsAt  =  lineNorm.find_first_of(' = ');
-			if (equalsAt ! =  std::string::npos)
+			if (equalsAt  !=  std::string::npos)
 			{
 				auto key  =  line.substr(0, equalsAt);
 				INIStringUtil::trim(key);
@@ -362,7 +362,7 @@ namespace mINI
 			}
 			std::string buffer;
 			buffer.reserve(50);
-			for (std::size_t i  =  0; i < fileSize;  +  + i)
+			for (std::size_t i  =  0; i < fileSize; ++i)
 			{
 				char& c  =  fileContents[i];
 				if (c  ==  '\n')
@@ -371,9 +371,9 @@ namespace mINI
 					buffer.clear();
 					continue;
 				}
-				if (c ! =  '\0' && c ! =  '\r')
+				if (c  !=  '\0' && c  !=  '\r')
 				{
-					buffer  +  =  c;
+					buffer  +=  c;
 				}
 			}
 			output.emplace_back(buffer);
@@ -415,7 +415,7 @@ namespace mINI
 					auto const& value  =  parseData.second;
 					data[section][key]  =  value;
 				}
-				if (lineData && parseResult ! =  INIParser::PDataType::PDATA_UNKNOWN)
+				if (lineData && parseResult  !=  INIParser::PDataType::PDATA_UNKNOWN)
 				{
 					if (parseResult  ==  INIParser::PDataType::PDATA_KEYVALUE && !inSection)
 					{
@@ -479,14 +479,14 @@ namespace mINI
 							<< key
 							<< ((prettyPrint) ? "  =  " : " = ")
 							<< value;
-						if ( +  + it2  ==  collection.end())
+						if (++it2  ==  collection.end())
 						{
 							break;
 						}
 						fileWriteStream << INIStringUtil::endl;
 					}
 				}
-				if ( +  + it  ==  data.end())
+				if (++it  ==  data.end())
 				{
 					break;
 				}
@@ -518,7 +518,7 @@ namespace mINI
 			bool discardNextEmpty  =  false;
 			bool writeNewKeys  =  false;
 			std::size_t lastKeyLine  =  0;
-			for (auto line  =  lineData->begin(); line ! =  lineData->end();  +  + line)
+			for (auto line  =  lineData->begin(); line  !=  lineData->end(); ++line)
 			{
 				if (!writeNewKeys)
 				{
@@ -579,9 +579,9 @@ namespace mINI
 									std::string outputLine  =  line->substr(0, valueAt);
 									if (prettyPrint && equalsAt  +  1  ==  valueAt)
 									{
-										outputLine  +  =  " ";
+										outputLine  +=  " ";
 									}
-									outputLine  +  =  outputValue;
+									outputLine  +=  outputValue;
 									output.emplace_back(outputLine);
 								}
 								lastKeyLine  =  output.size();
@@ -594,7 +594,7 @@ namespace mINI
 						{
 							discardNextEmpty  =  false;
 						}
-						else if (parseResult ! =  INIParser::PDataType::PDATA_UNKNOWN)
+						else if (parseResult  !=  INIParser::PDataType::PDATA_UNKNOWN)
 						{
 							output.emplace_back(*line);
 						}
@@ -717,7 +717,7 @@ namespace mINI
 					for (;;)
 					{
 						fileWriteStream << *line;
-						if ( +  + line  ==  output.end())
+						if (++line  ==  output.end())
 						{
 							break;
 						}

@@ -7,7 +7,7 @@ TableModelIntervals::TableModelIntervals(QObject *parent)
 {
 
     createHeader();
-    for(int i  =  0; i < 10; i +  + ) {
+    for(int i  =  0; i < 10; i++) {
         RowData data;
         data.interval  =  QString::number(i * 5);
         data.temperature  =  QString::number(i * 6 % 20);
@@ -170,15 +170,15 @@ QVariant TableModelIntervals::get(int row, const QString &roleName) const
 
 void TableModelIntervals::debugInfo() const
 {
-    qDebug() << " ==  =  TableModelIntervals Debug Info  ==  = ";
+    qDebug() << " ==  =  TableModelIntervals Debug Info ==  ";
     qDebug() << "Всего строк:" << rowCount();
     qDebug() << "Колонок:" << columnCount();
     qDebug() << "Данные в памяти:" << m_data.size();
 
-    for (int i  =  0; i < m_data.size();  +  + i) {
+    for (int i  =  0; i < m_data.size(); ++i) {
         qDebug() << "  Строка" << i << ":"
                  << "interval  = " << m_data[i].interval
                  << "temperature  = " << m_data[i].temperature;
     }
-    qDebug() << " ==  =  Конец отладки  ==  = ";
+    qDebug() << " ==  =  Конец отладки ==  ";
 }

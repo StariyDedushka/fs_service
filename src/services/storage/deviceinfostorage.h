@@ -90,7 +90,7 @@ private:
     DeviceInfoStorage(const DeviceInfoStorage&) = delete;
     DeviceInfoStorage& operator = (const DeviceInfoStorage) = delete;
 
-    // ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  ==  == 
+    // == == = == = == = == = == = == = == = == = == = == = == = == = == = == = == = == = == =  == 
 
     static DeviceInfoStorage *instancePtr;
     bool controlSettings[9]{false};
