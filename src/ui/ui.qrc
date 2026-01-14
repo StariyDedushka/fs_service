@@ -8,7 +8,8 @@
     <file>qml/ChartsPage.qml</file>
     <file>qml/HelpPage.qml</file>
     <file>qml/LabeledField.qml</file>
-    <file>scripts/temp_humidity.js</file>
+    <file>charts/scripts/temp_humidity.js</file>
+    <file>charts/page.html</file>
     <file>icons.qrc</file>
     <file>shaders/recolor-filter.frag.qsb</file>
 </qresource></RCC>

@@ -10,7 +10,9 @@ set(QML_FILES
     qml/HelpPage.qml
     qml/LabeledField.qml
 
-    scripts/temp_humidity.js
+    charts/scripts/temp_humidity.js
+    charts/page.html
+
 )
 
 set(ICON_FILES

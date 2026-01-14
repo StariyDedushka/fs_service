@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtWebEngine
 
 Item {
     id: root
@@ -12,5 +13,13 @@ Item {
             text: "Журналы и графики"
             font.pixelSize: 24
         }
+
+        WebEngineView {
+            id: chartView
+            anchors.fill: parent
+
+            url: "qrc://page.html"
+        }
+
     }
 }
