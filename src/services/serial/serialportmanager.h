@@ -27,13 +27,23 @@ class SerialPortManager : public QObject
 public:
   SerialPortManager();
 
-
   ~SerialPortManager();
 
   // Getters:
   QString getPortName() const;
   uint8_t getPortNumber() const;
   bool getConnectStatus() const;
+
+  // receiving logs
+  int askLogSize();
+  void readLogs();
+  int readInspections();
+  int readTimezone();
+  /**
+   * @brief waitForAnswer
+   * @details starts event loop to wait for the connected device to answer a command
+   */
+  void waitForAnswer();
 
   // Public member to hold the process bar value.
   uint32_t processBarValue  =  0;
@@ -96,6 +106,12 @@ private:
   void delay(int milliseconds);
   bool askSerialPort(); // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
+
+  /**
+   * @brief initComPort
+   * @details initializes the COM port with values correct for the current device
+   */
+  void initComPort();
   QSerialPort *serial;
   QByteArray receivedData; // Holds received data.
   QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.

@@ -7,19 +7,14 @@ SerialPortManager::SerialPortManager()
     : serial(new QSerialPort(this))
     , storage(*DeviceInfoStorage::instance())
 {
-  //setting port to default for 101/211 TMFC
-  serial->setBaudRate(QSerialPort::Baud9600);
-  serial->setDataBits(QSerialPort::Data8);
-  serial->setParity(QSerialPort::NoParity);
-  serial->setStopBits(QSerialPort::TwoStop);
-  serial->setFlowControl(QSerialPort::NoFlowControl);
-  connect(serial, &QSerialPort::readyRead, this, &SerialPortManager::handleReadyRead);
+    initComPort();
+    connect(serial, &QSerialPort::readyRead, this, &SerialPortManager::handleReadyRead);
 };
 
 
 SerialPortManager::~SerialPortManager()
 {
-  delete serial;
+    delete serial;
 };
 
 
@@ -33,54 +28,169 @@ SerialPortManager::~SerialPortManager()
 #4      data1           - actual temperature in milliCelsius, LSB
 #5      cs              - control sum  =  sum of bytes 1..4
 */
+
+void SerialPortManager::waitForAnswer() {
+        QEventLoop loop;
+        connect(this, &SerialPortManager::dataReady, &loop, &QEventLoop::quit);
+        QTimer::singleShot(500, &loop, &QEventLoop::quit);
+        loop.exec();
+}
+
+int SerialPortManager::askLogSize() {
+    receivedData.clear();
+    if(serial->isOpen()) {
+        writeData(createCommand(55, 0x0, 0x0));
+        serial->waitForBytesWritten(300);
+        QByteArray logSizeBytes;
+        waitForAnswer();
+        logSizeBytes = receivedData;
+
+        // inversing byte order to get the correct log size
+        for(int i = 0; i <= 1; i++) {
+            uint8_t temp = receivedData[3 - i];
+            logSizeBytes[3 - i] = logSizeBytes[i];
+            logSizeBytes[i] = temp;
+        }
+        // assembling a 4-byte number from 4 separate bytes
+        int logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
+                      | (logSizeBytes[1] << 8) | logSizeBytes[0];
+        int progress = logSize / 100;
+        if(progress <= 0)
+            progress = 1;
+        return logSize;
+    }
+    Logger::logError("Serial port is not open");
+    return -1;
+}
+
+int SerialPortManager::readTimezone() {
+
+    // unfinished
+    for(int i = 0; i <= 5; i++) {
+        int utcTimezoneShift;
+        writeData(createCommand(7, 0, utcTimezoneShift + i));
+    }
+}
+
+int SerialPortManager::readInspections() {
+    writeData(createCommand(58, 0, 0));
+    waitForAnswer();
+    if(receivedData.size() == 0) {
+        Logger::logError("No inspections data received");
+        return -1;
+    }
+    int inspectionsSize = static_cast<int>(receivedData[0]);
+    if(inspectionsSize == 0) {
+        Logger::logError("Received null inspections data");
+        return -1;
+    }
+    QByteArray inspectionsBuffer;
+    writeData(createCommand(59, 0, 0));
+    waitForAnswer();
+    for(int i = 0; i < inspectionsSize; i++) {
+        for(int j = 0; j <= 4; j++) {
+            if(receivedData.size() == 0) {
+                inspectionsBuffer[i * 5 + j] = receivedData[i];
+            }
+        }
+        // swapping bytes
+        char b = inspectionsBuffer[i * 5 + 1];
+        inspectionsBuffer[i * 5 + 1] = inspectionsBuffer[i * 5 + 2];
+        inspectionsBuffer[i * 5 + 2] = b;
+
+        b = inspectionsBuffer[i * 5 + 3];
+        inspectionsBuffer[i * 5 + 3] = inspectionsBuffer[i * 5 + 4];
+        inspectionsBuffer[i * 5 + 4] = b;
+    }
+
+
+    return inspectionsSize;
+}
+
+void SerialPortManager::readLogs() {
+    QByteArray logBuffer;
+    std::byte b;
+    int l = askLogSize();
+    if(l > 0) {
+        writeData(createCommand(56, 0, 0));
+        waitForAnswer();
+        for(int i = 0; i < l; i++) {
+            if(receivedData.size() == 0) {
+                Logger::logWarning("Received log data is empty");
+                return;
+            }
+            logBuffer.append(serial->read(1));
+        }
+    }
+    Logger::logError("Received null log size from connected device");
+}
+
 bool SerialPortManager::askSerialPort()
 {
   if(serial->isOpen()){
       receivedData.clear();
+
+      // asking 1xx and 2xx
       writeData(createCommand(0x15,0x00,0x00));
       serial->waitForBytesWritten(300);
 
-      //* ------------update
-      QEventLoop loop;
-      connect(this, &SerialPortManager::dataReady, &loop, &QEventLoop::quit);
-      QTimer::singleShot(500, &loop, &QEventLoop::quit);
-      loop.exec();
-      //*--------------update
+      // asking si3k
+      writeData(createCommand(57, 0x00, 0x00));
+      serial->waitForBytesWritten(300);
+
+      waitForAnswer();
 
       QString deviceName;
       storage.setDeviceInfo(receivedData);
       QByteArray deviceInfo = storage.getDeviceInfo();
 
-      for(uint8_t it = 0;it<3;++it){
+      // SI3K will answer with 2 bytes during the handshake,
+      // 1xx and 2xx will answer with 3 bytes
+      for(uint8_t it = 0; it < receivedData.size(); ++it){
           deviceName += deviceInfo[it];
         }
 
       storage.setModelDevice(deviceName);
 
-      if(deviceName  !=  DEV_1XX && deviceName  !=  DEV_2XX){
-          qDebug()<<serial->portName()<<" no get correct answer not given\n";
-          Logger::logWarning(serial->portName().toStdString() + " no get correct answer not given");
+      if(deviceName != DEV_1XX && deviceName != DEV_2XX && deviceName != DEV_SI3K){
+
+          qDebug() << serial->portName() << "received no valid answer";
+          Logger::logWarning(serial->portName().toStdString() + " received no valid answer");
           closeSerialPort();
+
           return false;
-        }
-      else{
+
+        } else {
           qDebug() << "hello " << deviceName << "\n";
-          Logger::logInfo(serial->portName().toStdString()  +  " connected device "  +  deviceName.toStdString());
+          Logger::logInfo(serial->portName().toStdString() + " connected device " + deviceName.toStdString());
           QString PortName = serial->portName();
           QString numberPort = "";
 
-          for(int chr = 3;chr<PortName.size();++chr){
+          for(int chr = 3; chr < PortName.size(); ++chr){
               numberPort += PortName[chr];
             }
+
           return true;
         }
     }
-  else{
+  else {
+      Logger::logError("Serial port is not open");
       return false;
     }
 };
 
-void SerialPortManager::auto_search_com_ports(){
+void SerialPortManager::initComPort() {
+
+    Logger::logInfo("Initialized a COM port");
+    serial->setBaudRate(QSerialPort::Baud9600);
+    serial->setDataBits(QSerialPort::Data8);
+    serial->setParity(QSerialPort::NoParity);
+    serial->setStopBits(QSerialPort::TwoStop);
+    serial->setFlowControl(QSerialPort::NoFlowControl);
+}
+
+void SerialPortManager::auto_search_com_ports() {
+
   const QList<QSerialPortInfo> serialPortInfos  =  QSerialPortInfo::availablePorts();
 
   for (const QSerialPortInfo &p : serialPortInfos) {
@@ -88,11 +198,12 @@ void SerialPortManager::auto_search_com_ports(){
       if (serial->open(QIODevice::ReadWrite)) {
           if(askSerialPort()){
               updateData();
-              break;
+              return;
+              // break;
             };
         }
     }
-  Logger::logWarning("No one devices in the system not given correct answer");
+  Logger::logWarning("No devices in the system gave a valid answer");
 };
 
 //connect button on manual connection section
@@ -317,10 +428,11 @@ uint8_t SerialPortManager::getPortNumber()const{
 
 //----------- slot for update
 void SerialPortManager::handleReadyRead(){
-  while(serial->bytesAvailable()){
-      receivedData.append(serial->readAll());
+    receivedData.clear();
+    while(serial->bytesAvailable()){
+        receivedData.append(serial->readAll());
     }
-  emit dataReady();
+    emit dataReady();
 };
 
 void SerialPortManager::delay(int milliseconds) {
