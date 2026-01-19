@@ -18,16 +18,6 @@ SerialPortManager::~SerialPortManager()
 };
 
 
-//This function is asking "Who are you?" the connected device
-//array hex commands for building request "Who are you?", command 57.
-/*
-#0      0xF0            - to flash interrupt, ignored at MCU side
-#1      0xEA,0xE5       - header
-#2      comd            - command
-#3      data0           - actual temperature in milliCelsius, MSB
-#4      data1           - actual temperature in milliCelsius, LSB
-#5      cs              - control sum  =  sum of bytes 1..4
-*/
 
 void SerialPortManager::waitForAnswer() {
         QEventLoop loop;
@@ -103,7 +93,6 @@ int SerialPortManager::readInspections() {
         inspectionsBuffer[i * 5 + 4] = b;
     }
 
-
     return inspectionsSize;
 }
 
@@ -124,6 +113,17 @@ void SerialPortManager::readLogs() {
     }
     Logger::logError("Received null log size from connected device");
 }
+
+//This function is asking "Who are you?" the connected device
+//array hex commands for building request "Who are you?", command 57.
+/*
+#0      0xF0            - to flash interrupt, ignored at MCU side
+#1      0xEA,0xE5       - header
+#2      comd            - command
+#3      data0           - actual temperature in milliCelsius, MSB
+#4      data1           - actual temperature in milliCelsius, LSB
+#5      cs              - control sum  =  sum of bytes 1..4
+*/
 
 bool SerialPortManager::askSerialPort()
 {

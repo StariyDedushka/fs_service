@@ -12,4 +12,5 @@
     <file>charts/page.html</file>
     <file>icons.qrc</file>
     <file>shaders/recolor-filter.frag.qsb</file>
+    <file>charts/page.html</file>
 </qresource></RCC>

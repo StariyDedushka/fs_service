@@ -18,7 +18,7 @@ Item {
             id: chartView
             anchors.fill: parent
 
-            url: "qrc://page.html"
+            url: "qrc:/charts/page.html"
         }
 
     }
