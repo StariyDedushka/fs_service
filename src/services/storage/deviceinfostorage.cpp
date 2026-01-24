@@ -21,6 +21,10 @@ QDateTime DeviceInfoStorage::getDateTime(){
   return dataTime;
 };
 
+int DeviceInfoStorage::getTimezone() {
+    return utcTimezoneShift;
+}
+
 QString DeviceInfoStorage::getFwVersion(){
   return fwVersion;
 };
@@ -98,6 +102,10 @@ void DeviceInfoStorage::setModelDevice(QString deviceModel){
 void DeviceInfoStorage::setDeviceInfo(QByteArray Info){
   deviceInfo = Info;
 };
+
+void DeviceInfoStorage::setTimezone(int shift) {
+    utcTimezoneShift = shift;
+}
 
 void DeviceInfoStorage::setDateTime(QDateTime dt){
   dataTime = dt;

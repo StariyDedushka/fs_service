@@ -23,6 +23,7 @@ public:
     uint8_t getVolumeLevel();
     uint8_t getRangeValue();
     uint32_t getBlockSizeValue();
+    int getTimezone();
     QDate getVerificationDate();
     QString getModelDevice();
     QString getDataBasePath();
@@ -66,6 +67,12 @@ public:
     void setDataBlock(QByteArray db);
     void setRangeValue(uint8_t range);
     void setControlSettings(bool* array);
+    /**
+     * @brief setTimeZone
+     * @param shift - timezone shift from UTC+0.
+     * @details sets timezone of the device SI-3K
+     */
+    void setTimezone(int shift);
 
     /**
      * @brief Sets the range for sensor 211.
@@ -108,6 +115,8 @@ private:
     uint8_t VolumeLevel = 0;
     uint8_t RangeValue = 0;
     uint32_t BlockSizeValue = 0;
+    uint utcTimezoneShift = 0;
+
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

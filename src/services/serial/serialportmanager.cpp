@@ -36,17 +36,16 @@ int SerialPortManager::askLogSize() {
         logSizeBytes = receivedData;
 
         // inversing byte order to get the correct log size
-        for(int i = 0; i <= 1; i++) {
-            uint8_t temp = receivedData[3 - i];
-            logSizeBytes[3 - i] = logSizeBytes[i];
-            logSizeBytes[i] = temp;
-        }
+        for(int i = 0; i <= 1; i++)
+            std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
+
         // assembling a 4-byte number from 4 separate bytes
         int logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
                       | (logSizeBytes[1] << 8) | logSizeBytes[0];
         int progress = logSize / 100;
         if(progress <= 0)
             progress = 1;
+        Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
         return logSize;
     }
     Logger::logError("Serial port is not open");
@@ -55,11 +54,15 @@ int SerialPortManager::askLogSize() {
 
 int SerialPortManager::readTimezone() {
 
-    // unfinished
+    QByteArray timezoneBytes;
     for(int i = 0; i <= 5; i++) {
-        int utcTimezoneShift;
-        writeData(createCommand(7, 0, utcTimezoneShift + i));
+        writeData(createCommand(7, 0, storage.getTimezone() + i));
+        waitForAnswer();
+        timezoneBytes.append(receivedData);
+        Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData).toStdString());
     }
+
+    return timezoneBytes.toInt();
 }
 
 int SerialPortManager::readInspections() {
@@ -88,6 +91,7 @@ int SerialPortManager::readInspections() {
         std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
     }
 
+    Logger::logInfo(QString("Returned SI-3K's inspections size: %1").arg(inspectionsSize).toStdString());
     return inspectionsSize;
 }
 
@@ -176,12 +180,12 @@ bool SerialPortManager::askSerialPort()
 
 void SerialPortManager::initComPort() {
 
-    Logger::logInfo("Initialized a COM port");
     serial->setBaudRate(QSerialPort::Baud9600);
     serial->setDataBits(QSerialPort::Data8);
     serial->setParity(QSerialPort::NoParity);
     serial->setStopBits(QSerialPort::TwoStop);
     serial->setFlowControl(QSerialPort::NoFlowControl);
+    Logger::logInfo("Initialized a COM port");
 }
 
 void SerialPortManager::auto_search_com_ports() {
@@ -261,15 +265,15 @@ void SerialPortManager::readFwVersion(){
           repeatTimes = 0;
         }
       else{
-          if(repeatTimes<10){
-              qDebug()<<"fw getting fail, repeat";
-              Logger::logWarning("fw getting fail, repeat for get");
+          if(repeatTimes < 10){
+              qDebug()<<"Failed to get fw, repeat";
+              Logger::logWarning("Failed getting fw, repeat");
               receivedData.clear();
               ++repeatTimes;
               delay(500);
               readFwVersion();
             }else{
-              Logger::logWarning("fw getting fail, tryed 10 times");
+              Logger::logWarning("Failed to get fw, tried 10 times");
             }
         }
       qDebug()<<"fw: "<<fwVersion;
