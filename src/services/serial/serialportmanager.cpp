@@ -20,10 +20,10 @@ SerialPortManager::~SerialPortManager()
 
 
 void SerialPortManager::waitForAnswer() {
-        QEventLoop loop;
-        connect(this, &SerialPortManager::dataReady, &loop, &QEventLoop::quit);
-        QTimer::singleShot(500, &loop, &QEventLoop::quit);
-        loop.exec();
+    QEventLoop loop;
+    connect(this, &SerialPortManager::dataReady, &loop, &QEventLoop::quit);
+    QTimer::singleShot(500, &loop, &QEventLoop::quit);
+    loop.exec();
 }
 
 int SerialPortManager::askLogSize() {
@@ -84,13 +84,8 @@ int SerialPortManager::readInspections() {
             }
         }
         // swapping bytes
-        char b = inspectionsBuffer[i * 5 + 1];
-        inspectionsBuffer[i * 5 + 1] = inspectionsBuffer[i * 5 + 2];
-        inspectionsBuffer[i * 5 + 2] = b;
-
-        b = inspectionsBuffer[i * 5 + 3];
-        inspectionsBuffer[i * 5 + 3] = inspectionsBuffer[i * 5 + 4];
-        inspectionsBuffer[i * 5 + 4] = b;
+        std::swap(inspectionsBuffer[i * 5 + 1], inspectionsBuffer[i * 5 + 2]);
+        std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
     }
 
     return inspectionsSize;

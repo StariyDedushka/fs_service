@@ -15,6 +15,7 @@
 #include <QEventLoop>
 #include <QTimer>
 #include <QtMath>
+#include <utility>
 
 #include "logging.h"
 #include "globaldefines.h"
