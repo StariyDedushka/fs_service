@@ -19,16 +19,16 @@ TabButton {
             id: tabCanvas
             anchors.fill: parent
             onPaint: {
-                var ctx  =  getContext("2d")
+                var ctx = getContext("2d")
                 ctx.reset()
 
                 // Очищаем canvas
                 ctx.clearRect(0, 0, width, height)
 
                 // Настройки линии
-                ctx.strokeStyle  =  "#555555"
-                ctx.lineWidth  =  2
-                ctx.lineCap  =  "round"
+                ctx.strokeStyle = "#555555"
+                ctx.lineWidth = 2
+                ctx.lineCap = "round"
 
                 // Первая линия
                 ctx.beginPath()

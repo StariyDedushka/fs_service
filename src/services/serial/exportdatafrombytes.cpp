@@ -8,8 +8,8 @@ ExportDataFromBytes::ExportDataFromBytes()
 uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter){
   uint16_t value = 0;
   for(int i = 0;i<bitlengh;++i){
-      uint32_t byteIndex  =  (startBit + i)/8 + iter;
-      uint8_t bitIndex  =  7-((startBit + i)%8);
+      uint32_t byteIndex = (startBit + i)/8 + iter;
+      uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
@@ -21,7 +21,7 @@ uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint
 void ExportDataFromBytes::ExportServiceAndDataPoints(){
   storageParsedData.clear();
   //copy data from storage class
-  QByteArray data  =  storage.getDataBlock();
+  QByteArray data = storage.getDataBlock();
 
   //parse date from first Service data block(count days sinse 01.01.2015)
   uint8_t from = 21;
@@ -44,15 +44,15 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
   //parse setted range control temp and humid
   for(uint8_t it = 1;it <= 9;++it){
       if(it <= 4){
-          if(arr[it]&&!startTempAverage){
+          if(arr[it] && !startTempAverage){
               startTempAverage = it;
             }
           if(arr[it]){
               endTempAverage = it + 1;
             }
         }
-      if(it <= 9&&it>4){
-          if(arr[it]&&!startHumidAverage){
+      if(it <= 9 && it>4){
+          if(arr[it] && !startHumidAverage){
               startHumidAverage = it-4;
             }
           if(arr[it]){
@@ -71,12 +71,12 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
   //main loop data parse
   for(int i = 0;i<data.size();i += 6){
       uint8_t flags = data[i]>>4;
-      bool flag1  =  flags & 0x01;
-      bool flag2  =  flags & 0x02;
-      bool flag3  =  flags & 0x04;
-      bool flag4  =  flags & 0x08;
+      bool flag1 = flags & 0x01;
+      bool flag2 = flags & 0x02;
+      bool flag3 = flags & 0x04;
+      bool flag4 = flags & 0x08;
 
-      if(flag1&&!flag2&&!flag3&&!flag4){
+      if(flag1 && !flag2 && !flag3 && !flag4){
           uint8_t startBit = 4;
           cntrlIsOn = exportBits(data,startBit,1,i);
           startBit++;
@@ -102,9 +102,9 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
           uint16_t intHumid = exportBits(data,startBit,10,i);
 
           float eTemp =  (float)extTemp/10;
-          float eHumid  =  (float)extHumid/10;
+          float eHumid = (float)extHumid/10;
           float iTemp =  (float)intTemp/10;
-          float iHumid  =  (float) intHumid/10;
+          float iHumid = (float) intHumid/10;
 
           if(minT>iTemp||minT == (-50)) minT = iTemp;
           if(maxT<iTemp||maxT == 70) maxT = iTemp;
@@ -121,7 +121,7 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
         }
 
       //read service data for parse date and time
-      if(flag2&&!flag1){
+      if(flag2 && !flag1){
           uint8_t startBit = 5;
           uint16_t ranges = exportBits(data,startBit,16,i);
           uint16_t DaysAfter2015 = exportBits(data,startBit,16,i);

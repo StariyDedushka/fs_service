@@ -68,9 +68,9 @@ private:
   bool includeTableOfContents  = false;
   bool includeHeaderOnEveryPage  = false;
   bool showEveryMinute  = true;
-  bool showEveryNMinutesEachHour   =  false;
-  bool calculateAverageEveryNMinutes   =  false;
-  bool showEveryMinuteMultipleOfN   =  false;
+  bool showEveryNMinutesEachHour  = false;
+  bool calculateAverageEveryNMinutes  = false;
+  bool showEveryMinuteMultipleOfN  = false;
   uint8_t nMinutesInterval  = 1;
   uint8_t averageInterval  = 2;
   uint8_t nMultiple = 1;

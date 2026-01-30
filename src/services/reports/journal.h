@@ -30,7 +30,7 @@ class Journal : public QObject
 public:
   Journal(const QString &location, const QString &organization, const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp);
 
-  struct MiddleOfDay{
+  struct DayAverage{
     QDateTime date;
     float middleTempFirstHalf;
     float middleTempSecondHalf;
@@ -54,7 +54,7 @@ private:
      QString nextCheckDate;
      DeviceInfoStorage *storage;
      QVector<ExportDataFromBytes::Data> &entries;
-     QVector<MiddleOfDay> reportData;
+     QVector<DayAverage> reportData;
      void drawHeader(QTextDocument &document) const;
      void drawEntries(QTextTable &table) const;
      void calculateRangeOfEachDay();

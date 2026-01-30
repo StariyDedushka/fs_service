@@ -9,7 +9,7 @@
  */
 
 class ExportDataFromBytes;
-class SerialPortManager;
+class AbstractSerialManager;
 class ExportCSV;
 class Journal;
 class ApplicationConfiguration;
@@ -65,7 +65,7 @@ public:
      * @brief device info storage getter
      * @return unmanaged pointer to DeviceInfoStorage service class
      */
-    SerialPortManager *serialManager() const { return serialManagerPtr.get(); }
+    AbstractSerialManager *serialManager() const { return serialManagerPtr.get(); }
 
     /**
      * @brief setProperty
@@ -79,7 +79,7 @@ private:
     std::unique_ptr<ApplicationConfiguration> configPtr;
     std::unique_ptr<Logger> loggerPtr;
     std::unique_ptr<ExportCSV> csvExporterPtr;
-    std::unique_ptr<SerialPortManager> serialManagerPtr;
+    std::unique_ptr<AbstractSerialManager> serialManagerPtr;
     QQmlApplicationEngine *m_engine;
 
 

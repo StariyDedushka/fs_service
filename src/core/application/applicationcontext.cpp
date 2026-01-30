@@ -8,11 +8,11 @@
 #include "viewmodels/tablemodelviolations.h"
 
 ApplicationContext::ApplicationContext() {
-    loggerPtr  =  std::make_unique<Logger>();
-    deviceInfoPtr  =  DeviceInfoStorage::instance();
-    configPtr  =  std::make_unique<ApplicationConfiguration>();
-    csvExporterPtr  =  std::make_unique<ExportCSV>();
-    serialManagerPtr  =  std::make_unique<SerialPortManager>();
+    loggerPtr = std::make_unique<Logger>();
+    deviceInfoPtr = DeviceInfoStorage::instance();
+    configPtr = std::make_unique<ApplicationConfiguration>();
+    csvExporterPtr = std::make_unique<ExportCSV>();
+    serialManagerPtr = std::make_unique<AbstractSerialManager>();
     initializeQmlTypes();
 }
 
@@ -22,7 +22,7 @@ ApplicationContext::~ApplicationContext() {
 
 // Регистрация контекста для QML
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
-    m_engine  =  &engine;
+    m_engine = &engine;
     engine.rootContext()->setContextProperty("appContext", &context);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 }

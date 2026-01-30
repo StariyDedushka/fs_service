@@ -13,7 +13,7 @@ ApplicationConfiguration::ApplicationConfiguration()
   QString fileContent;
   QTextStream in(&file);
   while (!in.atEnd()) {
-      QString line  =  in.readLine();
+      QString line = in.readLine();
       fileContent  +=  line  +  "\n";
     }
   file.close();
@@ -87,9 +87,9 @@ void ApplicationConfiguration::saveSettings() {
   file.read(ini);
 
   // Update values and write them to the INI file
-  ini["General"]["eRespPersonN.text"]  =  ResPerson.toStdString();
-  ini["General"]["eCompanyN.text"]  =  CompanyN.toStdString();
-  ini["General"]["eTHLocationN.text"]  =  CityN.toStdString();
+  ini["General"]["eRespPersonN.text"] = ResPerson.toStdString();
+  ini["General"]["eCompanyN.text"] = CompanyN.toStdString();
+  ini["General"]["eTHLocationN.text"] = CityN.toStdString();
   file.write(ini);
 }
 

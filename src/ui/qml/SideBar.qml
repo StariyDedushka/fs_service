@@ -34,7 +34,7 @@ Rectangle {
             id: btnBurger
             source: "qrc:/resources/menu-burger.png"
             onClicked: {
-                root.expanded  =  !root.expanded
+                root.expanded = !root.expanded
             }
         }
 

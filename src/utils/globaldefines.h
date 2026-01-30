@@ -5,4 +5,8 @@
 #define DEV_1XX  "102"  // Macro for device 1XX
 #define DEV_SI3K  "33"  // Macro for device C-3K
 
+// Memory offset to the timezone info in the SI-3K EEPROM
+#define EEPROM_TIMEZONE_SHIFT 153
+
+
 #endif // GLOBALDEFINES_H

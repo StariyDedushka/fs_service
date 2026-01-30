@@ -1,10 +1,10 @@
 #include "deviceinfostorage.h"
 
-DeviceInfoStorage* DeviceInfoStorage::instancePtr  =  nullptr;
+DeviceInfoStorage* DeviceInfoStorage::instancePtr = nullptr;
 
 DeviceInfoStorage* DeviceInfoStorage::instance(){
-    if(instancePtr  ==  nullptr)
-        instancePtr  =  new DeviceInfoStorage();
+    if(instancePtr == nullptr)
+        instancePtr = new DeviceInfoStorage();
   return instancePtr;
 } ;
 

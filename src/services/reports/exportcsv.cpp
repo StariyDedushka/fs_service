@@ -27,8 +27,8 @@ ExportCSV::ExportCSV()
 uint16_t ExportCSV::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter ){
   uint16_t value = 0;
   for(int i = 0;i<bitlengh;++i){
-      uint32_t byteIndex  =  (startBit + i)/8 + iter;
-      uint8_t bitIndex  =  7-((startBit + i)%8);
+      uint32_t byteIndex = (startBit + i)/8 + iter;
+      uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
@@ -69,7 +69,7 @@ void ExportCSV::startExportProcess(){
       out<<"Серийный №;" + storage.getSnDevice() + ";";
 
       //copy data from storage class
-      QByteArray data  =  storage.getDataBlock();
+      QByteArray data = storage.getDataBlock();
 
       //parse date from first Service data block(count days sinse 01.01.2015)
       uint8_t from = 21;
@@ -118,15 +118,15 @@ void ExportCSV::startExportProcess(){
           //parse setted range control temp and humid
           for(uint8_t it = 1;it <= 9;++it){
               if(it <= 4){
-                  if(arr[it]&&!startTempAverage){
+                  if(arr[it] && !startTempAverage){
                       startTempAverage = it;
                     }
                   if(arr[it]){
                       endTempAverage = it + 1;
                     }
                 }
-              if(it <= 9&&it>4){
-                  if(arr[it]&&!startHumidAverage){
+              if(it <= 9 && it>4){
+                  if(arr[it] && !startHumidAverage){
                       startHumidAverage = it-4;
                       qDebug()<<startHumidAverage<<"startHumidAverage";
                     }
@@ -157,28 +157,28 @@ void ExportCSV::startExportProcess(){
                                                                                                                           "("<<startExTempAverage<<".."<<endExTempAverage<<")"<<celsias<<";("<<startExHumidAverage<<".."<<endExHumidAverage<<")%\n";
         }
 
-      uint8_t shift  =  0;
+      uint8_t shift = 0;
       //main loop data parse
       for(int i = 0;i<data.size();i += 6){
           uint8_t flags = data[i]>>4;
-          bool flag1  =  flags & 0x01;
-          bool flag2  =  flags & 0x02;
-          bool flag3  =  flags & 0x04;
-          bool flag4  =  flags & 0x08;
+          bool flag1 = flags & 0x01;
+          bool flag2 = flags & 0x02;
+          bool flag3 = flags & 0x04;
+          bool flag4 = flags & 0x08;
 
-          if(flag1&&!flag2&&!flag3&&!flag4){
+          if(flag1 && !flag2 && !flag3 && !flag4){
 
               //if enable header every page, print logic here
-              if (IsFirstPage&&count_db != 0) {
-                  IsFirstPage  =  false;
+              if (IsFirstPage && count_db != 0) {
+                  IsFirstPage = false;
                   if (includeTableOfContents) {
-                      shift  =  4;
+                      shift = 4;
                     } else {
-                      shift  =  3;
+                      shift = 3;
                     }
                 }
 
-              if (includeHeaderOnEveryPage && (count_db % (50 - shift)  ==  0)&&count_db != 0&&count_db != 49&&PrintMeasure) {
+              if (includeHeaderOnEveryPage  &&  (count_db % (50 - shift) == 0) && count_db != 0 && count_db != 49 && PrintMeasure) {
 
                   out << pageHeader_101;
 
@@ -213,9 +213,9 @@ void ExportCSV::startExportProcess(){
               uint16_t intHumid = exportBits(data,startBit,10,i);
 
               float eTemp =  (float)extTemp/10;
-              float eHumid  =  (float)extHumid/10;
+              float eHumid = (float)extHumid/10;
               float iTemp =  (float)intTemp/10;
-              float iHumid  =  (float) intHumid/10;
+              float iHumid = (float) intHumid/10;
 
 
               //output settings
@@ -264,14 +264,14 @@ void ExportCSV::startExportProcess(){
                       out<< locale.toString(eHumid,'f',1) + ";";
                     }
                   if(deviceName == DEV_1XX){
-                      if((rangeControl&&iTemp<tempArray[startTempAverage])||(rangeControl&&iTemp>tempArray[endTempAverage])||
-                         (rangeControl&&iHumid<humidArray[startHumidAverage])||(rangeControl&&iHumid>humidArray[endHumidAverage])){
+                      if((rangeControl && iTemp<tempArray[startTempAverage])||(rangeControl && iTemp>tempArray[endTempAverage])||
+                         (rangeControl && iHumid<humidArray[startHumidAverage])||(rangeControl && iHumid>humidArray[endHumidAverage])){
                           out<<yes<<";";
                         }
                       else{
                           out<<no<<";";
                         }
-                    }else if((deviceName == DEV_2XX&&rangeControl)&&((iTemp<startTempAverage)||(iTemp>endTempAverage)||(iHumid<startHumidAverage)||(iHumid>endHumidAverage)||
+                    }else if((deviceName == DEV_2XX && rangeControl) && ((iTemp<startTempAverage)||(iTemp>endTempAverage)||(iHumid<startHumidAverage)||(iHumid>endHumidAverage)||
                                                                    (eTemp<startExTempAverage)||(eTemp>endExTempAverage)||(eHumid<startExHumidAverage)||(eHumid>endExHumidAverage))){
 
                       out<<yes<<";";
@@ -289,11 +289,11 @@ void ExportCSV::startExportProcess(){
                 }
               //end of print
 
-              if(calculateAverageEveryNMinutes && middleOfTemp.size() != (averageInterval-1)&&middleOfHumid.size() != (averageInterval-1)&&PrintMeasure){
+              if(calculateAverageEveryNMinutes  &&  middleOfTemp.size() != (averageInterval-1) && middleOfHumid.size() != (averageInterval-1) && PrintMeasure){
                   middleOfTemp.push_back(iTemp);
                   middleOfHumid.push_back(iHumid);
                 }
-              else if(calculateAverageEveryNMinutes&&PrintMeasure) {
+              else if(calculateAverageEveryNMinutes && PrintMeasure) {
                   QString result = "Среднее значение тепературы: ";
                   result += QString::number((std::accumulate(middleOfTemp.begin(),middleOfTemp.end(),0))/middleOfTemp.size());
                   result += "°С, среднее значение влажности:  ";
@@ -309,7 +309,7 @@ void ExportCSV::startExportProcess(){
             }
 
           //read service data for parse date and time
-          if(flag2&&!flag1){
+          if(flag2 && !flag1){
               uint8_t startBit = 5;
               uint16_t ranges = exportBits(data,startBit,16,i);
               uint16_t DaysAfter2015 = exportBits(data,startBit,16,i);
@@ -324,45 +324,45 @@ void ExportCSV::startExportProcess(){
         }
     }
   f.close();
-  QUrl fileUrl  =  QUrl::fromLocalFile(defaultFileAddr);
+  QUrl fileUrl = QUrl::fromLocalFile(defaultFileAddr);
   QDesktopServices::openUrl(fileUrl);
 };
 
 // == == = == = == = == = setters == == = == = == = == = 
 void ExportCSV::setIncludeTableOfContents(bool state) {
-  includeTableOfContents  =  state;
+  includeTableOfContents = state;
 }
 
 void ExportCSV::setIncludeHeaderOnEveryPage(bool state) {
-  includeHeaderOnEveryPage  =  state;
+  includeHeaderOnEveryPage = state;
 }
 
 void ExportCSV::setShowEveryMinute(bool state) {
-  showEveryMinute  =  state;
+  showEveryMinute = state;
 }
 
 void ExportCSV::setShowEveryNMinutesEachHour(bool state) {
-  showEveryNMinutesEachHour  =  state;
+  showEveryNMinutesEachHour = state;
 }
 
 void ExportCSV::setNMinutesInterval(uint8_t interval) {
-  nMinutesInterval  =  interval;
+  nMinutesInterval = interval;
 }
 
 void ExportCSV::setCalculateAverageEveryNMinutes(bool state) {
-  calculateAverageEveryNMinutes  =  state;
+  calculateAverageEveryNMinutes = state;
 }
 
 void ExportCSV::setAverageInterval(uint8_t interval) {
-  averageInterval  =  interval;
+  averageInterval = interval;
 }
 
 void ExportCSV::setShowEveryMinuteMultipleOfN(bool state) {
-  showEveryMinuteMultipleOfN  =  state;
+  showEveryMinuteMultipleOfN = state;
 }
 
 void ExportCSV::setNMultiple(uint8_t multiple) {
-  nMultiple  =  multiple;
+  nMultiple = multiple;
 }
 void ExportCSV::setDbDate(){
   FromDb = storage.getFromDateDB();

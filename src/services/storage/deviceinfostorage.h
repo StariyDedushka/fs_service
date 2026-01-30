@@ -11,7 +11,7 @@ class DeviceInfoStorage: public QObject
 {
 public:
 
-    ~DeviceInfoStorage()  =  default;
+    ~DeviceInfoStorage() = default;
     static DeviceInfoStorage* instance();
     /**
      * @brief Getters for retrieving stored variables.
@@ -93,7 +93,7 @@ public:
     void setSensorType211(bool isInner);
 
 private:
-    DeviceInfoStorage()  =  default;
+    DeviceInfoStorage() = default;
     DeviceInfoStorage(const DeviceInfoStorage&) = delete;
     DeviceInfoStorage& operator = (const DeviceInfoStorage) = delete;
 

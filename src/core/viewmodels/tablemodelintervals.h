@@ -15,15 +15,15 @@ public:
      * @brief Enum for roles that Qt/QML uses for access to data
      */
     enum CustomRoles {
-        IntervalRole  =  Qt::UserRole  +  1,    // Доступ как model.interval
-        TemperatureRole  =  Qt::UserRole  +  2,   // Доступ как model.temperature
-        ErrorRole  =  Qt::UserRole  +  3,       // Доступ как model.error
-        ErrorTypeRole  =  Qt::UserRole  +  4,   // Доступ как model.errorType
-        DisplayRole  =  Qt::DisplayRole,   // Для TableView
+        IntervalRole = Qt::UserRole  +  1,    // Доступ как model.interval
+        TemperatureRole = Qt::UserRole  +  2,   // Доступ как model.temperature
+        ErrorRole = Qt::UserRole  +  3,       // Доступ как model.error
+        ErrorTypeRole = Qt::UserRole  +  4,   // Доступ как model.errorType
+        DisplayRole = Qt::DisplayRole,   // Для TableView
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelIntervals(QObject *parent  =  nullptr);
+    explicit TableModelIntervals(QObject *parent = nullptr);
 
     /**
      * @brief fill out the table header
@@ -35,14 +35,14 @@ public:
      * @param model index parent, unused
      * @return number of rows
      */
-    int rowCount(const QModelIndex &parent  =  QModelIndex()) const override;
+    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
 
     /**
      * @brief number of columns
      * @param parent
      * @return number of columns
      */
-    int columnCount(const QModelIndex &parent  =  QModelIndex()) const override;
+    int columnCount(const QModelIndex &parent = QModelIndex()) const override;
 
     /**
      * @brief allows easy access to the model's data via an index and role
@@ -50,7 +50,7 @@ public:
      * @param role of data to access
      * @return data accessed
      */
-    QVariant data(const QModelIndex &index, int role  =  Qt::DisplayRole) const override;
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
     /**
      * @brief configures role names to hash for access from qml

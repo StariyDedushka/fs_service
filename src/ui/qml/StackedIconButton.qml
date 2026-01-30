@@ -42,10 +42,10 @@ Rectangle {
         onClicked: control.clicked()
         hoverEnabled: true
         onEntered: {
-            shader.targetColor  =  "#CCCCCC"
+            shader.targetColor = "#CCCCCC"
         }
         onExited: {
-            shader.targetColor  =  "#FFFFFF"
+            shader.targetColor = "#FFFFFF"
         }
     }
 

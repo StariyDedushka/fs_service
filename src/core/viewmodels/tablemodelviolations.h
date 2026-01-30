@@ -18,13 +18,13 @@ public:
      * DisplayRole is used to display in TableView
      */
     enum CustomRoles {
-        CountedRole  =  Qt::UserRole  +  1,
-        TotalRole  =  Qt::UserRole  +  2,
-        DisplayRole  =  Qt::DisplayRole,
+        CountedRole = Qt::UserRole  +  1,
+        TotalRole = Qt::UserRole  +  2,
+        DisplayRole = Qt::DisplayRole,
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelViolations(QObject *parent  =  nullptr);
+    explicit TableModelViolations(QObject *parent = nullptr);
 
     /**
      * @brief fill out the table header
@@ -36,20 +36,20 @@ public:
      * @param model index parent, unused
      * @return number of rows
      */
-    int rowCount(const QModelIndex &parent  =  QModelIndex()) const override;
+    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     /**
      * @brief number of columns
      * @param parent
      * @return number of columns
      */
-    int columnCount(const QModelIndex &parent  =  QModelIndex()) const override;
+    int columnCount(const QModelIndex &parent = QModelIndex()) const override;
     /**
      * @brief allows easy access to the model's data via an index and role
      * @param index of data to access
      * @param role of data to access
      * @return data accessed
      */
-    QVariant data(const QModelIndex &index, int role  =  Qt::DisplayRole) const override;
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     /**
      * @brief configures role names to hash for access from qml
      * @return hash with the role names

@@ -48,7 +48,7 @@ public:
      * @param data to set
      * @return
      */
-    bool table_set_data(const QVariant& data) { if(m_tableData  !=  data)  m_tableData  =  data; return true; }
+    bool table_set_data(const QVariant& data) { if(m_tableData  !=  data)  m_tableData = data; return true; }
 
     void showSidePanel();
     void hideSidePanel();

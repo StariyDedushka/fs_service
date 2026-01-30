@@ -6,10 +6,10 @@ TableModelViolations::TableModelViolations(QObject *parent)
     : QAbstractTableModel(parent)
 {
     createHeader();
-    for(int i  =  0; i < 10; i++) {
+    for(int i = 0; i < 10; i++) {
         RowData data;
-        data.counted  =  QString::number(i * 5);
-        data.total  =  QString::number(i * 6 % 20);
+        data.counted = QString::number(i * 5);
+        data.total = QString::number(i * 6 % 20);
         m_data.append(data);
     }
 
@@ -18,8 +18,8 @@ TableModelViolations::TableModelViolations(QObject *parent)
 
 void TableModelViolations::createHeader() {
     RowData header;
-    header.counted  =  "Зачтено";
-    header.total  =  "Всего";
+    header.counted = "Зачтено";
+    header.total = "Всего";
     m_data.append(header);
 }
 
@@ -47,18 +47,18 @@ QVariant TableModelViolations::data(const QModelIndex &index, int role) const
         return QVariant();
     }
 
-    const RowData &row  =  m_data.at(index.row());
+    const RowData &row = m_data.at(index.row());
 
     // Обрабатываем разные роли
-    if (role  ==  Qt::DisplayRole) {
+    if (role == Qt::DisplayRole) {
         // Для TableView: возвращаем данные для конкретной колонки
-        if(index.column()  ==  0)
+        if(index.column() == 0)
             return row.counted;
-        else if(index.column()  ==  1)
+        else if(index.column() == 1)
             return row.total;
-    } else if (role  ==  CountedRole) {
+    } else if (role == CountedRole) {
         return row.counted;
-    } else if (role  ==  TotalRole) {
+    } else if (role == TotalRole) {
         return row.total;
     }
 
@@ -69,9 +69,9 @@ QHash<int, QByteArray> TableModelViolations::roleNames() const
 {
     // Определяем имена ролей для QML
     QHash<int, QByteArray> roles;
-    roles[Qt::DisplayRole]  =  "display";
-    roles[CountedRole]  =  "counted";
-    roles[TotalRole]  =  "total";
+    roles[Qt::DisplayRole] = "display";
+    roles[CountedRole] = "counted";
+    roles[TotalRole] = "total";
     return roles;
 }
 
@@ -83,8 +83,8 @@ void TableModelViolations::addItem(const QString &counted, const QString &total)
     beginInsertRows(QModelIndex(), m_data.size(), m_data.size());
 
     RowData newRow;
-    newRow.counted  =  counted;
-    newRow.total  =  total;
+    newRow.counted = counted;
+    newRow.total = total;
     m_data.append(newRow);
 
     endInsertRows();
@@ -131,13 +131,13 @@ QVariant TableModelViolations::get(int row, const QString &roleName) const
         return QVariant();
     }
 
-    const RowData &rowData  =  m_data.at(row);
+    const RowData &rowData = m_data.at(row);
 
-    if (roleName  ==  "counted" || roleName  ==  "countedRole") {
+    if (roleName == "counted" || roleName == "countedRole") {
         return rowData.counted;
-    } else if (roleName  ==  "total" || roleName  ==  "totalRole") {
+    } else if (roleName == "total" || roleName == "totalRole") {
         return rowData.total;
-    } else if (roleName  ==  "display") {
+    } else if (roleName == "display") {
         // Для первой колонки
         return rowData.counted;
     }
@@ -148,15 +148,15 @@ QVariant TableModelViolations::get(int row, const QString &roleName) const
 
 void TableModelViolations::debugInfo() const
 {
-    qDebug() << " ==  =  TableModelViolations Debug Info ==  ";
+    qDebug() << " == = TableModelViolations Debug Info ==  ";
     qDebug() << "Всего строк:" << rowCount();
     qDebug() << "Колонок:" << columnCount();
     qDebug() << "Данные в памяти:" << m_data.size();
 
-    for (int i  =  0; i < m_data.size(); ++i) {
+    for (int i = 0; i < m_data.size(); ++i) {
         qDebug() << "  Строка" << i << ":"
                  << "counted  = " << m_data[i].counted
                  << "total  = " << m_data[i].total;
     }
-    qDebug() << " ==  =  Конец отладки ==  ";
+    qDebug() << " == = Конец отладки ==  ";
 }
