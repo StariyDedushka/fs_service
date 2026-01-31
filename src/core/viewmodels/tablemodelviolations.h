@@ -18,8 +18,8 @@ public:
      * DisplayRole is used to display in TableView
      */
     enum CustomRoles {
-        CountedRole = Qt::UserRole  +  1,
-        TotalRole = Qt::UserRole  +  2,
+        CountedRole = Qt::UserRole + 1,
+        TotalRole = Qt::UserRole + 2,
         DisplayRole = Qt::DisplayRole,
     };
     Q_ENUM(CustomRoles)

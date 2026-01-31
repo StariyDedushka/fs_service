@@ -4,8 +4,11 @@
 
 
 Serial1xxManager::Serial1xxManager()
-    : AbstractSerialManager()
+    : serial(new QSerialPort(this))
+    , storage(*DeviceInfoStorage::instance())
 {
+    initComPort();
+    connect(serial, &QSerialPort::readyRead, this, &Serial1xxManager::handleReadyRead);
 };
 
 
@@ -21,6 +24,93 @@ void Serial1xxManager::waitForAnswer() {
     connect(this, &Serial1xxManager::dataReady, &loop, &QEventLoop::quit);
     QTimer::singleShot(500, &loop, &QEventLoop::quit);
     loop.exec();
+}
+
+int Serial1xxManager::askLogSize() {
+    receivedData.clear();
+    if(serial->isOpen()) {
+        writeData(createCommand(55, 0x0, 0x0));
+        serial->waitForBytesWritten(300);
+        QByteArray logSizeBytes;
+        waitForAnswer();
+        logSizeBytes = receivedData;
+
+        // inversing byte order to get the correct log size
+        for(int i = 0; i <= 1; i++)
+            std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
+
+        // assembling a 4-byte number from 4 separate bytes
+        int logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
+                      | (logSizeBytes[1] << 8) | logSizeBytes[0];
+        int progress = logSize / 100;
+        if(progress <= 0)
+            progress = 1;
+        Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
+        return logSize;
+    }
+    Logger::logError("Serial port is not open");
+    return -1;
+}
+
+int Serial1xxManager::readTimezone() {
+
+    QByteArray timezoneBytes;
+    for(int i = 0; i <= 5; i++) {
+        writeData(createCommand(7, 0, storage.getTimezone() + i));
+        waitForAnswer();
+        timezoneBytes.append(receivedData);
+        Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData).toStdString());
+    }
+
+    return timezoneBytes.toInt();
+}
+
+int Serial1xxManager::readInspections() {
+    writeData(createCommand(58, 0, 0));
+    waitForAnswer();
+    if(receivedData.size() == 0) {
+        Logger::logError("No inspections data received");
+        return -1;
+    }
+    int inspectionsSize = static_cast<int>(receivedData[0]);
+    if(inspectionsSize == 0) {
+        Logger::logError("Received null inspections data");
+        return -1;
+    }
+    QByteArray inspectionsBuffer;
+    writeData(createCommand(59, 0, 0));
+    waitForAnswer();
+    for(int i = 0; i < inspectionsSize; i++) {
+        for(int j = 0; j <= 4; j++) {
+            if(receivedData.size() == 0) {
+                inspectionsBuffer[i * 5 + j] = receivedData[i];
+            }
+        }
+        // swapping bytes
+        std::swap(inspectionsBuffer[i * 5 + 1], inspectionsBuffer[i * 5 + 2]);
+        std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
+    }
+
+    Logger::logInfo(QString("Returned SI-3K's inspections size: %1").arg(inspectionsSize).toStdString());
+    return inspectionsSize;
+}
+
+void Serial1xxManager::readLogs() {
+    QByteArray logBuffer;
+    std::byte b;
+    int l = askLogSize();
+    if(l > 0) {
+        writeData(createCommand(56, 0, 0));
+        waitForAnswer();
+        for(int i = 0; i < l; i++) {
+            if(receivedData.size() == 0) {
+                Logger::logWarning("Received log data is empty");
+                return;
+            }
+            logBuffer.append(serial->read(1));
+        }
+    }
+    Logger::logError("Received null log size from connected device");
 }
 
 //This function is asking "Who are you?" the connected device
@@ -57,7 +147,7 @@ bool Serial1xxManager::askSerialPort()
 
       storage.setModelDevice(deviceName);
 
-      if(deviceName != DEV_1XX  &&  deviceName != DEV_2XX){
+      if(deviceName != DEV_1XX && deviceName != DEV_2XX){
 
           qDebug() << serial->portName() << "received no valid answer";
           Logger::logWarning(serial->portName().toStdString() + " received no valid answer");
@@ -136,13 +226,13 @@ void Serial1xxManager::closeSerialPort(){
 //prepared query to send to device
 void Serial1xxManager::writeData(const QByteArray &data){
   const qint64 written = serial->write(data);//maybe we can use less capacity value
-  if (written == data.size()) {
+  if (written  ==  data.size()) {
       qDebug()<<written<<" bytes were written";
-      Logger::logInfo(QString::number(written).toStdString()  +  " bytes written to port");
+      Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
     } else {
       qDebug()<<"Failed to write all data to port %1.\n"
                 "Error: " << serial->errorString()<< "\n";
-      Logger::logError("Failed to write all data to"  +  serial->portName().toStdString()  +  "Error: "  +  serial->errorString().toStdString());
+      Logger::logError("Failed to write all data to" + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
     }
 };
 
@@ -190,7 +280,7 @@ void Serial1xxManager::readFwVersion(){
 void Serial1xxManager::readSnDevice(){
   if(serial->isOpen()){
       QByteArray deviceInfo =  storage.getDeviceInfo();
-      if(deviceInfo.size() == 32){
+      if(deviceInfo.size()  ==  32){
           QString str;
           for(int it = 10; it < 16; ++it){
               str += QString::number(deviceInfo[it]);
@@ -246,7 +336,12 @@ void Serial1xxManager::readDateTimeFromDevice(){
       writeData(createCommand(0x3E,0x00,0x00));
       serial->waitForBytesWritten(500);
 
-      waitForAnswer();
+      //-------for async read
+      QEventLoop loop;
+      connect(this, &Serial1xxManager::dataReady, &loop, &QEventLoop::quit);
+      QTimer::singleShot(1000, &loop, &QEventLoop::quit);
+      loop.exec();
+      //------------
 
       if(receivedData.size() == 5){
           dataTime.setTime(QTime(receivedData[0],receivedData[1],0));
@@ -256,14 +351,14 @@ void Serial1xxManager::readDateTimeFromDevice(){
           repeatTimes = 0;
         }
       else{
-          if(repeatTimes < 10){
+          if(repeatTimes<10){
               delay(500);
               qDebug()<<"Read divice datetime fail, repeat";
-              Logger::logWarning("Failed reading date-time from the device, try again");
+              Logger::logWarning("Read divice datetime fail, repeat to read");
               ++repeatTimes;
               readDateTimeFromDevice();
-            } else {
-              Logger::logError("Failed to read date-time from the device after 10 attempts");
+            }else{
+              Logger::logError("Read divice datetime fail, tryed more 10 times");
             }
         }
 
@@ -304,7 +399,7 @@ void Serial1xxManager::statusUpdate(const bool &status){
   isConnected = status;
 };
 
-void Serial1xxManager::portNumUpdate(const uint8_t &Nport){
+void Serial1xxManager::setPort(const uint8_t &Nport){
   QString str = "COM" + QString::number(Nport);
   serial->setPortName(str);
 };
@@ -393,6 +488,40 @@ void Serial1xxManager::getTempHumid(){
 //      qDebug()<<"receivedData total:"<<receivedData.size();
 //    }
 //};
+void Serial1xxManager::readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount) {
+  if (serial->isOpen()) {
+      receivedData.clear();
+      serial->clear();
+      writeData(createCommand(cmd, lng, addr));
+      delay(800);
+
+      int retryCount = 0;
+      const int maxRetries = 10; // максимальное количество попыток ожидания
+      const int waitTimeMs = 1000; // время ожидания в миллисекундах
+
+      while (receivedData.size() < byteCount && retryCount < maxRetries) {
+          QEventLoop loop;
+          connect(this, &Serial1xxManager::dataReady, &loop, &QEventLoop::quit);
+          QTimer::singleShot(waitTimeMs, &loop, &QEventLoop::quit);
+          loop.exec();
+
+          if (receivedData.size() > static_cast<int>(processBarValue)) {
+              retryCount = 0; // если получены новые данные, сбрасываем счетчик попыток
+            } else {
+              ++retryCount; // увеличиваем счетчик при отсутствии новых данных
+            }
+
+          processBarValue = receivedData.size();
+        }
+
+      qDebug() << "receivedData total:" << receivedData.size();
+
+      if (retryCount  ==  maxRetries) {
+          qWarning() << "Timeout reached: data not fully received.";
+        }
+    }
+}
+
 
 //create mask user control range
 void Serial1xxManager::controlSettings(){
@@ -434,7 +563,7 @@ void Serial1xxManager::createButtonsMaskByte(){
   uint8_t count_true = 0;
 
   for(uint8_t it = 0;it<8;++it){
-      if(controllSettings[it + 1] == true && it + 1 == 1){
+      if(controllSettings[it + 1] == true&&it + 1 == 1){
           count_true += 1;
         }
       else{
@@ -621,7 +750,7 @@ void Serial1xxManager::setControlRange(){
 };
 
 void Serial1xxManager::getBlock(){
-  if(serial->isOpen() && storage.getBlockSizeValue() != 0){
+  if(serial->isOpen()&&storage.getBlockSizeValue() != 0){
       int32_t bytes = storage.getBlockSizeValue();
       delay(1000);
       if(bytes>1000){
@@ -651,7 +780,7 @@ void Serial1xxManager::getBlock(){
           bool flag2 = flags & 0x02;
           bool flag3 = flags & 0x04;
           bool flag4 = flags & 0x08;
-          if(flag2 && !flag1 && !flag3 && !flag4 && devName == DEV_1XX){
+          if(flag2&&!flag1&&!flag3&&!flag4&&devName == DEV_1XX){
               uint8_t startBit = 5;
               uint16_t ranges = exportBits(receivedData,startBit,16,it);
               uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
@@ -738,3 +867,4 @@ void Serial1xxManager::controlSettings211(){
   uint8_t outHumidUpper = receivedData[7];
   storage.setRangeFor211(inTempLower,inTempUpper,inHumidLower,inHumidUpper,outTempLower,outTempUpper,outHumidLower,outHumidUpper);
 };
+

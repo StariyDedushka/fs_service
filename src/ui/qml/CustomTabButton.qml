@@ -3,7 +3,7 @@ import QtQuick.Controls
 
 TabButton {
     id: root
-    width: (font.pixelSize * 0.85) * btnTextContent.length  +  20
+    width: (font.pixelSize * 0.85) * btnTextContent.length + 20
     height: 36
     required property string btnTextContent
 

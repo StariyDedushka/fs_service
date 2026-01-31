@@ -144,7 +144,7 @@ void Journal::drawHeader(QTextDocument &document) const {
               << QTextLength(QTextLength::FixedLength, 200);  // Third column width
 
   tableFormat.setColumnWidthConstraints(constraints);
-  // Insert a table with 2 rows and 3 columns (1 header row spanning 3 columns  +  1 data row)
+  // Insert a table with 2 rows and 3 columns (1 header row spanning 3 columns + 1 data row)
   int rows = 1;
   int columns = 3;
   QTextTable *table = cursor.insertTable(rows, columns, tableFormat);
@@ -225,11 +225,11 @@ void Journal::drawEntries(QTextTable& table) const {
         }
 
       // Second half of the day
-      dataCell = table.cellAt(row  +  1, 1);
+      dataCell = table.cellAt(row + 1, 1);
       dataCursor = dataCell.firstCursorPosition();
       dataCursor.insertText("20:00");
 
-      dataCell = table.cellAt(row  +  1, 2);
+      dataCell = table.cellAt(row + 1, 2);
       dataCursor = dataCell.firstCursorPosition();
 
       if (reportData[it].middleTempSecondHalf  !=  1000) {
@@ -238,7 +238,7 @@ void Journal::drawEntries(QTextTable& table) const {
           dataCursor.insertText("-");
         }
 
-      dataCell = table.cellAt(row  +  1, 3);
+      dataCell = table.cellAt(row + 1, 3);
       dataCursor = dataCell.firstCursorPosition();
 
       if (reportData[it].middleHumidSecondHalf  !=  1000) {
@@ -251,7 +251,7 @@ void Journal::drawEntries(QTextTable& table) const {
       table.mergeCells(row, 0, 2, 1);
 
       // Move to the next set of rows
-      row  +=  2;
+      row += 2;
     }
 }
 

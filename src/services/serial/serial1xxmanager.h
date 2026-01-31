@@ -1,16 +1,27 @@
-
 // This class manages communication with a device via a serial port.
 // It handles tasks such as port discovery, connecting to the device,
 // sending and receiving data, and managing various settings.
 // The class provides methods to control and retrieve information
 // from the device, including temperature, humidity, volume level, and more.
 
-#ifndef SERIAL1XXMANAGER_H
-#define SERIAL1XXMANAGER_H
+#ifndef SERIALPORTMANAGER_H
+#define SERIALPORTMANAGER_H
 
-#include "abstractserialmanager.h"
+#include <QByteArray>
+#include <QDateTime>
+#include <QObject>
+#include <QSerialPort>
+#include <QSerialPortInfo>
+#include <QEventLoop>
+#include <QTimer>
+#include <QtMath>
+#include <utility>
 
-class Serial1xxManager : public AbstractSerialManager
+#include "logging.h"
+#include "globaldefines.h"
+#include "deviceinfostorage.h"
+
+class Serial1xxManager : public QObject
 {
   Q_OBJECT
 
@@ -21,8 +32,18 @@ public:
 
   // Getters:
   QString getPortName() const;
-  uint8_t getPortNumber() const; bool getConnectStatus() const;
+  uint8_t getPortNumber() const;
+  bool getConnectStatus() const;
 
+  // receiving logs
+  int askLogSize();
+  void readLogs();
+  int readInspections();
+  int readTimezone();
+  /**
+   * @brief waitForAnswer
+   * @details starts event loop to wait for the connected device to answer a command
+   */
   void waitForAnswer();
 
   // Public member to hold the process bar value.
@@ -45,18 +66,20 @@ public slots:
 
   // Getters:
   void getTempHumid(); // Retrieves temperature and humidity data from device.
+  void getVolumeLevel();
   void getVerificationDate();
   void getControlRange();
-  virtual void getAllData() = 0; // Retrieves all available data from the device.
+  void getAllData(); // Retrieves all available data from the device.
   void getBlockSize();
 
   // Other public slots:
+  void handleReadyRead(); // Handles incoming data when the serial port is ready to read.
   void writeControlSettings(); // Writes control settings to the device.
   void writeDateTimeFromDevice(); // Writes date and time to the device.
   void readDateTimeFromDevice(); // Reads date and time from the device.
   void readFwVersion();
   void saveSettings(); // Saves current settings on device(use for apply new control settings on device).
-  void portNumUpdate(const uint8_t &Nport);
+  void setPort(const uint8_t &Nport);
 
 private slots:
   void getBlock(); // Retrieves a block of data.
@@ -68,27 +91,32 @@ private slots:
   void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void controlSettings();
+  void controlSettings211();
 
+signals:
+  void dataReady();
+  void blockDataReady();
+  void verificationDateRecorded();
 
 private:
-    uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
-    uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
-    uint8_t repeatTimes = 0;
-    uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
-    void resetSpeed(); // Resets the speed settings.
-    void delay(int milliseconds);
-    bool askSerialPort(); // Device confirm.
-    bool isConnected; // Indicates the connection status of the serial port.
+  uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
+  uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
+  uint8_t repeatTimes = 0;
+  uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
+  void resetSpeed(); // Resets the speed settings.
+  void delay(int milliseconds);
+  bool askSerialPort(); // Device confirm.
+  bool isConnected; // Indicates the connection status of the serial port.
 
-    /**
-     * @brief initComPort
-     * @details initializes the COM port with values correct for the current device
-     */
-    void initComPort();
-    QSerialPort *serial;
-    QByteArray receivedData; // Holds received data.
-    QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
-    DeviceInfoStorage &storage;
+  /**
+   * @brief initComPort
+   * @details initializes the COM port with values correct for the current device
+   */
+  void initComPort();
+  QSerialPort *serial;
+  QByteArray receivedData; // Holds received data.
+  QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
+  DeviceInfoStorage &storage;
 };
 
-#endif // SERIAL1XXMANAGER_H
+#endif // SERIALPORTMANAGER_H

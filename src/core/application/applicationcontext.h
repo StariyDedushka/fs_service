@@ -9,13 +9,14 @@
  */
 
 class ExportDataFromBytes;
-class AbstractSerialManager;
 class ExportCSV;
 class Journal;
 class ApplicationConfiguration;
 class DeviceInfoStorage;
 class Logger;
 class TableModelIntervals;
+class SerialSi3kManager;
+class Serial1xxManager;
 
 class ApplicationContext : public QObject {
 
@@ -62,10 +63,16 @@ public:
     DeviceInfoStorage *deviceInfo() const { return deviceInfoPtr; }
 
     /**
-     * @brief device info storage getter
-     * @return unmanaged pointer to DeviceInfoStorage service class
+     * @brief 1xx serial manager getter
+     * @return raw ptr to the serial manager object
      */
-    AbstractSerialManager *serialManager() const { return serialManagerPtr.get(); }
+    Serial1xxManager *serial1xx() const { return serial1xxPtr.get(); }
+
+    /**
+     * @brief si3k serial manager getter
+     * @return raw ptr to the serial manager object
+     */
+    SerialSi3kManager *serialSi3k() const { return serialSi3kPtr.get(); }
 
     /**
      * @brief setProperty
@@ -79,7 +86,8 @@ private:
     std::unique_ptr<ApplicationConfiguration> configPtr;
     std::unique_ptr<Logger> loggerPtr;
     std::unique_ptr<ExportCSV> csvExporterPtr;
-    std::unique_ptr<AbstractSerialManager> serialManagerPtr;
+    std::unique_ptr<Serial1xxManager> serial1xxPtr;
+    std::unique_ptr<SerialSi3kManager> serialSi3kPtr;
     QQmlApplicationEngine *m_engine;
 
 

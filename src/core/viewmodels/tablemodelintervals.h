@@ -15,10 +15,10 @@ public:
      * @brief Enum for roles that Qt/QML uses for access to data
      */
     enum CustomRoles {
-        IntervalRole = Qt::UserRole  +  1,    // Доступ как model.interval
-        TemperatureRole = Qt::UserRole  +  2,   // Доступ как model.temperature
-        ErrorRole = Qt::UserRole  +  3,       // Доступ как model.error
-        ErrorTypeRole = Qt::UserRole  +  4,   // Доступ как model.errorType
+        IntervalRole = Qt::UserRole + 1,    // Доступ как model.interval
+        TemperatureRole = Qt::UserRole + 2,   // Доступ как model.temperature
+        ErrorRole = Qt::UserRole + 3,       // Доступ как model.error
+        ErrorTypeRole = Qt::UserRole + 4,   // Доступ как model.errorType
         DisplayRole = Qt::DisplayRole,   // Для TableView
     };
     Q_ENUM(CustomRoles)

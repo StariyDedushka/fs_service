@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import fs_service.ViewModels 1.0
+import fs_service.Serial 1.0
+import fs_service.Storage 1.0
 
 Item {
     id: root
@@ -144,7 +146,7 @@ Item {
 
                 Button {
                     id: btnLoad
-                    text: "Загрузить"
+                    text: qsTr("Загрузить")
                     width: 100
                     height: 40
 
@@ -158,7 +160,7 @@ Item {
 
                 Button {
                     id: btnSave
-                    text: "Сохранить"
+                    text: qsTr("Сохранить")
                     width: 100
                     height: 40
 
@@ -167,6 +169,37 @@ Item {
                         border.color: "#CCCCCC"
                         border.width: 1
                         radius: 15
+                    }
+                }
+
+                Si3kManager {
+                    id: manager
+                }
+                Button {
+                    id: btnConnect
+                    text: qsTr("Подключиться")
+                    width: 100
+                    height: 40
+
+                    onClicked: {
+                        manager.auto_search_com_ports()
+                    }
+                    background: Rectangle {
+                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                        border.color: "#CCCCCC"
+                        border.width: 1
+                        radius: 15
+                    }
+                }
+
+
+                LabeledField {
+                    id: portField
+                    labelText: qsTr("Порт")
+                    fieldValidator: RegularExpressionValidator { regularExpression: /^ttyUSB\d{1,2}$/ }
+                    fieldMaxLength: 10
+                    onEdited: {
+                        manager.setPort(contents)
                     }
                 }
             }

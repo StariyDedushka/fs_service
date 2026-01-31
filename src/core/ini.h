@@ -101,7 +101,7 @@ namespace mINI
 		const char* const whitespaceDelimiters = " \t\n\r\f\v";
 		inline void trim(std::string& str)
 		{
-			str.erase(str.find_last_not_of(whitespaceDelimiters)  +  1);
+			str.erase(str.find_last_not_of(whitespaceDelimiters) + 1);
 			str.erase(0, str.find_first_not_of(whitespaceDelimiters));
 		}
 #ifndef MINI_CASE_SENSITIVE
@@ -120,7 +120,7 @@ namespace mINI
 				while ((pos = str.find(a, pos))  !=  std::string::npos)
 				{
 					str.replace(pos, a.size(), b);
-					pos  +=  b.size();
+                    pos += b.size();
 				}
 			}
 		}
@@ -228,7 +228,7 @@ namespace mINI
 			if (it  !=  dataIndexMap.end())
 			{
 				std::size_t index = it->second;
-				data.erase(data.begin()  +  index);
+				data.erase(data.begin() + index);
 				dataIndexMap.erase(it);
 				for (auto& it2 : dataIndexMap)
 				{
@@ -301,14 +301,14 @@ namespace mINI
 				}
 			}
 			auto lineNorm = line;
-			INIStringUtil::replace(lineNorm, "\\ = ", "  ");
-			auto equalsAt = lineNorm.find_first_of(' = ');
+            INIStringUtil::replace(lineNorm, "\\=", " ");
+            auto equalsAt = lineNorm.find_first_of('=');
 			if (equalsAt  !=  std::string::npos)
 			{
 				auto key = line.substr(0, equalsAt);
 				INIStringUtil::trim(key);
-				INIStringUtil::replace(key, "\\ = ", " = ");
-				auto value = line.substr(equalsAt  +  1);
+                INIStringUtil::replace(key, "\\=", "=");
+				auto value = line.substr(equalsAt + 1);
 				INIStringUtil::trim(value);
 				parseData.first = key;
 				parseData.second = value;
@@ -373,7 +373,7 @@ namespace mINI
 				}
 				if (c  !=  '\0'  &&  c  !=  '\r')
 				{
-					buffer  +=  c;
+                    buffer += c;
 				}
 			}
 			output.emplace_back(buffer);
@@ -570,18 +570,18 @@ namespace mINI
 								{
 									INIStringUtil::trim(outputValue);
 									auto lineNorm = *line;
-									INIStringUtil::replace(lineNorm, "\\ = ", "  ");
-									auto equalsAt = lineNorm.find_first_of(' = ');
+                                    INIStringUtil::replace(lineNorm, "\\=", " ");
+                                    auto equalsAt = lineNorm.find_first_of('=');
 									auto valueAt = lineNorm.find_first_not_of(
 										INIStringUtil::whitespaceDelimiters,
-										equalsAt  +  1
+										equalsAt + 1
 									);
 									std::string outputLine = line->substr(0, valueAt);
-									if (prettyPrint  &&  equalsAt  +  1 == valueAt)
+									if (prettyPrint  &&  equalsAt + 1 == valueAt)
 									{
-										outputLine  +=  " ";
+                                        outputLine += " ";
 									}
-									outputLine  +=  outputValue;
+                                    outputLine += outputValue;
 									output.emplace_back(outputLine);
 								}
 								lastKeyLine = output.size();
@@ -618,14 +618,14 @@ namespace mINI
 							INIStringUtil::replace(key, " = ", "\\ = ");
 							INIStringUtil::trim(value);
 							linesToAdd.emplace_back(
-								key  +  ((prettyPrint) ? " = " : " = ")  +  value
+								key + ((prettyPrint) ? " = " : " = ") + value
 							);
 						}
 					}
 					if (!linesToAdd.empty())
 					{
 						output.insert(
-							output.begin()  +  lastKeyLine,
+							output.begin() + lastKeyLine,
 							linesToAdd.begin(),
 							linesToAdd.end()
 						);
@@ -648,7 +648,7 @@ namespace mINI
 				{
 					output.emplace_back();
 				}
-				output.emplace_back("["  +  section  +  "]");
+				output.emplace_back("[" + section + "]");
 				auto const& collection = it.second;
 				for (auto const& it2 : collection)
 				{
@@ -657,7 +657,7 @@ namespace mINI
 					INIStringUtil::replace(key, " = ", "\\ = ");
 					INIStringUtil::trim(value);
 					output.emplace_back(
-						key  +  ((prettyPrint) ? " = " : " = ")  +  value
+						key + ((prettyPrint) ? " = " : " = ") + value
 					);
 				}
 			}

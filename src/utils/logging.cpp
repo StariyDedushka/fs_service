@@ -7,7 +7,7 @@ std::shared_ptr<spdlog::logger> Logger::logger = nullptr;
 std::shared_ptr<spdlog::logger> Logger::getLogger() {
     if (!logger) {
 
-        QString logDirPath = QCoreApplication::applicationDirPath()  +  "/logs";
+        QString logDirPath = QCoreApplication::applicationDirPath() + "/logs";
 
         QDir dir(logDirPath);
         if (!dir.exists()) {
@@ -18,7 +18,7 @@ std::shared_ptr<spdlog::logger> Logger::getLogger() {
         }
 
 
-        logger = spdlog::rotating_logger_mt("file_logger", logDirPath.toStdString()  +  "/logs.txt", 1 * 1024 * 1024, 3);
+        logger = spdlog::rotating_logger_mt("file_logger", logDirPath.toStdString() + "/logs.txt", 1 * 1024 * 1024, 3);
 
         spdlog::set_pattern("[%Y-%m-%d %H:%M:%S] [%l] %v");
     }
@@ -27,12 +27,15 @@ std::shared_ptr<spdlog::logger> Logger::getLogger() {
 
 void Logger::logInfo(const std::string &message) {
     getLogger()->info(message);
+    qDebug() << message;
 }
 
 void Logger::logError(const std::string &message) {
     getLogger()->error(message);
+    qDebug() << message;
 }
 
 void Logger::logWarning(const std::string &message) {
     getLogger()->warn(message);
+    qDebug() << message;
 }

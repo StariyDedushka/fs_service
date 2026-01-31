@@ -1,6 +1,7 @@
 #include "applicationcontext.h"
 #include "exportdatafrombytes.h"
-#include "serialportmanager.h"
+#include "serial1xxmanager.h"
+#include "serialsi3kmanager.h"
 #include "exportcsv.h"
 #include "logging.h"
 #include "applicationconfiguration.h"
@@ -12,7 +13,8 @@ ApplicationContext::ApplicationContext() {
     deviceInfoPtr = DeviceInfoStorage::instance();
     configPtr = std::make_unique<ApplicationConfiguration>();
     csvExporterPtr = std::make_unique<ExportCSV>();
-    serialManagerPtr = std::make_unique<AbstractSerialManager>();
+    serial1xxPtr = std::make_unique<Serial1xxManager>();
+    serialSi3kPtr = std::make_unique<SerialSi3kManager>();
     initializeQmlTypes();
 }
 
@@ -30,5 +32,7 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 void ApplicationContext::initializeQmlTypes() {
     qmlRegisterType<TableModelIntervals>("fs_service.ViewModels", 1, 0, "TableModelIntervals");
     qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
+    qmlRegisterType<SerialSi3kManager>("fs_service.Serial", 1, 0, "Si3kManager");
+    qmlRegisterType<DeviceInfoStorage>("fs_service.Storage", 1, 0, "DeviceInfo");
 }
 

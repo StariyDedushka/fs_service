@@ -7,6 +7,8 @@ Row {
     property alias borderColor: fieldRect.border.color
     property alias fieldMaxLength: editField.maximumLength
     property alias fieldValidator: editField.validator
+    readonly property alias contents: editField.text
+    signal edited()
 
     Text {
         id: label
@@ -37,6 +39,7 @@ Row {
             validator: RegularExpressionValidator {
                 regularExpression: /^\d{1,6}$/
             }
+            onTextEdited: root.edited()
         }
     }
 }

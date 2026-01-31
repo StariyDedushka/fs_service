@@ -156,9 +156,8 @@ void DeviceInfoStorage::setToDateDB(QDateTime to){
 };
 
 void DeviceInfoStorage::setControlSettings(bool* array){
-  for(uint8_t it = 1;it <= 9;++it){
-    controlSettings[it] = array[it];
-    }
+    for(uint8_t it = 1;it <= 9;++it)
+        controlSettings[it] = array[it];
 };
 
 void  DeviceInfoStorage::setDataBasePath(QString path){

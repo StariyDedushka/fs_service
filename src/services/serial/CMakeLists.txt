@@ -1,6 +1,4 @@
 add_library(serial STATIC
-    abstractserialmanager.cpp
-    abstractserialmanager.h
     serial1xxmanager.cpp
     serial1xxmanager.h
     serialsi3kmanager.cpp
