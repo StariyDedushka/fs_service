@@ -128,7 +128,7 @@ void SerialSi3kManager::readLogs() {
 bool SerialSi3kManager::askSerialPort()
 {
   if(serial->isOpen()){
-      receivedData.clear();
+      // receivedData.clear();
 
     // asking si3k
     writeData(createCommand(57, 0x00, 0x00));
@@ -141,31 +141,26 @@ bool SerialSi3kManager::askSerialPort()
     QByteArray deviceInfo = storage.getDeviceInfo();
 
     // SI3K will answer with 2 bytes during the handshake,
-    for(uint8_t it = 0; it < receivedData.size(); ++it){
+    for(uint8_t it = 0; it < receivedData.size(); ++it)
         deviceName += deviceInfo[it];
-      }
+
     Logger::logInfo("Received handshake data: " + QString::number(receivedData.size()).toStdString()
-                      + " bytes: " + deviceName.toStdString());
+                    + " bytes: " + receivedData.toStdString());
 
     storage.setModelDevice(deviceName);
 
     if(deviceName != DEV_SI3K){
-
-        qDebug() << serial->portName() << "received no valid answer";
         Logger::logWarning(serial->portName().toStdString() + " received no valid answer");
         closeSerialPort();
-
         return false;
 
       } else {
-        qDebug() << "hello " << deviceName << "\n";
         Logger::logInfo(serial->portName().toStdString() + " connected device " + deviceName.toStdString());
-        QString PortName = serial->portName();
+        QString portName = serial->portName();
         QString numberPort = "";
 
-        for(int chr = 3; chr < PortName.size(); ++chr){
-            numberPort += PortName[chr];
-          }
+        for(int chr = 3; chr < portName.size(); ++chr)
+            numberPort += portName[chr];
 
         return true;
       }
@@ -198,8 +193,8 @@ void SerialSi3kManager::auto_search_com_ports() {
           if(askSerialPort()){
               updateData();
               return;
-              // break;
             }
+          break;
         }
     }
   Logger::logWarning("No devices in the system responded with a valid answer during COM search"
@@ -233,14 +228,10 @@ void SerialSi3kManager::closeSerialPort(){
 //prepared query to send to device
 void SerialSi3kManager::writeData(const QByteArray &data){
   const qint64 written = serial->write(data);//maybe we can use less capacity value
-  if (written  ==  data.size()) {
-      qDebug()<<written<<" bytes were written";
+  if (written == data.size()) {
       Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
-    } else {
-      qDebug()<<"Failed to write all data to port %1.\n"
-                "Error: " << serial->errorString()<< "\n";
-      Logger::logError("Failed to write all data to" + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
-    }
+    } else
+      Logger::logError("Failed to write full data to " + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
 };
 
 
@@ -388,10 +379,10 @@ void SerialSi3kManager::statusUpdate(const bool &status){
 
 void SerialSi3kManager::setPort(const uint8_t &Nport){
 
-  // QString str = "COM" + QString::number(Nport); // windows
-    QString str = "ttyUSB0";
+    QString str = "COM" + QString::number(Nport); // windows
+    // QString str = "ttyUSB" + QString::number(Nport); // linux
     Logger::logInfo("Current port name: " + str.toStdString());
-  serial->setPortName(str);
+    serial->setPortName(str);
 };
 
 bool SerialSi3kManager::getConnectStatus()const{
@@ -416,6 +407,7 @@ void SerialSi3kManager::handleReadyRead(){
     receivedData.clear();
     while(serial->bytesAvailable()){
         receivedData.append(serial->readAll());
+        Logger::logInfo("ReadyRead handler: received data: "  + receivedData.toStdString());
     }
     emit dataReady();
 };
