@@ -1,6 +1,13 @@
+#ifndef APPLICATIONCONTEXT_H
+#define APPLICATIONCONTEXT_H
+
 #include <QtCore>
 #include <QtQmlCore/QtQmlCore>
 #include <QQmlApplicationEngine>
+#include "../services/serial/serialsi3kmanager.h"
+#include "../services/serial/serial1xxmanager.h"
+#include "iserialmanager.h"
+
 
 /**
  * @brief The ApplicationContext class manages instances of objects
@@ -15,18 +22,22 @@ class ApplicationConfiguration;
 class DeviceInfoStorage;
 class Logger;
 class TableModelIntervals;
-class SerialSi3kManager;
-class Serial1xxManager;
+// class ISerialManager;
+class SerialManagerFactory;
+
+// Q_DECLARE_OPAQUE_POINTER(SerialSi3kManager*)
+// Q_DECLARE_OPAQUE_POINTER(Serial1xxManager*)
 
 class ApplicationContext : public QObject {
 
     Q_OBJECT
-    // Q_PROPERTY(ApplicationConfiguration *config READ config CONSTANT)
-    // Q_PROPERTY(Logger *logger READ logger CONSTANT)
-    // Q_PROPERTY(DeviceInfoStorage *deviceInfo READ deviceInfo CONSTANT)
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(ISerialManager* serialSi3kMgr READ serialSi3k CONSTANT FINAL)
+    Q_PROPERTY(ISerialManager* serial1xxMgr READ serial1xx CONSTANT FINAL)
 
 public:
-    ApplicationContext();
+    ApplicationContext(QObject *parent = nullptr);
     ~ApplicationContext();
     /**
      * @brief registerContextToQml
@@ -66,13 +77,14 @@ public:
      * @brief 1xx serial manager getter
      * @return raw ptr to the serial manager object
      */
-    Serial1xxManager *serial1xx() const { return serial1xxPtr.get(); }
+    ISerialManager *serial1xx() const { return serial1xxPtr.get(); }
 
     /**
      * @brief si3k serial manager getter
      * @return raw ptr to the serial manager object
      */
-    SerialSi3kManager *serialSi3k() const { return serialSi3kPtr.get(); }
+    ISerialManager *serialSi3k() const { return serialSi3kPtr.get(); }
+
 
     /**
      * @brief setProperty
@@ -80,6 +92,12 @@ public:
      */
     void initializeQmlTypes();
 
+    /**
+     * @brief setSerialFactory
+     * @param factory that will produce and maintain Serial1xx and SerialSi3k managers
+     */
+    void setSerialFactory(SerialManagerFactory *factory);
+    void init();
 private:
     // singleton services
     DeviceInfoStorage *deviceInfoPtr;
@@ -88,7 +106,10 @@ private:
     std::unique_ptr<ExportCSV> csvExporterPtr;
     std::unique_ptr<Serial1xxManager> serial1xxPtr;
     std::unique_ptr<SerialSi3kManager> serialSi3kPtr;
+    std::unique_ptr<SerialManagerFactory> serialFactory;
     QQmlApplicationEngine *m_engine;
 
 
 };
+
+#endif

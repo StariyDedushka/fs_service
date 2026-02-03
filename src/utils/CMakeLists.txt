@@ -31,9 +31,8 @@ target_include_directories(utils
 
 target_link_libraries(utils
     PUBLIC
+    Qt6::Core
     spdlog_static
-    PRIVATE
-    core
 )
 
 if(MINGW OR WIN32)

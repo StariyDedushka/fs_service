@@ -1,7 +1,9 @@
 #include "application/applicationcontext.h"
 #include <QDir>
 #include <QApplication>
+#include <QtQmlIntegration/qqmlintegration.h>
 #include "logging.h"
+
 
 bool enableMainFunctionality = true;
 bool enableSaveToDb = false;
@@ -18,6 +20,14 @@ int main(int argc, char *argv[])
   QApplication a(argc, argv);
   ApplicationContext appContext;
   QQmlApplicationEngine engine;
+  qmlRegisterSingletonType<ApplicationContext>("fs_service.Core", 1, 0, "AppContext",
+                                               [](QQmlEngine *engine, QJSEngine *scriptEngine) -> QObject* {
+                                                   Q_UNUSED(engine)
+                                                   Q_UNUSED(scriptEngine)
+                                                   static ApplicationContext instance;
+                                                   return &instance;
+                                               });
+
   appContext.registerContextToQml(engine, appContext);
 
   QCommandLineParser parser;

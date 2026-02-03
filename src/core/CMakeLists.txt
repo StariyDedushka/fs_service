@@ -46,9 +46,7 @@ target_link_libraries(core
     Qt6::Core
     Qt6::Qml
     PRIVATE
-    serial
-    reports
-    storage
+    services
     utils
 )
 

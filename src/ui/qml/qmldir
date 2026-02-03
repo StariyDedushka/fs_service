@@ -1,0 +1,5 @@
+module Serial.Services
+singleton SerialFactory 1.0 SerialFactory.qml
+singleton SerialManager 1.0 SerialManager.qml
+# Для подсказок в QtCreator
+typeinfo factory.qmltypes

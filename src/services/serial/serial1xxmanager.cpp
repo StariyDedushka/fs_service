@@ -7,7 +7,7 @@ Serial1xxManager::Serial1xxManager()
     : serial(new QSerialPort(this))
     , storage(*DeviceInfoStorage::instance())
 {
-    initComPort();
+    // initComPort();
     connect(serial, &QSerialPort::readyRead, this, &Serial1xxManager::handleReadyRead);
 };
 

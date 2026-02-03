@@ -28,13 +28,14 @@ add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 add_subdirectory(src/ui)
 
-
 # Создаем исполняемый файл
 add_executable(${PROJECT_NAME}
     src/core/main.cpp
     src/ui/ui.qrc
     src/ui/icons.qrc
 )
+
+
 
 # Устанавливаем свойства для правильной работы в Qt Creator
 set_target_properties(${PROJECT_NAME} PROPERTIES

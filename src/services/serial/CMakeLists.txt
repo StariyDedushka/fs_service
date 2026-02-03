@@ -3,9 +3,14 @@ add_library(serial STATIC
     serial1xxmanager.h
     serialsi3kmanager.cpp
     serialsi3kmanager.h
+    iserialmanager.cpp
+    iserialmanager.h
+    serialmanagerfactory.cpp
+    serialmanagerfactory.h
     exportdatafrombytes.cpp
     exportdatafrombytes.h
 )
+
 
 target_include_directories(serial
     PUBLIC

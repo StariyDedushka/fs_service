@@ -4,8 +4,8 @@
 // The class provides methods to control and retrieve information
 // from the device, including temperature, humidity, volume level, and more.
 
-#ifndef SERIALPORTMANAGER_H
-#define SERIALPORTMANAGER_H
+#ifndef SERIAL1XXMANAGER_H
+#define SERIAL1XXMANAGER_H
 
 #include <QByteArray>
 #include <QDateTime>
@@ -19,9 +19,10 @@
 
 #include "logging.h"
 #include "globaldefines.h"
-#include "deviceinfostorage.h"
+#include "iserialmanager.h"
+#include "../storage/deviceinfostorage.h"
 
-class Serial1xxManager : public QObject
+class Serial1xxManager : public ISerialManager
 {
   Q_OBJECT
 

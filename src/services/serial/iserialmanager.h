@@ -1,0 +1,44 @@
+#ifndef ISERIALPORTMANAGER_H
+#define ISERIALPORTMANAGER_H
+
+#include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+class ISerialManager : public QObject
+{
+  Q_OBJECT
+  QML_INTERFACE
+  QML_UNCREATABLE("This is an interface for serial managers")
+
+public:
+    ISerialManager() = default;
+    ~ISerialManager() = default;
+
+public slots:
+  // Connection management:
+    virtual void auto_search_com_ports() = 0; // Automatically searches for available COM ports.
+    virtual void manualPortConnect() = 0; // Manually connects to a specified port.
+    virtual void closeSerialPort() = 0; // Closes the current serial port connection.
+
+    virtual void writeDateTimeFromDevice() = 0; // Writes date and time to the device.
+    virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
+    virtual void readFwVersion() = 0; // read firmware version of the device
+    virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
+
+private slots:
+    virtual void getBlock() = 0; // Retrieves a block of data.
+    virtual void readSnDevice() = 0; // Reads the serial number of the device.
+    virtual void updateData() = 0;
+
+protected:
+    virtual void resetSpeed() = 0; // Resets the speed settings.
+    virtual bool askSerialPort() = 0; // Device confirm.
+
+  /**
+   * @brief initComPort
+   * @details initializes the COM port with values correct for the current device
+   */
+    virtual void initComPort() = 0;
+};
+
+#endif // ISERIALPORTMANAGER_H

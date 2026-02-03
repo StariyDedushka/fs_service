@@ -12,8 +12,8 @@ set(QML_FILES
 
     charts/scripts/temp_humidity.js
     charts/page.html
-
 )
+
 
 set(ICON_FILES
     ../../resources/save.png
