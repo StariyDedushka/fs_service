@@ -16,12 +16,14 @@
 #include <QTimer>
 #include <QtMath>
 #include <utility>
+#include <QMutex>
+#include <QWaitCondition>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "logging.h"
 #include "globaldefines.h"
 #include "iserialmanager.h"
-#include "../storage/deviceinfostorage.h"
+#include "deviceinfostorage.h"
 
 class SerialSi3kManager : public ISerialManager
 {
@@ -44,7 +46,7 @@ public:
    * @details retrieves the size of logs stored in the device
    * @return retrieved logs' size
    */
-  int askLogSize();
+  uint askLogSize();
   /**
    * @brief readLogs
    * @details reads contents of logs stored in the device and saves them
@@ -66,18 +68,21 @@ public:
    * @details reads the timezone London+value stored in the device
    * @return
    */
-  int readTimezone();
+  void readTimezone();
   /**
    * @brief waitForDataEnd
    * @details starts event loop to receive data sent from the device completely
    */
-  void waitForDataEnd();
+  void waitForDataEnd(int timeoutMs);
+
+  QByteArray sendCommandAndWait(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
 
   // Public member to hold the process bar value.
   uint32_t processBarValue = 0;
 
   // Array to manage control settings for the device.
   bool controllSettings[9] { false };
+
 
 public slots:
   // Connection management:
@@ -99,7 +104,6 @@ public slots:
   void getBlockSize();
 
   // Other public slots:
-  void handleReadyRead(); // Handles incoming data when the serial port is ready to read.
   // void writeControlSettings(); // Writes control settings to the device.
   void writeDateTimeFromDevice() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
@@ -111,12 +115,16 @@ private slots:
   void getBlock() override; // Retrieves a block of data.
   // void createButtonsMaskByte(); // Creates a byte mask for button control.
   void readSnDevice() override; // Reads the serial number of the device.
-  void writeData(const QByteArray &data); // Writes data to the device.
+  // void writeData(const QByteArray &data); // Writes data to the device.
   void updateData() override;
   void statusUpdate(const bool &status); // Updates the connection status.
   void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void handlePortError(QSerialPort::SerialPortError error);
+  void onDataReceived();
+  /**
+   * @brief clear received data once
+   */
   // void controlSettings();
   // void controlSettings211();
 
@@ -124,6 +132,9 @@ signals:
   void dataReady();
   void blockDataReady();
   void verificationDateRecorded();
+  void logsReadFinished();
+  void timezoneReadFinished();
+  void inspectionsReadFinished();
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
@@ -134,6 +145,7 @@ private:
   void wait(int milliseconds);
   bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
+  void cancelWait();
 
   /**
    * @brief initComPort
@@ -141,9 +153,16 @@ private:
    */
   void initComPort() override;
   QSerialPort *serial;
-  QByteArray receivedData; // Holds received data.
+  QByteArray responseBuffer; // Holds received data.
   QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
   DeviceInfoStorage &storage;
+  QTimer interPacketTimer;
+  QTimer globalTimeoutTimer;
+  QTimer readDelayTimer; // polls incoming data buffer to lower CPU load
+  QEventLoop *activeLoop = nullptr;
+  QMutex mutex;
+  bool waitingForResponse = false;
+  bool responseReady = false;
 };
 
 #endif // SERIALPORTMANAGER_H

@@ -21,7 +21,7 @@ QDateTime DeviceInfoStorage::getDateTime(){
   return dataTime;
 };
 
-int DeviceInfoStorage::getTimezone() {
+uint DeviceInfoStorage::getTimezone() const {
     return utcTimezoneShift;
 }
 
@@ -105,6 +105,7 @@ void DeviceInfoStorage::setDeviceInfo(QByteArray Info){
 
 void DeviceInfoStorage::setTimezone(int shift) {
     utcTimezoneShift = shift;
+    emit timezoneChanged();
 }
 
 void DeviceInfoStorage::setDateTime(QDateTime dt){

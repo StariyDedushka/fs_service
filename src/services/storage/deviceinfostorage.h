@@ -6,11 +6,16 @@
 #include <QObject>
 #include <QDebug>
 #include <tuple>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class DeviceInfoStorage: public QObject
 {
-public:
+    Q_OBJECT
+    Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
 
+signals:
+    void timezoneChanged();
+public:
     ~DeviceInfoStorage() = default;
     static DeviceInfoStorage* instance();
     /**
@@ -23,7 +28,7 @@ public:
     uint8_t getVolumeLevel();
     uint8_t getRangeValue();
     uint32_t getBlockSizeValue();
-    int getTimezone();
+    Q_INVOKABLE uint getTimezone() const;
     QDate getVerificationDate();
     QString getModelDevice();
     QString getDataBasePath();

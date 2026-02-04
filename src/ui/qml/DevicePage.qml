@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import fs_service.ViewModels 1.0
 import fs_service.Services 1.0
+import fs_service.Storage 1.0
 
 
 Item {
@@ -45,6 +46,18 @@ Item {
                         id: delayField
                         labelText: qsTr("Задержка, мин.")
                         borderColor: "#999999"
+                    }
+                    Label {
+                        id: timezone
+                        color: "black"
+                        Connections {
+                            target: DeviceInfo
+                            function onTimezoneChanged() {
+                                timezone.text = DeviceInfo.getTimezone()
+                                console.log("Timezone change detected")
+                            }
+                        }
+
                     }
                 }
             }
@@ -175,13 +188,15 @@ Item {
 
                 Button {
                     id: btnConnect
-                    text: qsTr("Подключиться")
+                    text: stateConnect ? qsTr("Подключиться") : qsTr("Отключиться")
                     width: 100
                     height: 40
+                    property bool stateConnect: true
 
                     onClicked: {
                         var si3k = SerialFactory.getManager("si3k")
-                        si3k.auto_search_com_ports()
+                        stateConnect ? si3k.auto_search_com_ports() : si3k.closeSerialPort()
+                        stateConnect = !stateConnect
                     }
                     background: Rectangle {
                         color: parent.down ? "#CCCCCC" : "#FFFFFF"

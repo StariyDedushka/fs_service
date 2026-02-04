@@ -7,6 +7,7 @@
 #include "../services/serial/serialsi3kmanager.h"
 #include "../services/serial/serial1xxmanager.h"
 #include "iserialmanager.h"
+#include <QThread>
 
 
 /**
@@ -101,6 +102,7 @@ public:
 private:
     // singleton services
     DeviceInfoStorage *deviceInfoPtr;
+    // QThread *workerThread;
     std::unique_ptr<ApplicationConfiguration> configPtr;
     std::unique_ptr<Logger> loggerPtr;
     std::unique_ptr<ExportCSV> csvExporterPtr;

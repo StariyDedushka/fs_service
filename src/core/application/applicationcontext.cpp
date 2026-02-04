@@ -1,8 +1,5 @@
 #include "applicationcontext.h"
 #include "exportdatafrombytes.h"
-// #include "serial1xxmanager.h"
-// #include "serialsi3kmanager.h"
-// #include "iserialmanager.h"
 #include "exportcsv.h"
 #include "logging.h"
 #include "applicationconfiguration.h"
@@ -19,10 +16,14 @@ ApplicationContext::ApplicationContext(QObject *parent)
     csvExporterPtr = std::make_unique<ExportCSV>();
     serial1xxPtr = std::make_unique<Serial1xxManager>();
     serialSi3kPtr = std::make_unique<SerialSi3kManager>();
-    serialFactory = std::make_unique<SerialManagerFactory>(this);
+    serialFactory = std::make_unique<SerialManagerFactory>();
     initializeQmlTypes();
+    // workerThread = new QThread(this);
+    // serial1xxPtr->moveToThread(workerThread);
+    // serialSi3kPtr->moveToThread(workerThread);
+    // serialFactory->moveToThread(workerThread);
 
-    // Регистрируем в фабрике, если она установлена
+    // Register managers in the factory if it exists
     if (serialFactory) {
         serialFactory->registerManager("si3k", serialSi3kPtr.get());
         serialFactory->registerManager("1xx", serial1xxPtr.get());
@@ -33,7 +34,7 @@ ApplicationContext::~ApplicationContext() {
     delete deviceInfoPtr;
 }
 
-// Регистрация контекста для QML
+// Registering content to qml
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
     m_engine = &engine;
     engine.rootContext()->setContextProperty("appContext", &context);
@@ -45,7 +46,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
     qmlRegisterType<SerialSi3kManager>("fs_service.Serial", 1, 0, "Si3kManager");
     qmlRegisterType<Serial1xxManager>("fs_service.Serial", 1, 0, "Si1xxManager");
-    qmlRegisterType<DeviceInfoStorage>("fs_service.Storage", 1, 0, "DeviceInfo");
+    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", deviceInfoPtr);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialFactory.get());
     // qmlRegisterInterface<ISerialManager>("fs_service.Serial", "ISerialManager");
 }

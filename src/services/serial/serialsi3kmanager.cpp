@@ -7,9 +7,48 @@ SerialSi3kManager::SerialSi3kManager()
     : serial(new QSerialPort(this))
     , storage(*DeviceInfoStorage::instance())
 {
-    // initComPort();
-    connect(serial, &QSerialPort::readyRead, this, &SerialSi3kManager::handleReadyRead);
-    connect(serial, &QSerialPort::errorOccurred, this, &SerialSi3kManager::handlePortError);
+    initComPort();
+    connect(serial, &QSerialPort::errorOccurred,
+            this, &SerialSi3kManager::handlePortError);
+
+    interPacketTimer.setSingleShot(true);
+    globalTimeoutTimer.setSingleShot(true);
+
+    // ТОЛЬКО ОДНО подключение к readyRead - запускаем таймер накопления
+    connect(serial, &QSerialPort::readyRead, this, [this]() {
+        if (!readDelayTimer.isActive()) {
+            readDelayTimer.start();
+        }
+    });
+
+    // Таймер накопления - читаем данные через N мс после первого байта
+    readDelayTimer.setSingleShot(true);
+    readDelayTimer.setInterval(60); // 60 мс для накопления ~30 байт
+    connect(&readDelayTimer, &QTimer::timeout, this, &SerialSi3kManager::onDataReceived);
+
+    connect(&interPacketTimer, &QTimer::timeout, this, [this]() {
+        QMutexLocker locker(&mutex);
+        if (waitingForResponse && activeLoop) {
+            Logger::logInfo("Inter-packet timeout, response complete");
+            waitingForResponse = false;
+            QEventLoop* loop = activeLoop;
+            activeLoop = nullptr;
+            locker.unlock();
+            loop->quit();
+        }
+    });
+
+    connect(&globalTimeoutTimer, &QTimer::timeout, this, [this]() {
+        QMutexLocker locker(&mutex);
+        if (waitingForResponse && activeLoop) {
+            Logger::logWarning("Global timeout reached");
+            waitingForResponse = false;
+            QEventLoop* loop = activeLoop;
+            activeLoop = nullptr;
+            locker.unlock();
+            loop->quit();
+        }
+    });
 };
 
 
@@ -18,36 +57,50 @@ SerialSi3kManager::~SerialSi3kManager()
     delete serial;
 };
 
-void SerialSi3kManager::waitForDataEnd() {
-    QEventLoop loop;
-    connect(this, &SerialSi3kManager::dataReady, this, &SerialSi3kManager::waitForDataEnd);
-    QTimer::singleShot(100, &loop, &QEventLoop::quit);
-    loop.exec();
-}
+// void SerialSi3kManager::waitForDataEnd(int timeoutMs) {
+//     QEventLoop loop;
+//     QTimer timeoutTimer;
+
+//     // Настраиваем таймер для завершения ожидания
+//     timeoutTimer.setSingleShot(true);
+//     QObject::connect(&timeoutTimer, &QTimer::timeout, &loop, &QEventLoop::quit);
+
+//     // При получении данных перезапускаем таймер
+//     auto resetTimer = [&timeoutTimer, timeoutMs]() {
+//         timeoutTimer.stop();
+//         timeoutTimer.start(timeoutMs);
+//     };
+
+//     // Связываем получение данных со сбросом таймера
+//     QObject::connect(this, &SerialSi3kManager::dataReady,
+//                      &loop, resetTimer);
+
+//     // Запускаем таймер и цикл ожидания
+//     timeoutTimer.start(timeoutMs);
+//     loop.exec();
+
+//     // Отключаем соединения
+//     QObject::disconnect(this, &SerialSi3kManager::dataReady,
+//                         &loop, nullptr);
+// }
 
 void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
     Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
-int SerialSi3kManager::askLogSize() {
-    receivedData.clear();
+uint SerialSi3kManager::askLogSize() {
+    responseBuffer.clear();
     if(serial->isOpen()) {
-        writeData(createCommand(55, 0x0, 0x0));
-        QByteArray logSizeBytes;
-        logSizeBytes.resize(3);
-        Logger::logInfo("Received log size data array :" + receivedData.toStdString());
-        logSizeBytes = receivedData;
+        QByteArray logSizeBytes = sendCommandAndWait(createCommand(55, 0x0, 0x0));
+        Logger::logInfo("Received log size data array :" + responseBuffer.toStdString());
 
         // inversing byte order to get the correct log size
         for(int i = 0; i <= 1; i++)
             std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
 
         // assembling a 4-byte number from 4 separate bytes
-        int logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
+        uint logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
                       | (logSizeBytes[1] << 8) | logSizeBytes[0];
-        int progress = logSize / 100;
-        if(progress <= 0)
-            progress = 1;
         Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
         return logSize;
     }
@@ -55,25 +108,23 @@ int SerialSi3kManager::askLogSize() {
     return -1;
 }
 
-int SerialSi3kManager::readTimezone() {
+void SerialSi3kManager::readTimezone() {
 
     QByteArray timezoneBytes;
     for(int i = 0; i <= 5; i++) {
-        writeData(createCommand(7, 0, storage.getTimezone() + i));
-        timezoneBytes.append(receivedData);
-        Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData).toStdString());
+        timezoneBytes  = sendCommandAndWait(createCommand(7, 0, EEPROM_TIMEZONE_SHIFT + i)); // читаем память в области с часовым поясом
     }
-
-    return timezoneBytes.toInt();
+    Logger::logInfo(QString("Set timezone in storage: %1").arg(timezoneBytes.toUInt()).toStdString());
+    storage.setTimezone(timezoneBytes.toUInt());
 }
 
 int SerialSi3kManager::readInspectionsSize() {
-    writeData(createCommand(58, 0, 0));
-    if(receivedData.size() == 0) {
+    QByteArray response = sendCommandAndWait(createCommand(58, 0, 0));
+    if(response.size() == 0) {
         Logger::logError("No inspections data received");
         return -1;
     }
-    int inspectionsSize = static_cast<int>(receivedData[0]);
+    uint inspectionsSize = static_cast<uint>(response[0]);
     if(inspectionsSize == 0) {
         Logger::logError("Received empty inspections data");
         return -1;
@@ -85,15 +136,19 @@ int SerialSi3kManager::readInspectionsSize() {
 
 void SerialSi3kManager::readInspections() {
     int size = readInspectionsSize();
-    QByteArray inspectionsBuffer;
-    writeData(createCommand(59, 0, 0));
-    for(int i = 0; i < size; i++) {
-        for(int j = 0; j <= 4; j++)
-            if(receivedData.size() != 0)
-                inspectionsBuffer[i * 5 + j] = receivedData[i];
-        // swapping bytes
-        std::swap(inspectionsBuffer[i * 5 + 1], inspectionsBuffer[i * 5 + 2]);
-        std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
+    if(size > 0) {
+        QByteArray inspectionsBuffer = sendCommandAndWait((createCommand(59, 0, 0)));
+        inspectionsBuffer.resize(100);
+        Logger::logInfo(QString("ReceivedData.size() = %1").arg(responseBuffer.size()).toStdString());
+        for(int i = 0; i < size; i++) {
+            for(int j = 0; j <= 4; j++)
+                if(responseBuffer.size() != 0)
+                    inspectionsBuffer[i * 5 + j] = responseBuffer[i];
+            // swapping bytes
+            std::swap(inspectionsBuffer[i * 5 + 1], inspectionsBuffer[i * 5 + 2]);
+            std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
+        }
+        emit inspectionsReadFinished();
     }
 }
 
@@ -101,16 +156,15 @@ void SerialSi3kManager::readLogs() {
     QByteArray logBuffer;
     int l = askLogSize();
     if(l > 0) {
-        writeData(createCommand(56, 0, 0));
-
-        if(receivedData.size() == 0) {
+       logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000); // global timeout of 50 seconds - large log size
+        if(logBuffer.size() == 0) {
             Logger::logWarning("Received log data is empty");
             return;
         }
-        for(int i = 0; i < receivedData.size(); i++)
-            logBuffer.append(receivedData[i]);
     } else
         Logger::logError("Received null log size from connected device");
+
+    emit logsReadFinished();
 }
 
 //This function is asking "Who are you?" the connected device
@@ -129,19 +183,19 @@ bool SerialSi3kManager::askSerialPort()
   if(serial->isOpen()){
 
     // asking si3k
-    writeData(createCommand(57, 0x00, 0x00));
+    QByteArray response = sendCommandAndWait(createCommand(57, 0x00, 0x00));
 
-    if(receivedData.size() >= 2) {
+    if(response.size() >= 2) {
         QString deviceName;
-        quint8 byte1 = static_cast<quint8>(receivedData[0]);
-        quint8 byte2 = static_cast<quint8>(receivedData[1]);
+        quint8 byte1 = static_cast<quint8>(response[0]);
+        quint8 byte2 = static_cast<quint8>(response[1]);
         QByteArray deviceInfo;
         deviceInfo.append(static_cast<char>(0));
         storage.setDeviceInfo(deviceInfo);
         deviceName = QString("%1%2").arg(byte1).arg(byte2);
 
-        // Logger::logInfo("Received handshake data: " + QString::number(receivedData.size()).toStdString()
-        //                 + " bytes: " + receivedData.toStdString());
+        // Logger::logInfo("Received handshake data: " + QString::number(responseBuffer.size()).toStdString()
+        //                 + " bytes: " + responseBuffer.toStdString());
 
         storage.setModelDevice(deviceName);
         Logger::logInfo("Received device name is " + deviceName.toStdString());
@@ -161,6 +215,9 @@ bool SerialSi3kManager::askSerialPort()
 
             return true;
         }
+    } else {
+        Logger::logError("Handshake data size is invalid");
+        return false;
     }
   } else {
       Logger::logError("Serial port is not open");
@@ -223,15 +280,15 @@ void SerialSi3kManager::closeSerialPort(){
 };
 
 //prepared query to send to device
-void SerialSi3kManager::writeData(const QByteArray &data){
-  const qint64 written = serial->write(data);//maybe we can use less capacity value
-  if (written == data.size()) {
-      Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
-    } else
-      Logger::logError("Failed to write full data to " + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
-    serial->waitForBytesWritten(200);
-    serial->waitForReadyRead(120);
-};
+// void SerialSi3kManager::QByteArray response = sendCommandAndWait(const QByteArray &data){
+//   const qint64 written = serial->write(data);//maybe we can use less capacity value
+//   if (written == data.size()) {
+//       Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
+//     } else
+//       Logger::logError("Failed to write full data to " + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
+//     serial->waitForBytesWritten(100);
+// };
+
 
 
 //-------------------------------------------------------------
@@ -239,11 +296,11 @@ void SerialSi3kManager::writeData(const QByteArray &data){
 void SerialSi3kManager::readFwVersion(){
   if(serial->isOpen()){
       QString fwVersion;
-      writeData(createCommand(0x3D,0x00,0x00)); //command #58, data1 = 0, data2 = 0
+      QByteArray response = sendCommandAndWait(createCommand(0x3D,0x00,0x00)); //command #58, data1 = 0, data2 = 0
 
 
-      if(receivedData.size() == 5){
-          for(const char& it:std::as_const(receivedData)){
+      if(response.size() == 5){
+          for(const char& it:std::as_const(responseBuffer)){
               fwVersion += QString::number(it);
             }
           storage.setFwVersion(fwVersion);
@@ -253,7 +310,7 @@ void SerialSi3kManager::readFwVersion(){
           if(repeatTimes < 10){
               qDebug()<<"Failed to get fw, repeat";
               Logger::logWarning("Failed getting firmware version, repeat");
-              receivedData.clear();
+              response.clear();
               ++repeatTimes;
               wait(500);
               readFwVersion();
@@ -298,7 +355,7 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
 
 //The list of func for filling begin information from device
 void SerialSi3kManager::updateData(){
-    receivedData.clear();
+    responseBuffer.clear();
     readLogs();
     readInspections();
     readTimezone();
@@ -307,21 +364,14 @@ void SerialSi3kManager::updateData(){
 
 void SerialSi3kManager::readDateTimeFromDevice(){
   if(serial->isOpen()){
-      receivedData.clear();
+      responseBuffer.clear();
       QDateTime dataTime;
 
-      writeData(createCommand(0x3E,0x00,0x00));
+      QByteArray response = sendCommandAndWait(createCommand(0x3E,0x00,0x00));
 
-      //-------for async read
-      QEventLoop loop;
-      connect(this, &SerialSi3kManager::dataReady, &loop, &QEventLoop::quit);
-      QTimer::singleShot(1000, &loop, &QEventLoop::quit);
-      loop.exec();
-      //------------
-
-      if(receivedData.size() == 5){
-          dataTime.setTime(QTime(receivedData[0],receivedData[1],0));
-          dataTime.setDate(QDate(2000 + receivedData[4],receivedData[3],receivedData[2]));
+      if(response.size() == 5){
+          dataTime.setTime(QTime(response[0],response[1],0));
+          dataTime.setDate(QDate(2000 + response[4],response[3],response[2]));
           qDebug()<<"dataTime"<<dataTime.toString("dd.MM.yyyy hh:mm");
           storage.setDateTime(dataTime);
           repeatTimes = 0;
@@ -342,14 +392,14 @@ void SerialSi3kManager::readDateTimeFromDevice(){
 
 void SerialSi3kManager::writeDateTimeFromDevice(){
   if(serial->isOpen()){
-      receivedData.clear();
+      responseBuffer.clear();
       // serial->waitForReadyRead(500);//timeout
 
       QDateTime dataTime = storage.getDateTime();
       QString hour = QString::number(dataTime.time().hour());
       QString minuts = QString::number(dataTime.time().minute());
 
-      writeData(createCommand(0x27,hour.toUInt(), minuts.toUInt()));
+      QByteArray response = sendCommandAndWait(createCommand(0x27,hour.toUInt(), minuts.toUInt()));
       // serial->waitForBytesWritten(500);
 
       //-----------
@@ -359,12 +409,12 @@ void SerialSi3kManager::writeDateTimeFromDevice(){
       QString year = QString::number(dataTime.date().year());
       QByteArray year_array =  year.toUtf8();
       uint8_t result = (year_array[2]-'0')*10 + (year_array[3]-'0');
-      writeData(createCommand(0x28,result, 0x00));
+      response = sendCommandAndWait(createCommand(0x28,result, 0x00));
       // serial->waitForBytesWritten(500);
       //------------
 
       // serial->waitForReadyRead(500);
-      writeData(createCommand(0x29,month.toUInt(), day.toUInt()));
+      sendCommandAndWait(createCommand(0x29,month.toUInt(), day.toUInt()), 10);
       // serial->waitForBytesWritten(100);
     }
 };
@@ -398,16 +448,100 @@ uint8_t SerialSi3kManager::getPortNumber()const{
   return numberPort.toInt();
 };
 
-//----------- slot for update
-void SerialSi3kManager::handleReadyRead(){
-    waitForDataEnd();
-    receivedData.clear();
-    while(serial->bytesAvailable()){
-        receivedData.append(serial->readAll());
-        // Logger::logInfo("ReadyRead handler: received data: "  + receivedData.toStdString());
+
+QByteArray SerialSi3kManager::sendCommandAndWait(const QByteArray& command,
+                                                 int interPacketTimeoutMs,
+                                                 int globalTimeoutMs) {
+    QMutexLocker locker(&mutex);
+
+    if (waitingForResponse) {
+        Logger::logError("Already waiting for a response! Command ignored.");
+        return QByteArray();
     }
-    emit dataReady();
-};
+
+    responseBuffer.clear();
+    waitingForResponse = true;
+
+    locker.unlock();
+
+    // Отправка
+    qint64 written = serial->write(command);
+    if (written != command.size()) {
+        Logger::logError(QString("Write failed: wrote %1 of %2 bytes")
+                             .arg(written).arg(command.size()).toStdString());
+        locker.relock();
+        waitingForResponse = false;
+        return QByteArray();
+    }
+
+    if (!serial->waitForBytesWritten(100)) {
+        Logger::logWarning("Bytes written timeout (but data might be sent)");
+    }
+
+    Logger::logInfo(QString("Command sent. Waiting (global: %1ms, inter-packet: %2ms)")
+                        .arg(globalTimeoutMs).arg(interPacketTimeoutMs).toStdString());
+
+    interPacketTimer.start(interPacketTimeoutMs);
+    globalTimeoutTimer.start(globalTimeoutMs);
+
+    // Создаём event loop для ожидания
+    QEventLoop loop;
+    locker.relock();
+    activeLoop = &loop;
+    locker.unlock();
+
+    // БЛОКИРУЕМСЯ здесь, но события Qt продолжают обрабатываться
+    loop.exec();
+
+    // После пробуждения
+    locker.relock();
+    activeLoop = nullptr;
+
+    interPacketTimer.stop();
+    globalTimeoutTimer.stop();
+
+    QByteArray result = responseBuffer;
+
+    if (!result.isEmpty()) {
+        Logger::logInfo(QString("Response received: %1 bytes")
+                            .arg(result.size()).toStdString());
+    } else {
+        Logger::logWarning("No response received (timeout or empty)");
+    }
+
+    responseBuffer.clear();
+    waitingForResponse = false;
+
+    return result;
+}
+
+void SerialSi3kManager::cancelWait() {
+    QMutexLocker locker(&mutex);
+    if (waitingForResponse && activeLoop) {
+        Logger::logInfo("Cancelling wait for response");
+        waitingForResponse = false;
+        QEventLoop* loop = activeLoop;
+        activeLoop = nullptr;
+        locker.unlock();
+        loop->quit();
+    }
+}
+
+void SerialSi3kManager::onDataReceived() {
+    QByteArray newData = serial->readAll();
+    if (newData.isEmpty()) return;
+
+    QMutexLocker locker(&mutex);
+
+    if (waitingForResponse) {
+        responseBuffer.append(newData);
+
+        // Logger::logInfo(QString("Received %1 bytes, total: %2")
+        //                     .arg(newData.size()).arg(responseBuffer.size()).toStdString());
+
+        interPacketTimer.start();
+    }
+}
 
 void SerialSi3kManager::wait(int milliseconds) {
   QEventLoop loop;
@@ -418,9 +552,9 @@ void SerialSi3kManager::wait(int milliseconds) {
 //get current values from device
 // void SerialSi3kManager::getTempHumid(){
 //   if(serial->isOpen()){
-//       receivedData.clear();
+//       responseBuffer.clear();
 //       wait(300);
-//       writeData(createCommand(0x14,0x00,0x00));
+//       QByteArray response = sendCommandAndWait(createCommand(0x14,0x00,0x00));
 //       serial->waitForBytesWritten(500);
 
 //       QEventLoop loop;
@@ -428,9 +562,9 @@ void SerialSi3kManager::wait(int milliseconds) {
 //       QTimer::singleShot(1000, &loop, &QEventLoop::quit);
 //       loop.exec();
 
-//       if(receivedData.size() == 8){
-//           uint16_t temp = (static_cast<uint16_t>(static_cast<uint8_t>(receivedData[0]) << 8)) | static_cast<uint8_t>(receivedData[1]);
-//           uint16_t humid = (static_cast<uint16_t>(static_cast<uint8_t>(receivedData[4]) << 8)) | static_cast<uint8_t>(receivedData[5]);
+//       if(responseBuffer.size() == 8){
+//           uint16_t temp = (static_cast<uint16_t>(static_cast<uint8_t>(responseBuffer[0]) << 8)) | static_cast<uint8_t>(responseBuffer[1]);
+//           uint16_t humid = (static_cast<uint16_t>(static_cast<uint8_t>(responseBuffer[4]) << 8)) | static_cast<uint8_t>(responseBuffer[5]);
 //           storage.setTemperature(temp*0.1);
 //           storage.setHumid(humid*0.1);
 //           qDebug()<<"temp: "<<temp*0.1<<"humid"<<humid*0.1;
@@ -453,47 +587,47 @@ void SerialSi3kManager::wait(int milliseconds) {
 ////only up to 32byte, mean need loop for receive all data
 //void SerialSi3kManager::readFlashAddr(const uint8_t cmd,const uint8_t lng, const uint8_t addr,const  int byteCount){
 //  if(serial->isOpen()){
-//      receivedData.clear();
+//      responseBuffer.clear();
 //      serial->clear();
-//      writeData(createCommand(cmd,lng,addr));
+//      QByteArray response = sendCommandAndWait(createCommand(cmd,lng,addr));
 //      wait(800);
-//      while(receivedData.size()<byteCount){
+//      while(responseBuffer.size()<byteCount){
 //          QEventLoop loop;
 //          connect(this, &SerialSi3kManager::dataReady, &loop, &QEventLoop::quit);
 //          QTimer::singleShot(1000, &loop, &QEventLoop::quit);
 //          loop.exec();
-//          processBarValue = receivedData.size();
+//          processBarValue = responseBuffer.size();
 //        }
-//      qDebug()<<"receivedData total:"<<receivedData.size();
+//      qDebug()<<"responseBuffer total:"<<responseBuffer.size();
 //    }
 //};
 void SerialSi3kManager::readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount) {
   if (serial->isOpen()) {
-      receivedData.clear();
+      responseBuffer.clear();
       serial->clear();
-      writeData(createCommand(cmd, lng, addr));
+      QByteArray response = sendCommandAndWait(createCommand(cmd, lng, addr));
       // wait(800);
 
       int retryCount = 0;
       const int maxRetries = 10; // максимальное количество попыток ожидания
       const int waitTimeMs = 1000; // время ожидания в миллисекундах
 
-      while (receivedData.size() < byteCount && retryCount < maxRetries) {
+      while (responseBuffer.size() < byteCount && retryCount < maxRetries) {
           QEventLoop loop;
           connect(this, &SerialSi3kManager::dataReady, &loop, &QEventLoop::quit);
           QTimer::singleShot(waitTimeMs, &loop, &QEventLoop::quit);
           loop.exec();
 
-          if (receivedData.size() > static_cast<int>(processBarValue)) {
+          if (responseBuffer.size() > static_cast<int>(processBarValue)) {
               retryCount = 0; // если получены новые данные, сбрасываем счетчик попыток
             } else {
               ++retryCount; // увеличиваем счетчик при отсутствии новых данных
             }
 
-          processBarValue = receivedData.size();
+          processBarValue = responseBuffer.size();
         }
 
-      qDebug() << "receivedData total:" << receivedData.size();
+      qDebug() << "responseBuffer total:" << responseBuffer.size();
 
       if (retryCount  ==  maxRetries) {
           qWarning() << "Timeout reached: data not fully received.";
@@ -505,9 +639,9 @@ void SerialSi3kManager::readFlashAddr(const uint8_t cmd, const uint8_t lng, cons
 //create mask user control range
 // void SerialSi3kManager::controlSettings(){
 //   uint8_t count = 0;
-//   uint8_t res = receivedData[1];
+//   uint8_t res = responseBuffer[1];
 
-//   storage.setRangeValue(receivedData[1]);
+//   storage.setRangeValue(responseBuffer[1]);
 
 //   for(int it = 1;it <= 128;it <<= 1){
 //       ++count;
@@ -525,7 +659,7 @@ void SerialSi3kManager::readFlashAddr(const uint8_t cmd, const uint8_t lng, cons
 //write one byte to eeprom device
 void SerialSi3kManager::writeToFlashByte(const uint8_t address, const int8_t byte){
   if(serial->isOpen()){
-      writeData(createCommand(0x08,byte,address));
+      QByteArray response = sendCommandAndWait(createCommand(0x08,byte,address));
     }
   if(serial->waitForBytesWritten()){
       qDebug()<<"Byte written";
@@ -632,7 +766,7 @@ void SerialSi3kManager::writeToFlashByte(const uint8_t address, const int8_t byt
 //       wait(500);
 //     }
 //   //erase cmd 33 on device
-//   // writeData(createCommand(0x21,0x00,0x00));
+//   // QByteArray response = sendCommandAndWait(createCommand(0x21,0x00,0x00));
 //   //wait(500);
 //   storage.setVerificationDate(VerificationDate);
 //   qDebug()<<"new verification date setted";
@@ -667,7 +801,7 @@ void SerialSi3kManager::setHighBaudRate(){
       unsigned int b = 230400;
       uint8_t byte_1 =  b/10000;
       uint8_t byte_2 = (b%10000)/100;
-      writeData(createCommand(0x3C,byte_1,byte_2));
+      QByteArray response = sendCommandAndWait(createCommand(0x3C,byte_1,byte_2));
       wait(800);
       serial->setBaudRate(b);
       qDebug()<<"speed is setted: "<<serial->baudRate();
@@ -680,11 +814,11 @@ void SerialSi3kManager::setHighBaudRate(){
 //send to device cmd for set baudrate 9600
 void SerialSi3kManager::resetSpeed(){
   if(serial->isOpen()){
-      if(storage.getModelDevice() == DEV_1XX){
-      writeData(createCommand(0x3C,0x00,0x60));
+      if(storage.getModelDevice() == DEV_SI3K){
+      QByteArray response = sendCommandAndWait(createCommand(0x3C,0x00,0x60));
       wait(500);
         }
-      writeData(createCommand(0x3C,0x00,0x60));
+      QByteArray response = sendCommandAndWait(createCommand(0x3C,0x00,0x60));
       wait(500);
       serial->setBaudRate(9600);
     }
@@ -693,7 +827,7 @@ void SerialSi3kManager::resetSpeed(){
 //this cmd init new values saved in eeprom
 void SerialSi3kManager::saveSettings(){
   if(serial->isOpen()){
-      writeData(createCommand(0x40,0x00,0x00));
+      QByteArray response = sendCommandAndWait(createCommand(0x40,0x00,0x00));
       serial->waitForBytesWritten();
     }
 };
@@ -725,11 +859,11 @@ void SerialSi3kManager::getBlock(){
       wait(1000);
       readFlashAddr(0x38,0x00,0x00,bytes);
 
-      storage.setDataBlock(receivedData);
+      storage.setDataBlock(responseBuffer);
       QString devName = storage.getModelDevice();
       uint8_t from = 21;
-      uint16_t DaysAfter2015 = exportBits(receivedData,from,16,0);
-      uint16_t Minutes = exportBits(receivedData,from,11,0);
+      uint16_t DaysAfter2015 = exportBits(responseBuffer,from,16,0);
+      uint16_t Minutes = exportBits(responseBuffer,from,11,0);
       QDate start(2015,1,1);
       QDate dateFrom =  start.addDays(DaysAfter2015);
       QTime time(0,0,0);
@@ -738,19 +872,19 @@ void SerialSi3kManager::getBlock(){
       fromDateTime.setDate(dateFrom);
       fromDateTime.setTime(timeFrom);
       storage.setFromDateDB(fromDateTime);
-      for(int it = receivedData.size()-6;it>0;it-= 6){
+      for(int it = responseBuffer.size()-6;it>0;it-= 6){
           QByteArray temp;
-          temp.push_back(receivedData[it]);
-          uint8_t flags = receivedData[it]>>4;
+          temp.push_back(responseBuffer[it]);
+          uint8_t flags = responseBuffer[it]>>4;
           bool flag1 = flags & 0x01;
           bool flag2 = flags & 0x02;
           bool flag3 = flags & 0x04;
           bool flag4 = flags & 0x08;
           if(flag2&&!flag1&&!flag3&&!flag4&&devName == DEV_1XX){
               uint8_t startBit = 5;
-              uint16_t ranges = exportBits(receivedData,startBit,16,it);
-              uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
-              uint16_t Minutes = exportBits(receivedData,startBit,11,it);
+              uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
+              uint16_t DaysAfter2015 = exportBits(responseBuffer,startBit,16,it);
+              uint16_t Minutes = exportBits(responseBuffer,startBit,11,it);
 
               QDateTime ToDb;
               ToDb.setDate(start.addDays(DaysAfter2015));
@@ -758,13 +892,13 @@ void SerialSi3kManager::getBlock(){
               storage.setToDateDB(ToDb);
               qDebug()<<"we find end date!block number "<<it;
               break;
-            }else if(static_cast<unsigned char>(receivedData[it]) == 0x20||static_cast<unsigned char>(receivedData[it]) == 0x30){
+            }else if(static_cast<unsigned char>(responseBuffer[it]) == 0x20||static_cast<unsigned char>(responseBuffer[it]) == 0x30){
               uint8_t startBit = 5;
-              uint16_t ranges = exportBits(receivedData,startBit,16,it);
-              uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
-              uint16_t Minutes = exportBits(receivedData,startBit,11,it);
+              uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
+              uint16_t DaysAfter2015 = exportBits(responseBuffer,startBit,16,it);
+              uint16_t Minutes = exportBits(responseBuffer,startBit,11,it);
               QByteArray temp;
-              temp.push_back(receivedData[it]);
+              temp.push_back(responseBuffer[it]);
 
               qDebug()<<"byte array: "<<temp.toHex().toUpper();
 
@@ -800,19 +934,19 @@ uint16_t SerialSi3kManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_
 };
 
 void SerialSi3kManager::getBlockSize(){
-  receivedData.clear();
+  responseBuffer.clear();
   if(serial->isOpen()){
 
-      writeData(createCommand(0x37,0x00,0x00));
+      QByteArray response = sendCommandAndWait(createCommand(0x37,0x00,0x00));
       //serial->waitForBytesWritten();
       wait(800);
 
 
 
-      uint8_t byte1 = receivedData[0];
-      uint8_t byte2 = receivedData[1];
-      uint8_t byte3 = receivedData[2];
-      uint8_t byte4 = receivedData[3];
+      uint8_t byte1 = responseBuffer[0];
+      uint8_t byte2 = responseBuffer[1];
+      uint8_t byte3 = responseBuffer[2];
+      uint8_t byte4 = responseBuffer[3];
       uint32_t result = (byte1<<0)|(byte2<<8)|(byte3<<16)|(byte4<<24);
 
       storage.setBlockSizeValue(result);
