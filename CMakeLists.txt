@@ -10,15 +10,8 @@ set(CMAKE_PREFIX_PATH ${QT_PATH})
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
 
-# find_package(spdlog
-#     NAMES spdlog
-#     PATHS ${CMAKE_SOURCE_DIR}/include/spdlog/build
-#     NO_DEFAULT_PATH
-# )
+find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Qml Core PrintSupport Sql SerialPort Gui WebEngineQuick)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Core PrintSupport Sql SerialPort Gui WebEngineQuick)
-
-qt_standard_project_setup()
 
 add_subdirectory(src/utils)
 add_subdirectory(src/core)
@@ -26,15 +19,17 @@ add_subdirectory(src/services)
 add_subdirectory(src/services/serial)
 add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
+
+qt_standard_project_setup(REQUIRES 6.10)
 add_subdirectory(src/ui)
 
+
 # Создаем исполняемый файл
-add_executable(${PROJECT_NAME}
+qt_add_executable(${PROJECT_NAME}
     src/core/main.cpp
     src/ui/ui.qrc
     src/ui/icons.qrc
 )
-
 
 
 # Устанавливаем свойства для правильной работы в Qt Creator
@@ -52,6 +47,7 @@ target_link_libraries(${PROJECT_NAME}
     core
     utils
     ui
+    storageplugin
 )
 
 # Из-за проблем с путями в Qt6 нужно явно указать эти пути для некоторых модулей

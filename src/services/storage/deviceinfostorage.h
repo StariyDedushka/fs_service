@@ -7,16 +7,30 @@
 #include <QDebug>
 #include <tuple>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <QtQml/qqml.h>
+#include <QRegularExpression>
+#include "logging.h"
 
 class DeviceInfoStorage: public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
+    Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    Q_PROPERTY(std::pair<int, int> range READ getControlRange WRITE setControlRange NOTIFY controlRangeChanged)
 
 signals:
     void timezoneChanged();
+    void dateTimeChanged();
+    void timeChanged();
+    void dateChanged();
+    void controlRangeChanged();
 public:
     ~DeviceInfoStorage() = default;
+    static DeviceInfoStorage* create(QQmlEngine*, QJSEngine*) {
+        return new DeviceInfoStorage();
+    }
     static DeviceInfoStorage* instance();
     /**
      * @brief Getters for retrieving stored variables.
@@ -29,6 +43,7 @@ public:
     uint8_t getRangeValue();
     uint32_t getBlockSizeValue();
     Q_INVOKABLE uint getTimezone() const;
+    Q_INVOKABLE std::pair<int, int> getControlRange();
     QDate getVerificationDate();
     QString getModelDevice();
     QString getDataBasePath();
@@ -38,6 +53,8 @@ public:
     QString getSnDevice();
     QDateTime getDateTime();
     QDateTime getFromDateDB();
+    QDate getDate();
+    QTime getTime();
     QDateTime getToDateDB();
     QByteArray getDeviceInfo();
     QByteArray getDataBlock();
@@ -65,12 +82,17 @@ public:
     void setPdfPath(QString path);
     void setFwVersion(QString fw);
     void setSnDevice(QString sn);
-    void setDateTime(QDateTime dt);
+    Q_INVOKABLE void setDateTime(QDateTime dt);
+    Q_INVOKABLE void setDateTime(const QString& dt);
+    Q_INVOKABLE void setDate(const QString& date);
+    Q_INVOKABLE void setTime(const QString& time);
+    Q_INVOKABLE void setDateTimeNow();
     void setFromDateDB(QDateTime from);
     void setToDateDB(QDateTime to);
     void setDeviceInfo(QByteArray Info);
     void setDataBlock(QByteArray db);
     void setRangeValue(uint8_t range);
+    void setControlRange(std::pair<int ,int> range);
     void setControlSettings(bool* array);
     /**
      * @brief setTimeZone
@@ -119,6 +141,7 @@ private:
     uint8_t OutHumidUpperControl;
     uint8_t VolumeLevel = 0;
     uint8_t RangeValue = 0;
+    std::pair<int, int> currentRange;
     uint32_t BlockSizeValue = 0;
     uint utcTimezoneShift = 0;
 

@@ -4,13 +4,11 @@ import fs_service.ViewModels 1.0
 import fs_service.Services 1.0
 import fs_service.Storage 1.0
 
-
 Item {
     id: root
     Rectangle {
         anchors.fill: parent
         color: "#bbbbbb"
-
 
         // Сайдбар справа (только на главной странице)
         SideBar {
@@ -47,6 +45,7 @@ Item {
                         labelText: qsTr("Задержка, мин.")
                         borderColor: "#999999"
                     }
+
                     Label {
                         id: timezone
                         color: "black"
@@ -59,11 +58,78 @@ Item {
                         }
 
                     }
+                    LabeledField {
+                        id: date
+                        labelText: qsTr("Дата")
+                        borderColor: "#999999"
+                        fieldMaxLength: 14
+                        fieldValidator: RegularExpressionValidator {
+                            regularExpression: /^((((0[13578])|([13578])|(1[02]))[\/](([1-9])|([0-2][0-9])|(3[01])))|(((0[469])|([469])|(11))[\/](([1-9])|([0-2][0-9])|(30)))|((2|02)[\/](([1-9])|([0-2][0-9]))))[\/]\d{4}$|^\d{4}$/
+                        }
+
+                        onEdited: {
+                            DeviceInfo.setDate(contents)
+                        }
+                    }
+
+                    LabeledField {
+                        id: time
+                        labelText: qsTr("Время")
+                        borderColor: "#999999"
+                        fieldMaxLength: 14
+                        fieldValidator: RegularExpressionValidator {
+                            regularExpression: /^[0-9]{1,2}:[0-9]{1,2}$/
+                        }
+
+                        onEdited: {
+                            DeviceInfo.setTime(contents)
+                        }
+                    }
+                    Button {
+                        id: writeTime
+                        background: Rectangle {
+                            anchors.centerIn: parent
+                            implicitWidth: 100
+                            implicitHeight: 40
+                            radius: 15
+                            color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                            Text {
+                                text: qsTr("Записать")
+                                anchors.centerIn: parent
+                            }
+                        }
+
+                        onClicked: {
+                            var manager = SerialFactory.activeManager()
+                            manager.writeDateTime()
+                        }
+                    }
+
+                    Button {
+                        id: writeTimeNow
+                        background: Rectangle {
+                            anchors.centerIn: parent
+                            implicitWidth: 200
+                            implicitHeight: 40
+                            radius: 15
+                            color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                            Text {
+                                text: qsTr("Записать время компьютера")
+                                anchors.centerIn: parent
+                            }
+                        }
+
+                        onClicked: {
+                            DeviceInfo.setDateTimeNow()
+                            var manager = SerialFactory.activeManager()
+                            manager.writeDateTime()
+                        }
+                    }
+                    }
                 }
             }
 
 
-        }
 
         // Основная область контента (слева от сайдбара)
         Rectangle {

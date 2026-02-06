@@ -14,8 +14,8 @@ class SerialManagerFactory : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QStringList availableManagers READ availableManagers NOTIFY availableManagersChanged)
-    Q_PROPERTY(QString activeManagerType READ activeManagerType NOTIFY activeManagerChanged)
-    Q_PROPERTY(ISerialManager* activeManager READ activeManager NOTIFY activeManagerChanged)
+    Q_PROPERTY(QString activeType READ activeManagerType NOTIFY activeManagerChanged)
+    Q_PROPERTY(ISerialManager* manager READ activeManager NOTIFY activeManagerChanged)
 
 public:
     explicit SerialManagerFactory(QObject* parent = nullptr);
@@ -57,12 +57,12 @@ public:
     /**
      * Текущий активный менеджер.
      */
-    ISerialManager* activeManager() const;
+    Q_INVOKABLE ISerialManager* activeManager() const;
 
     /**
      * Тип активного менеджера.
      */
-    QString activeManagerType() const;
+    Q_INVOKABLE QString activeManagerType() const;
 
 signals:
     void managerRegistered(const QString& managerId);

@@ -366,7 +366,7 @@ void Serial1xxManager::readDateTimeFromDevice(){
     }
 };
 
-void Serial1xxManager::writeDateTimeFromDevice(){
+void Serial1xxManager::writeDateTime(){
   if(serial->isOpen()){
       receivedData.clear();
       serial->waitForReadyRead(500);//timeout

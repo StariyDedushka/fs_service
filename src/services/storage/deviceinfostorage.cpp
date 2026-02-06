@@ -73,6 +73,10 @@ bool* DeviceInfoStorage::getControlSettings(){
   return controlSettings;
 };
 
+std::pair<int, int> DeviceInfoStorage::getControlRange() {
+    return currentRange;
+}
+
 QString  DeviceInfoStorage::getDataBasePath(){
   return DBasePath;
 };
@@ -112,6 +116,56 @@ void DeviceInfoStorage::setDateTime(QDateTime dt){
   dataTime = dt;
 };
 
+void DeviceInfoStorage::setDateTime(const QString& dt){
+    QDate resultDate;
+    QTime resultTime;
+    QStringList dateTime = dt.split(" ");
+
+    QStringList date = dateTime[0].split("/");
+    resultDate.setDate(date[0].toUInt(), date[1].toUInt(), date[2].toUInt());
+
+    QStringList time = dateTime[1].split(":");
+    resultDate.setDate(time[0].toUInt(), time[1].toUInt(), time[2].toUInt());
+
+    dataTime.setDate(resultDate);
+    dataTime.setTime(resultTime);
+    emit dateTimeChanged();
+};
+
+void DeviceInfoStorage::setDate(const QString& date){
+    QDate resultDate;
+
+    QStringList dateList = date.split("/");
+    if(dateList.size() > 2) {
+        resultDate.setDate(dateList[2].toUInt(), dateList[1].toUInt(), dateList[0].toUInt());
+
+        dataTime.setDate(resultDate);
+        Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()).toStdString());
+        emit dateChanged();
+    }
+
+};
+
+void DeviceInfoStorage::setTime(const QString& time){
+    QTime resultTime;
+
+    QStringList timeList = time.split(":");
+    if(timeList.size() > 1) {
+        resultTime.setHMS(timeList[0].toUInt(), timeList[1].toUInt(), 0);
+
+        dataTime.setTime(resultTime);
+        Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()).toStdString());
+        emit timeChanged();
+    }
+
+};
+
+void DeviceInfoStorage::setDateTimeNow() {
+    dataTime.setDate(QDate::currentDate());
+    dataTime.setTime(QTime::currentTime());
+    emit dateTimeChanged();
+}
+
 void DeviceInfoStorage::setFwVersion(QString fw){
   fwVersion = fw;
 };
@@ -143,6 +197,11 @@ void DeviceInfoStorage::setBlockSizeValue(uint32_t size){
 void DeviceInfoStorage::setRangeValue(uint8_t range){
   RangeValue = range;
 };
+
+void DeviceInfoStorage::setControlRange(std::pair<int, int> range) {
+    currentRange = range;
+    emit controlRangeChanged();
+}
 
 void DeviceInfoStorage::setDataBlock(QByteArray db){
   DataBlock = db;

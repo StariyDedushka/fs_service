@@ -20,7 +20,7 @@ public slots:
     virtual void manualPortConnect() = 0; // Manually connects to a specified port.
     virtual void closeSerialPort() = 0; // Closes the current serial port connection.
 
-    virtual void writeDateTimeFromDevice() = 0; // Writes date and time to the device.
+    virtual void writeDateTime() = 0; // Writes date and time to the device.
     virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
     virtual void readFwVersion() = 0; // read firmware version of the device
     virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).

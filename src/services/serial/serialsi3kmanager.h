@@ -69,19 +69,21 @@ public:
    * @return
    */
   void readTimezone();
+
   /**
-   * @brief waitForDataEnd
-   * @details starts event loop to receive data sent from the device completely
+   * @brief read temperature range the device is currently using
    */
-  void waitForDataEnd(int timeoutMs);
+  void readTempRanges();
 
   QByteArray sendCommandAndWait(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
+  void sendCommand(const QByteArray& cmd);
 
   // Public member to hold the process bar value.
   uint32_t processBarValue = 0;
 
   // Array to manage control settings for the device.
   bool controllSettings[9] { false };
+  std::array<std::pair<int, int>, 4> tempRanges { std::make_pair(2, 8), std::make_pair(8, 15), std::make_pair(15, 25), std::make_pair(25, 30)};
 
 
 public slots:
@@ -105,7 +107,7 @@ public slots:
 
   // Other public slots:
   // void writeControlSettings(); // Writes control settings to the device.
-  void writeDateTimeFromDevice() override; // Writes date and time to the device.
+  void writeDateTime() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
   void readFwVersion() override;
   void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
@@ -135,6 +137,7 @@ signals:
   void logsReadFinished();
   void timezoneReadFinished();
   void inspectionsReadFinished();
+  void tempRangesReadFinished(std::pair<int, int> range);
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.

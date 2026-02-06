@@ -34,10 +34,12 @@ ApplicationContext::~ApplicationContext() {
     delete deviceInfoPtr;
 }
 
+Q_IMPORT_QML_PLUGIN(fs_service_StoragePlugin)
 // Registering content to qml
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
     m_engine = &engine;
     engine.rootContext()->setContextProperty("appContext", &context);
+    engine.addImportPath(QStringLiteral("qrc:/qml"));
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 }
 
@@ -46,7 +48,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
     qmlRegisterType<SerialSi3kManager>("fs_service.Serial", 1, 0, "Si3kManager");
     qmlRegisterType<Serial1xxManager>("fs_service.Serial", 1, 0, "Si1xxManager");
-    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", deviceInfoPtr);
+    // qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", deviceInfoPtr);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialFactory.get());
     // qmlRegisterInterface<ISerialManager>("fs_service.Serial", "ISerialManager");
 }

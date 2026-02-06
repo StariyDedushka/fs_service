@@ -7,6 +7,8 @@
 
 // Memory offset to the timezone info in the SI-3K EEPROM
 #define EEPROM_TIMEZONE_SHIFT 153
+#define EEPROM_LENGTH 30
+#define EEPROM_RANGES_SHIFT 0x24
 
 
 #endif // GLOBALDEFINES_H

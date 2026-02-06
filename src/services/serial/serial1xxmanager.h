@@ -76,7 +76,7 @@ public slots:
   // Other public slots:
   void handleReadyRead(); // Handles incoming data when the serial port is ready to read.
   void writeControlSettings(); // Writes control settings to the device.
-  void writeDateTimeFromDevice(); // Writes date and time to the device.
+  void writeDateTime(); // Writes date and time to the device.
   void readDateTimeFromDevice(); // Reads date and time from the device.
   void readFwVersion();
   void saveSettings(); // Saves current settings on device(use for apply new control settings on device).
