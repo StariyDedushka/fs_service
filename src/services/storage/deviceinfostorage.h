@@ -15,10 +15,11 @@ class DeviceInfoStorage: public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    QML_SINGLETON
+    // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(std::pair<int, int> range READ getControlRange WRITE setControlRange NOTIFY controlRangeChanged)
+    Q_PROPERTY(int rangeLower READ getControlRangeLower NOTIFY controlRangeChanged)
+    Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangeChanged)
 
 signals:
     void timezoneChanged();
@@ -43,7 +44,8 @@ public:
     uint8_t getRangeValue();
     uint32_t getBlockSizeValue();
     Q_INVOKABLE uint getTimezone() const;
-    Q_INVOKABLE std::pair<int, int> getControlRange();
+    Q_INVOKABLE int getControlRangeLower();
+    Q_INVOKABLE int getControlRangeUpper();
     QDate getVerificationDate();
     QString getModelDevice();
     QString getDataBasePath();

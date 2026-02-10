@@ -9,6 +9,7 @@ set(QML_FILES
     qml/ChartsPage.qml
     qml/HelpPage.qml
     qml/LabeledField.qml
+    qml/LabeledCheckbox.qml
 
     charts/scripts/temp_humidity.js
     charts/page.html
@@ -33,13 +34,14 @@ endforeach()
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>icons.qrc</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/recolor-filter.frag.qsb</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/page.html</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/scripts/temp_humidity.js</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/chart.umd.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
 set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
 
 
 # Записываем QRC файл
 file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc ${QRC_CONTENT})
-
 
 
 # Динамическое создание QRC для иконок
@@ -57,11 +59,11 @@ file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc ${QRC_CONTENT})
 # Создаем библиотеку UI
 add_library(ui SHARED)
 
-# Добавляем QRC ресурсы к библиотеке
 qt6_add_resources(ui "ui_resources"
     ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc
     ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc
 )
+
 
 # Устанавливаем свойства библиотеки
 target_include_directories(ui

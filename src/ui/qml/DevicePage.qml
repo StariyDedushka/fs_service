@@ -125,6 +125,32 @@ Item {
                             manager.writeDateTime()
                         }
                     }
+                    Rectangle {
+                        id: rangesLower
+                        color: "red"
+                        implicitWidth: 120
+                        implicitHeight: 40
+                        radius: 15
+                        Connections {
+                            target: DeviceInfo
+                            function onControlRangeChanged() {
+                                lowerLimit.text = DeviceInfo.getControlRangeLower()
+                                upperLimit.text = DeviceInfo.getControlRangeUpper()
+                        }
+                        }
+
+                        Row {
+                            anchors.centerIn: parent
+                            Text {
+                                id: lowerLimit
+                                text: "1000"
+                            }
+                            Text {
+                                id: upperLimit
+                                text: "2000"
+                            }
+                        }
+                    }
                     }
                 }
             }

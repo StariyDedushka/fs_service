@@ -17,6 +17,7 @@ QByteArray DeviceInfoStorage::getDeviceInfo(){
   return deviceInfo;
 };
 
+
 QDateTime DeviceInfoStorage::getDateTime(){
   return dataTime;
 };
@@ -73,8 +74,12 @@ bool* DeviceInfoStorage::getControlSettings(){
   return controlSettings;
 };
 
-std::pair<int, int> DeviceInfoStorage::getControlRange() {
-    return currentRange;
+int DeviceInfoStorage::getControlRangeLower() {
+    return currentRange.first;
+}
+
+int DeviceInfoStorage::getControlRangeUpper() {
+    return currentRange.second;
 }
 
 QString  DeviceInfoStorage::getDataBasePath(){

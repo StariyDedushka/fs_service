@@ -19,6 +19,7 @@
 #include <QMutex>
 #include <QWaitCondition>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <QFile>
 
 #include "logging.h"
 #include "globaldefines.h"
@@ -65,7 +66,7 @@ public:
   void readInspections();
   /**
    * @brief readTimezone
-   * @details reads the timezone London+value stored in the device
+   * @details reads the timezone {London+value} stored in the device
    * @return
    */
   void readTimezone();
@@ -75,7 +76,23 @@ public:
    */
   void readTempRanges();
 
+  /**
+   * @brief writeTempRanges writes a temperature range selected in the UI
+   */
+  void writeTempRanges();
+
+  /**
+   * @brief send a command and wait for bytes written and response from device
+   * @param cmd is the command header to send
+   * @param interPacketTimeoutMs maximum timeout between two packets received from device. Made as automatic data stream breaking mechanism
+   * @param globalTimeout maximum timeout for receiving all packets from device
+   * @return
+   */
   QByteArray sendCommandAndWait(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
+  /**
+   * @brief send a command and wait for bytes written
+   * @param cmd is the command header to send
+   */
   void sendCommand(const QByteArray& cmd);
 
   // Public member to hold the process bar value.

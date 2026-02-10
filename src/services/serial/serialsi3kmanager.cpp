@@ -1,6 +1,7 @@
 #include "serialsi3kmanager.h"
 
 #include <QDebug>//for debug
+#include <QtEndian>
 
 
 SerialSi3kManager::SerialSi3kManager()
@@ -61,14 +62,25 @@ void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
     Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
+// needs fixing
+void SerialSi3kManager::writeTempRanges() {
+    std::pair<int, int> range(storage.getControlRangeLower(), storage.getControlRangeUpper());
+    QByteArray rangeBytes(range.first, range.second);
+    for(int i = 0; i < 12; i++) {
+        sendCommand(createCommand(8, rangeBytes[i ^ 1], EEPROM_RANGES_SHIFT + i)); // UNFINISHED
+
+    }
+
+}
+
 uint SerialSi3kManager::askLogSize() {
     responseBuffer.clear();
     if(serial->isOpen()) {
         QByteArray logSizeBytes = sendCommandAndWait(createCommand(55, 0x0, 0x0));
 
         // inversing byte order to get the correct log size
-        for(int i = 0; i <= 1; i++)
-            std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
+        // for(int i = 0; i <= 1; i++)
+        //     std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
 
         // assembling a 4-byte number from 4 separate bytes
         uint logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
@@ -86,20 +98,16 @@ void SerialSi3kManager::readTempRanges() {
     result.resize(6);
     int lowerLimit = 0;
     int upperLimit = 0;
-    for(int i = 0; i < EEPROM_LENGTH; i++)
+    for(int i = 0; i < 6; i++)
         buf.append(sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 50, 3000));
     for (int i = 0; i <= 5; i++) {
         qint16 j2 = static_cast<qint16>((buf[i + i] << 8) | buf[i + i + 1]);
-
         if (i == 1) lowerLimit = j2 / 10;
         if (i == 2) upperLimit = j2 / 10;
-
-        emit tempRangesReadFinished(std::make_pair(lowerLimit, upperLimit));
-        // double r = j2;
-        // r = r / 10.0;
-        // result[i] = r;
-
     }
+    storage.setControlRange(std::make_pair(lowerLimit, upperLimit));
+    emit tempRangesReadFinished(std::make_pair(lowerLimit, upperLimit));
+    Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
 }
 
 
@@ -150,6 +158,7 @@ void SerialSi3kManager::readInspections() {
 void SerialSi3kManager::readLogs() {
     QByteArray logBuffer;
     int l = askLogSize();
+    l = 1;
     if(l > 0) {
        logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000); // global timeout of 50 seconds - large log size
         if(logBuffer.size() == 0) {
@@ -158,7 +167,17 @@ void SerialSi3kManager::readLogs() {
         }
     } else
         Logger::logError("Received null log size from connected device");
+    QFile file("logs_dump.txt");
+    if(file.open(QIODevice::WriteOnly)) {
+        QTextStream stream(&file);
+        for(int i = 0; i < logBuffer.size(); i++) {
+            stream << "0x" << logBuffer.toHex().at(i) << logBuffer.toHex().at(i+1) << " ";
+            if(i % 6 == 0)
+                stream << Qt::endl;
 
+        }
+        file.close();
+    }
     emit logsReadFinished();
 }
 
@@ -240,7 +259,7 @@ void SerialSi3kManager::auto_search_com_ports() {
       if (serial->open(QIODevice::ReadWrite)) {
           Logger::logInfo("The port is open. Attempting handshake...");
           if(askSerialPort()){
-              // updateData();
+              updateData();
               return;
             }
           break;
@@ -353,10 +372,10 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
 
 //The list of func for filling begin information from device
 void SerialSi3kManager::updateData(){
-    responseBuffer.clear();
     readLogs();
     readInspections();
     readTimezone();
+    readTempRanges();
     statusUpdate(true);
 };
 

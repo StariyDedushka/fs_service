@@ -86,12 +86,10 @@ void ExportCSV::startExportProcess(){
       QString toDate = " по " + storage.getToDateDB().toString("dd.MM.yyyy hh:mm");
       out<<"c "<<fromDateTime<<toDate<<"\n";
 
-      if(deviceName == DEV_1XX){
-          out<<pageHeader_101;
-        }else
-        if(deviceName == DEV_2XX){
+      if(deviceName == DEV_1XX)
+            out<<pageHeader_101;
+        else if(deviceName == DEV_2XX)
             out<<pageHeader_211;
-          }
 
       QLocale locale(QLocale::German);
 
@@ -386,7 +384,7 @@ uint8_t ExportCSV::getNMinutesInterval(){
   return nMinutesInterval;
 };
 bool ExportCSV::getCalculateAverageEveryNMinutes(){
-  return  calculateAverageEveryNMinutes;
+  return calculateAverageEveryNMinutes;
 };
 uint8_t ExportCSV::getAverageInterval(){
   return averageInterval;

@@ -47,7 +47,7 @@ target_link_libraries(${PROJECT_NAME}
     core
     utils
     ui
-    storageplugin
+    # storageplugin
 )
 
 # Из-за проблем с путями в Qt6 нужно явно указать эти пути для некоторых модулей

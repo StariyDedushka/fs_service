@@ -1,12 +1,17 @@
-qt_add_qml_module(storage
-    URI fs_service.Storage
-    VERSION 1.0
-    STATIC
-    # OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/fs_service/Storage
-    SOURCES
-        deviceinfostorage.cpp
-        deviceinfostorage.h
+add_library(storage STATIC
+    deviceinfostorage.cpp
+    deviceinfostorage.h
 )
+
+# qt_add_qml_module(storage
+#     URI fs_service.Storage
+#     VERSION 1.0
+#     STATIC
+#     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/fs_service/Storage
+#     SOURCES
+#         deviceinfostorage.cpp
+#         deviceinfostorage.h
+# )
 
 target_include_directories(storage
     PUBLIC
