@@ -74,7 +74,7 @@ private:
   uint8_t nMinutesInterval  = 1;
   uint8_t averageInterval  = 2;
   uint8_t nMultiple = 1;
-  uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter);
+  uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter);
 
 };
 

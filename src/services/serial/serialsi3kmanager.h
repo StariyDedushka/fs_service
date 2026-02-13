@@ -148,13 +148,14 @@ private slots:
   // void controlSettings211();
 
 signals:
-  void dataReady();
-  void blockDataReady();
-  void verificationDateRecorded();
-  void logsReadFinished();
-  void timezoneReadFinished();
-  void inspectionsReadFinished();
-  void tempRangesReadFinished(std::pair<int, int> range);
+    void dataReady();
+    void logDataReady(QByteArray data);
+    void blockDataReady();
+    void verificationDateRecorded();
+    void logsReadFinished();
+    void timezoneReadFinished();
+    void inspectionsReadFinished();
+    void tempRangesReadFinished(std::pair<int, int> range);
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
@@ -166,6 +167,7 @@ private:
   bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
   void cancelWait();
+  void dumpLogs(QByteArray data);
 
   /**
    * @brief initComPort

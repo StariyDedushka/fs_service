@@ -5,18 +5,39 @@ ExportDataFromBytes::ExportDataFromBytes()
     : storage(*DeviceInfoStorage::instance()){}
 
 
-uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter){
+uint16_t ExportDataFromBytes::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh;++i){
+  for(int i = 0;i<bitLength;++i){
       uint32_t byteIndex = (startBit + i)/8 + iter;
       uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit += bitlengh;
+  startBit += bitLength;
   return value;
 };
 
+void ExportDataFromBytes::parseSi3kLogs(const QByteArray& data) {
+    for(int i = 0; i < data.size(); i += 2) {
+        ushort sameLength = 0;
+        ushort temperatureRaw = 0;
+        bool suddenChange = false;
+        ushort buffer = data[i] << 8 | data[i + 1];
+
+        suddenChange = static_cast<bool>(buffer & 0x8000); // 0x8000 = 1000 0000 0000 0000  1 bit
+
+        sameLength |= buffer & 0x7800;                     // 0x7800 = 0111 1000 0000 0000  4 bits
+        temperatureRaw |= buffer & 0x7FF;                  // 0x7FF =  0000 0111 1111 1111   11 bits
+        float temperature = temperatureRaw / 10.0;         // the temperature in device memory is multiplied by 10
+        if(sameLength > 0) {
+            for(int m = 0; m < sameLength; m++)
+                if(m == 0)
+                    parsedLogs.append(std::make_pair(suddenChange, temperature));
+                else
+                    parsedLogs.append(std::make_pair(false, temperature));
+        }
+    }
+}
 
 void ExportDataFromBytes::ExportServiceAndDataPoints(){
   storageParsedData.clear();
@@ -41,7 +62,7 @@ void ExportDataFromBytes::ExportServiceAndDataPoints(){
 
   bool* arr = storage.getControlSettings();
 
-  //parse setted range control temp and humid
+  //parse set range control temp and humid
   for(uint8_t it = 1;it <= 9;++it){
       if(it <= 4){
           if(arr[it] && !startTempAverage){

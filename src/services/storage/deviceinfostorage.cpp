@@ -19,7 +19,7 @@ QByteArray DeviceInfoStorage::getDeviceInfo(){
 
 
 QDateTime DeviceInfoStorage::getDateTime(){
-  return dataTime;
+  return dateTime;
 };
 
 uint DeviceInfoStorage::getTimezone() const {
@@ -118,7 +118,7 @@ void DeviceInfoStorage::setTimezone(int shift) {
 }
 
 void DeviceInfoStorage::setDateTime(QDateTime dt){
-  dataTime = dt;
+  dateTime = dt;
 };
 
 void DeviceInfoStorage::setDateTime(const QString& dt){
@@ -132,8 +132,8 @@ void DeviceInfoStorage::setDateTime(const QString& dt){
     QStringList time = dateTime[1].split(":");
     resultDate.setDate(time[0].toUInt(), time[1].toUInt(), time[2].toUInt());
 
-    dataTime.setDate(resultDate);
-    dataTime.setTime(resultTime);
+    dateTime.setDate(resultDate);
+    dateTime.setTime(resultTime);
     emit dateTimeChanged();
 };
 
@@ -144,7 +144,7 @@ void DeviceInfoStorage::setDate(const QString& date){
     if(dateList.size() > 2) {
         resultDate.setDate(dateList[2].toUInt(), dateList[1].toUInt(), dateList[0].toUInt());
 
-        dataTime.setDate(resultDate);
+        dateTime.setDate(resultDate);
         Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()).toStdString());
         emit dateChanged();
     }
@@ -158,7 +158,7 @@ void DeviceInfoStorage::setTime(const QString& time){
     if(timeList.size() > 1) {
         resultTime.setHMS(timeList[0].toUInt(), timeList[1].toUInt(), 0);
 
-        dataTime.setTime(resultTime);
+        dateTime.setTime(resultTime);
         Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()).toStdString());
         emit timeChanged();
     }
@@ -166,8 +166,8 @@ void DeviceInfoStorage::setTime(const QString& time){
 };
 
 void DeviceInfoStorage::setDateTimeNow() {
-    dataTime.setDate(QDate::currentDate());
-    dataTime.setTime(QTime::currentTime());
+    dateTime.setDate(QDate::currentDate());
+    dateTime.setTime(QTime::currentTime());
     emit dateTimeChanged();
 }
 

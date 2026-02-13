@@ -1,6 +1,8 @@
 add_library(storage STATIC
     deviceinfostorage.cpp
     deviceinfostorage.h
+    databasemanager.cpp
+    databasemanager.h
 )
 
 # qt_add_qml_module(storage

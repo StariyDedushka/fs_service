@@ -24,15 +24,15 @@ ExportCSV::ExportCSV()
  *                   greater than 16 or if the data array does not contain enough bits, the behavior
  *                   may be undefined.
  */
-uint16_t ExportCSV::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter ){
+uint16_t ExportCSV::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter ){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh;++i){
+  for(int i = 0;i<bitLength;++i){
       uint32_t byteIndex = (startBit + i)/8 + iter;
       uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit += bitlengh;
+  startBit += bitLength;
   return value;
 };
 

@@ -31,7 +31,7 @@ public:
   struct Data{
     QDateTime date;
     //eTemp = array[0], eHumid = array[1], iTemp = array[2], iHumid = array[3]
-    std::array <float,4>values;
+    std::array<float,4> values;
 
     Data();
     Data(const QDateTime& date, const std::array<float, 4>& values);
@@ -48,37 +48,41 @@ public:
    * @return const QVector<Data>& A reference to the vector containing all recorded sensor data.
    *                              Each element includes Date, Temperature, and Humidity values.
    */
-  const QVector<Data>& getArrayValues()const;
-  std::pair<float,float> getTempMaxMin();
-  std::pair<float,float> getHumidMaxMin();
-  std::pair<int8_t,int8_t> getTempRange();
-  std::pair<uint8_t,uint8_t> getHumidRange();
-  std::pair<QDateTime,QDateTime> getStartEndDate();
-  bool getRangeControlStatus();
+    const QVector<Data>& getArrayValues() const;
+    std::pair<float,float> getTempMaxMin();
+    std::pair<float,float> getHumidMaxMin();
+    std::pair<int8_t,int8_t> getTempRange();
+    std::pair<uint8_t,uint8_t> getHumidRange();
+    std::pair<QDateTime,QDateTime> getStartEndDate();
+    bool getRangeControlStatus();
 public slots:
-  void ExportServiceAndDataPoints();
+    void ExportServiceAndDataPoints();
+    void parseSi3kLogs(const QByteArray& data);
 signals:
-  void exportReady();
+    void exportReady();
+    void logsReady(QByteArray logs);
+    void parsedLogsReady(QByteArray logs);
 
 private:
-  uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter);
-  QVector<Data> storageParsedData;///< Vector of parsed data
-  DeviceInfoStorage &storage;
-  float maxT = 70;
-  float minT = -50;
-  float maxH = 100;
-  float minH = 0;
-  QDateTime startDateTime;
-  QDateTime endDateTime;
-  uint8_t startTempAverage = 0;
-  uint8_t endTempAverage = 0;
-  uint8_t startHumidAverage = 0;
-  uint8_t endHumidAverage = 0;
-  int8_t startExTempAverage = 0;
-  int8_t endExTempAverage = 0;
-  uint8_t startExHumidAverage = 0;
-  uint8_t endExHumidAverage = 0;
-  bool cntrlIsOn = false;
+    uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter);
+    QVector<Data> storageParsedData;///< Vector of parsed data
+    DeviceInfoStorage &storage;
+    float maxT = 70;
+    float minT = -50;
+    float maxH = 100;
+    float minH = 0;
+    QDateTime startDateTime;
+    QDateTime endDateTime;
+    uint8_t startTempAverage = 0;
+    uint8_t endTempAverage = 0;
+    uint8_t startHumidAverage = 0;
+    uint8_t endHumidAverage = 0;
+    int8_t startExTempAverage = 0;
+    int8_t endExTempAverage = 0;
+    uint8_t startExHumidAverage = 0;
+    uint8_t endExHumidAverage = 0;
+    bool cntrlIsOn = false;
+    QVector<std::pair<bool, float>> parsedLogs;   // <0> - sudden change in temperature?, <1> - temperature
 };
 
 #endif // EXPORTDATAFROMBYTES_H

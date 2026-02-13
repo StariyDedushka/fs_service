@@ -22,10 +22,25 @@ class DeviceInfoStorage: public QObject
     Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangeChanged)
 
 signals:
+    /**
+     * @brief timezoneChanged signals change in the timezoneShift parameter
+     */
     void timezoneChanged();
+    /**
+     * @brief dateTimeChanged signals change in the current dateTime parameter
+     */
     void dateTimeChanged();
+    /**
+     * @brief timeChanged signals change in the current dateTime.time parameter
+     */
     void timeChanged();
+    /**
+     * @brief timeChanged signals change in the current dateTime.date parameter
+     */
     void dateChanged();
+    /**
+     * @brief controlRangeChanged signals change in the current temperature control interval
+     */
     void controlRangeChanged();
 public:
     ~DeviceInfoStorage() = default;
@@ -155,7 +170,7 @@ private:
     QString DBasePath;
     QString CsvPath;
     QString PdfPath;
-    QDateTime dataTime;
+    QDateTime dateTime;
     QDateTime FromDB;
     QDateTime ToDB;
     QByteArray DataBlock;

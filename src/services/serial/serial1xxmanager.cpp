@@ -98,17 +98,17 @@ int Serial1xxManager::readInspections() {
 void Serial1xxManager::readLogs() {
     QByteArray logBuffer;
     std::byte b;
-    int l = askLogSize();
-    if(l > 0) {
-        writeData(createCommand(56, 0, 0));
-        waitForAnswer();
-        for(int i = 0; i < l; i++) {
-            if(receivedData.size() == 0) {
-                Logger::logWarning("Received log data is empty");
-                return;
-            }
-            logBuffer.append(serial->read(1));
+    // int l = askLogSize();
+    // if(l > 0) {
+    writeData(createCommand(56, 0, 0));
+    waitForAnswer();
+    for(int i = 0; i < receivedData.size(); i++) {
+        if(receivedData.size() == 0) {
+            Logger::logWarning("Received log data is empty");
+            return;
         }
+        logBuffer.append(serial->read(1));
+        // }
     }
     Logger::logError("Received null log size from connected device");
 }
@@ -821,15 +821,15 @@ void Serial1xxManager::getAllData(){
   getBlock();
 };
 
-uint16_t Serial1xxManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter ){
+uint16_t Serial1xxManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter ){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh;++i){
+  for(int i = 0;i<bitLength;++i){
       uint32_t byteIndex = (startBit + i)/8 + iter;
       uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit += bitlengh;
+  startBit += bitLength;
   return value;
 };
 

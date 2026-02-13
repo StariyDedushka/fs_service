@@ -156,29 +156,30 @@ void SerialSi3kManager::readInspections() {
 }
 
 void SerialSi3kManager::readLogs() {
-    QByteArray logBuffer;
-    int l = askLogSize();
-    l = 1;
-    if(l > 0) {
-       logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000); // global timeout of 50 seconds - large log size
-        if(logBuffer.size() == 0) {
-            Logger::logWarning("Received log data is empty");
-            return;
-        }
-    } else
-        Logger::logError("Received null log size from connected device");
+    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
+    // int l = askLogSize();
+    // if(l > 0) {
+    if(logBuffer.size() == 0) {
+        Logger::logWarning("Received log data is empty");
+        return;
+    }
+    // } else
+    //     Logger::logError("Received null log size from connected device");
+    emit logDataReady(logBuffer);
+    emit logsReadFinished();
+}
+
+void SerialSi3kManager::dumpLogs(QByteArray data) {
     QFile file("logs_dump.txt");
     if(file.open(QIODevice::WriteOnly)) {
         QTextStream stream(&file);
-        for(int i = 0; i < logBuffer.size(); i++) {
-            stream << "0x" << logBuffer.toHex().at(i) << logBuffer.toHex().at(i+1) << " ";
+        for(int i = 0; i < data.size(); i++) {
+            stream << "0x" << data.toHex().at(i) << data.toHex().at(i+1) << " ";
             if(i % 6 == 0)
                 stream << Qt::endl;
-
         }
         file.close();
     }
-    emit logsReadFinished();
 }
 
 //This function is asking "Who are you?" the connected device
@@ -528,7 +529,7 @@ QByteArray SerialSi3kManager::sendCommandAndWait(const QByteArray& command,
     activeLoop = &loop;
     locker.unlock();
 
-    // БЛОКИРУЕМСЯ здесь, но события Qt продолжают обрабатываться
+    // Ждём данных
     loop.exec();
 
     // После пробуждения
@@ -959,15 +960,15 @@ void SerialSi3kManager::getAllData(){
   getBlock();
 };
 
-uint16_t SerialSi3kManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitlengh,uint32_t iter ){
+uint16_t SerialSi3kManager::exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter ){
   uint16_t value = 0;
-  for(int i = 0;i<bitlengh;++i){
+  for(int i = 0;i<bitLength;++i){
       uint32_t byteIndex = (startBit + i)/8 + iter;
       uint8_t bitIndex = 7-((startBit + i)%8);
       value <<= 1;
       value|= data[byteIndex]>>bitIndex & 0x01;
     }
-  startBit += bitlengh;
+  startBit += bitLength;
   return value;
 };
 
