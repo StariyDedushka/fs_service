@@ -23,6 +23,7 @@
 
 #include "logging.h"
 #include "globaldefines.h"
+#include "data_structures.h"
 #include "iserialmanager.h"
 #include "deviceinfostorage.h"
 
@@ -32,6 +33,7 @@ class SerialSi3kManager : public ISerialManager
   QML_ELEMENT
 
 public:
+
   SerialSi3kManager();
 
   ~SerialSi3kManager();
@@ -149,40 +151,51 @@ private slots:
 
 signals:
     void dataReady();
-    void logDataReady(QByteArray data);
+    void logDataReady(const QVector<Data::LogPoint>& data);
     void blockDataReady();
     void verificationDateRecorded();
     void logsReadFinished();
     void timezoneReadFinished();
     void inspectionsReadFinished();
     void tempRangesReadFinished(std::pair<int, int> range);
+    void readingFinished();
+    void logsReadStarted();
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
   uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
-  uint8_t repeatTimes = 0;
   uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
+  void filterRecords(QVector<Data::LogPoint>& data);
   void resetSpeed() override; // Resets the speed settings.
-  void wait(int milliseconds);
   bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
   void cancelWait();
-  void dumpLogs(QByteArray data);
+  void dumpLogs(const QVector<Data::LogPoint>& data);
+  void dumpLogsBinary(const QByteArray& data);
+  std::optional<quint32> getLogSize();
+  Data::LogPoint decodeRecord(quint8 b0, quint8 b1);
+  QVector<Data::LogPoint> decodeLog(const QByteArray& raw);
+  QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset);
+  int scoreRecords(const QVector<Data::LogPoint>& v);
+  QVector<Data::LogPoint> decodeWithAutoAlign(const QByteArray& raw, int chosenOffset);
+
 
   /**
    * @brief initComPort
    * @details initializes the COM port with values correct for the current device
    */
   void initComPort() override;
+  QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
+
   QSerialPort *serial;
   QByteArray responseBuffer; // Holds received data.
-  QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
   DeviceInfoStorage &storage;
   QTimer interPacketTimer;
   QTimer globalTimeoutTimer;
   QTimer readDelayTimer; // polls incoming data buffer to lower CPU load
   QEventLoop *activeLoop = nullptr;
   QMutex mutex;
+  uint8_t repeatTimes = 0;
   bool waitingForResponse = false;
   bool responseReady = false;
 };

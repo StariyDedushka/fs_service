@@ -6,38 +6,50 @@
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
 #include "serialmanagerfactory.h"
+#include "databasemanager.h"
+#include <QtWebChannel/QWebChannel>
 
 ApplicationContext::ApplicationContext(QObject *parent)
     : QObject(parent)
 {
-    loggerPtr = std::make_unique<Logger>();
-    deviceInfoPtr = DeviceInfoStorage::instance();
-    configPtr = std::make_unique<ApplicationConfiguration>();
-    csvExporterPtr = std::make_unique<ExportCSV>();
-    serial1xxPtr = std::make_unique<Serial1xxManager>();
-    serialSi3kPtr = std::make_unique<SerialSi3kManager>();
-    serialFactory = std::make_unique<SerialManagerFactory>();
+    loggerPtr       = std::make_unique<Logger>();
+    deviceInfoPtr   = DeviceInfoStorage::instance();
+    configPtr       = std::make_unique<ApplicationConfiguration>();
+    csvExporterPtr  = std::make_unique<ExportCSV>();
+    serial1xxPtr    = std::make_unique<Serial1xxManager>();
+    serialSi3kPtr   = std::make_unique<SerialSi3kManager>();
+    serialFactory   = std::make_unique<SerialManagerFactory>();
+    dbPtr           = std::make_unique<DatabaseManager>();
+    jsBridge        = std::make_unique<DataBridge>(this, dbPtr.get());
+    
     initializeQmlTypes();
-    // workerThread = new QThread(this);
-    // serial1xxPtr->moveToThread(workerThread);
-    // serialSi3kPtr->moveToThread(workerThread);
-    // serialFactory->moveToThread(workerThread);
 
-    // Register managers in the factory if it exists
     if (serialFactory) {
         serialFactory->registerManager("si3k", serialSi3kPtr.get());
         serialFactory->registerManager("1xx", serial1xxPtr.get());
     }
+    // QTimer::singleShot(1000, this, [this]() {
+    //     QVector<Data::LogPoint> testData;
+    //     for (int i = 0; i < 10; i++) {
+    //         Data::LogPoint point;
+    //         point.timestamp = QDateTime::currentDateTime().addSecs(-i * 60);
+    //         point.tempC = 20.0 + (i * 0.5);
+    //         point.outofbounds = false;
+    //         testData.append(point);
+    //     }
+    //     dbPtr->saveData(testData);
+    //     qDebug() << "Test data inserted";
+    // });
+    initConnections();
 }
 
 ApplicationContext::~ApplicationContext() {
     delete deviceInfoPtr;
 }
 
-// Q_IMPORT_QML_PLUGIN(fs_service_StoragePlugin)
-// Registering content to qml
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
     m_engine = &engine;
+    engine.rootContext()->setContextProperty("cppWebChannel", &context.webCh);
     engine.rootContext()->setContextProperty("appContext", &context);
     engine.addImportPath(QStringLiteral("qrc:/qml"));
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
@@ -50,5 +62,18 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterType<Serial1xxManager>("fs_service.Serial", 1, 0, "Si1xxManager");
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", deviceInfoPtr);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialFactory.get());
+    // qmlRegisterSingletonInstance("fs_service.Database", 1, 0, "DbManager", dbPtr.get());
+    
+    setupDataBridge();
 }
 
+void ApplicationContext::initConnections() {
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady, dbPtr.get(), &DatabaseManager::saveData);
+    connect(dbPtr.get(), &DatabaseManager::dbChanged, jsBridge.get(), &DataBridge::onDbChanged);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted, dbPtr.get(), &DatabaseManager::onConnectStarted, Qt::QueuedConnection);
+}
+
+void ApplicationContext::setupDataBridge() {
+    // Регистрируем в QWebChannel для доступа из JavaScript
+    webCh.registerObject("dataBridge", jsBridge.get());
+}

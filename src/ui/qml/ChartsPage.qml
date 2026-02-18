@@ -1,38 +1,62 @@
 import QtQuick
 import QtQuick.Controls
 import QtWebEngine
+import QtWebChannel
 
 Item {
     id: root
+
     Rectangle {
         id: chartArea
-        implicitWidth: parent.width / 2 + parent.width * 0.2
+        implicitWidth: parent.width - controlArea.width - 90
         implicitHeight: 600
         anchors.right: parent.right
-        // anchors.top: parent.top
         anchors.bottom: parent.bottom
+        anchors.top: parent.top
         anchors.margins: 30
         color: "#d4edda"
         radius: 15
 
-        Text {
-            anchors.centerIn: parent
-            text: "Журналы и графики"
-            font.pixelSize: 24
+        QtObject {
+            id: dataBridgeWrapper
+            WebChannel.id: "dataBridge"
+
+            function getChartData() {
+                return appContext.dataBridge.getChartData()
+            }
+
+            signal dataUpdated(var data)
+
+            Component.onCompleted: {
+                appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
+            }
+        }
+
+        WebChannel {
+            id: channel
+            registeredObjects: [dataBridgeWrapper]
         }
 
         WebEngineView {
-            id: chartView
+            id: webView
             anchors.fill: parent
-
             url: "qrc:/charts/page.html"
+            settings.javascriptEnabled: true
+            webChannel: channel
+            onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
+                console.log("[JS]", message, "at line", lineNumber, "in", sourceID)
+            }
+            onLoadingChanged: function(loadRequest) {
+                if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
+                    console.log("Chart page loaded")
+                }
+            }
         }
     }
 
-
-
     Rectangle {
-        implicitWidth:  parent.width - chartArea.implicitWidth
+        id: controlArea
+        implicitWidth: 350
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -42,18 +66,25 @@ Item {
         bottomLeftRadius: 15
 
         Column {
-            id: checkboxesCol
+            id: controlCol
             anchors.left: parent.left
-            // anchors.bottom: parent.bottom
             anchors.top: parent.top
             spacing: 20
 
+            ComboBox {
+                id: selectDb
+                model: appContext.dbManager.getDbList()
+                onCurrentTextChanged: {
+                    if (currentText !== "")
+                        appContext.dbManager.connectToDb(currentText)
+                }
+            }
 
             LabeledCheckbox {
                 id: check1
                 labelText: qsTr("checkbox 1")
                 labelWidth: 50
             }
+        }
     }
-}
 }

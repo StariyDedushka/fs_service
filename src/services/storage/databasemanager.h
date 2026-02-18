@@ -7,32 +7,39 @@
 #include <QtSql/QSqlQuery>
 #include "deviceinfostorage.h"
 #include "logging.h"
+#include "data_structures.h"
+#include <QtSql/QSqlError>
 
 class DatabaseManager : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+
 
 public:
     DatabaseManager();
     ~DatabaseManager();
-    void saveData(const QVector<QVariant>& data);
-    QVariant loadData(const QDateTime& time);
-    QVariant loadData(int temperature);
-    void saveData(QVariant data);
+    Data::LogPoint loadData(int temperature);
+    QVector<Data::LogPoint> loadAllData();
+    QString getDb() { return connectionName; }
 
 public slots:
     void onDataRequested();
+    void saveData(const QVector<Data::LogPoint>& data);
+    Q_INVOKABLE void connectToDb(const QString& dbName);
+    bool initDb();
+    void onConnectStarted();
+    Q_INVOKABLE QStringList getDbList();
+    // void onDbChanged(const QString& dbName);
 
 signals:
     void errorOccured();
     void dataLoaded();
+    void dbChanged(const QString& dbName);
 
 private:
-    bool connectToDb();
-    bool initDb();
-    bool dbExists();
 
     QSqlQuery& prepareQuery(const QString& query);
-    QSqlDatabase db;
+    void connectToDb();
     QString connectionName;
     DeviceInfoStorage *storage;
 };

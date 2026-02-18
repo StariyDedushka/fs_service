@@ -36,6 +36,7 @@ set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/recolor-filter.frag.qsb</file
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/page.html</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/scripts/temp_humidity.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/chart.umd.js</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/qwebchannel.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
 set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
 
@@ -72,6 +73,9 @@ target_include_directories(ui
 )
 
 target_link_libraries(ui
+    PUBLIC
+    Qt6::WebEngineQuick
+    Qt6::WebChannel
     PRIVATE
     Qt6::Quick
 )

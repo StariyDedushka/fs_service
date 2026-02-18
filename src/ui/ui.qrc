@@ -16,4 +16,5 @@
     <file>charts/page.html</file>
     <file>charts/scripts/temp_humidity.js</file>
     <file>charts/lib/chart.umd.js</file>
+    <file>charts/lib/qwebchannel.js</file>
 </qresource></RCC>

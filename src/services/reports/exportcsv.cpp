@@ -309,7 +309,7 @@ void ExportCSV::startExportProcess(){
           //read service data for parse date and time
           if(flag2 && !flag1){
               uint8_t startBit = 5;
-              uint16_t ranges = exportBits(data,startBit,16,i);
+              // uint16_t ranges = exportBits(data,startBit,16,i);
               uint16_t DaysAfter2015 = exportBits(data,startBit,16,i);
               uint16_t Minutes = exportBits(data,startBit,11,i);
               target = start.addDays(DaysAfter2015);

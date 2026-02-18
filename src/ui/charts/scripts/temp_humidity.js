@@ -1,46 +1,131 @@
-console.log("Chart.js script loaded");
-console.log("Chart object available:", typeof Chart);
+let chart = null;
 
-document.addEventListener('DOMContentLoaded', function() {
-    console.log("DOM loaded");
+function initWebChannel() {
+    console.log('Initializing QWebChannel...');
 
-    const canvas = document.getElementById('temp_humidity');
-    console.log("Canvas found:", canvas);
-
-    if (!canvas) {
-        console.error("Canvas element not found!");
+    if (typeof QWebChannel === 'undefined') {
+        console.log('QWebChannel not ready, retrying...');
+        setTimeout(initWebChannel, 100);
         return;
     }
 
-    try {
-        const ctx = canvas.getContext('2d');
-        console.log("Canvas context:", ctx);
+    console.log('Creating QWebChannel...');
 
-        const chart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['2010', '2011', '2012', '2013', '2014', '2015', '2016'],
-                datasets: [{
-                    label: 'Temperature',
-                    data: [10, 20, 15, 25, 22, 30, 28],
-                    backgroundColor: 'rgba(75, 192, 192, 0.6)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true
+    new QWebChannel(qt.webChannelTransport, function(channel) {
+        console.log('QWebChannel connected!');
+        console.log('Available objects:', Object.keys(channel.objects));
+
+        const dataBridge = channel.objects.dataBridge;
+
+        if (!dataBridge) {
+            console.error('dataBridge not found!');
+            return;
+        }
+
+        console.log('Calling getChartData...');
+        dataBridge.getChartData(function(data) {
+            console.log('Data received:', data);
+            createChart(data);
+        });
+
+        dataBridge.dataUpdated.connect(function(data) {
+            updateChart(data);
+        });
+    });
+}
+
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWebChannel);
+} else {
+    initWebChannel();
+}
+
+function createChart(data) {
+    console.log('Creating chart with data:', data);
+    
+    const canvas = document.getElementById('myChart');
+    if (!canvas) {
+        console.error('Canvas element "myChart" not found!');
+        return;
+    }
+    
+    const ctx = canvas.getContext('2d');
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Температура (°C)',
+                data: data.values,
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cubicInterpolationMode: 'default',
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    min: -5,
+                    max: 25,
+                    title: {
+                        display: true,
+                        text: 'Температура (°C)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Точка'
                     }
                 }
             }
-        });
+        }
+    });
+    
+    console.log('Chart created successfully');
+}
 
-        console.log("Chart created:", chart);
-    } catch (error) {
-        console.error("Error creating chart:", error);
+function updateChart(data) {
+    console.log('Updating chart with data:', data);
+    
+    if (chart) {
+        chart.data.labels = data.labels;
+        chart.data.datasets[0].data = data.values;
+        chart.update();
+        console.log('Chart updated');
+    } else {
+        console.log('Chart not created yet, creating new one');
+        createChart(data);
     }
-});
+}
+
+function showNoDataMessage() {
+    const canvas = document.getElementById('myChart');
+    if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.font = '20px Arial';
+        ctx.fillStyle = '#666';
+        ctx.textAlign = 'center';
+        ctx.fillText('Нет данных для отображения', canvas.width / 2, canvas.height / 2);
+    }
+}
+
+// Запускаем после загрузки DOM
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWebChannel);
+} else {
+    initWebChannel();
+}
+
+// function onResize() {
+//     chart.canvas.parentNode.style.height = '250px';
+//     chart.canvas.parentNode.style.width = '300px';
+
+// }
+

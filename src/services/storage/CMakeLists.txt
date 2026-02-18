@@ -26,5 +26,6 @@ target_link_libraries(storage
     PRIVATE
         Qt6::Core
         Qt6::Qml
+        Qt6::Sql
         utils
 )

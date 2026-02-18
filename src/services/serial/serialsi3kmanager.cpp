@@ -73,41 +73,43 @@ void SerialSi3kManager::writeTempRanges() {
 
 }
 
-uint SerialSi3kManager::askLogSize() {
-    responseBuffer.clear();
-    if(serial->isOpen()) {
-        QByteArray logSizeBytes = sendCommandAndWait(createCommand(55, 0x0, 0x0));
+// uint SerialSi3kManager::askLogSize() {
+//     responseBuffer.clear();
+//     if(serial->isOpen()) {
+//         QByteArray logSizeBytes = sendCommandAndWait(createCommand(55, 0x0, 0x0));
 
-        // inversing byte order to get the correct log size
-        // for(int i = 0; i <= 1; i++)
-        //     std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
+//         // inversing byte order to get the correct log size
+//         // for(int i = 0; i <= 1; i++)
+//         //     std::swap(logSizeBytes[3 - i], logSizeBytes[i]);
 
-        // assembling a 4-byte number from 4 separate bytes
-        uint logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
-                        | (logSizeBytes[1] << 8) | logSizeBytes[0];
-        Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
-        return logSize;
-    }
-    Logger::logError("Serial port is not open");
-    return -1;
-}
+//         // assembling a 4-byte number from 4 separate bytes
+//         uint logSize = (logSizeBytes[3] << 24) | (logSizeBytes[2] << 16)
+//                         | (logSizeBytes[1] << 8) | logSizeBytes[0];
+//         Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
+//         return logSize;
+//     }
+//     Logger::logError("Serial port is not open");
+//     return -1;
+// }
 
 void SerialSi3kManager::readTempRanges() {
     QByteArray buf;
     QByteArray result;
     result.resize(6);
+    buf.resize(12);
     int lowerLimit = 0;
     int upperLimit = 0;
-    for(int i = 0; i < 6; i++)
-        buf.append(sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 50, 3000));
-    for (int i = 0; i <= 5; i++) {
-        qint16 j2 = static_cast<qint16>((buf[i + i] << 8) | buf[i + i + 1]);
-        if (i == 1) lowerLimit = j2 / 10;
-        if (i == 2) upperLimit = j2 / 10;
+    for(int i = 0; i < 6; i++) {
+        buf.append(sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 150, 6000));
+        for (int i = 0; i <= 5; i++) {
+            qint16 j2 = static_cast<qint16>((buf[i + i] << 8) | buf[i + i + 1]);
+            if (i == 1) lowerLimit = j2 / 10;
+            if (i == 2) upperLimit = j2 / 10;
+        }
+        storage.setControlRange(std::make_pair(lowerLimit, upperLimit));
+        emit tempRangesReadFinished(std::make_pair(lowerLimit, upperLimit));
+        Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
     }
-    storage.setControlRange(std::make_pair(lowerLimit, upperLimit));
-    emit tempRangesReadFinished(std::make_pair(lowerLimit, upperLimit));
-    Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
 }
 
 
@@ -156,32 +158,135 @@ void SerialSi3kManager::readInspections() {
 }
 
 void SerialSi3kManager::readLogs() {
+    emit logsReadStarted();
     QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
-    // int l = askLogSize();
+    int l = getLogSize().value();
     // if(l > 0) {
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
     }
+    if(l != logBuffer.size())
+        Logger::logWarning(QString("Received log size value is not equal to actual received log data size\n"
+                                   "Size received: %1, size promised: %2")
+                                    .arg(logBuffer.size())
+                                    .arg(l).toStdString());
+
+    dumpLogs(decodeWithAutoAlign(logBuffer, 0));
+    dumpLogsBinary(logBuffer);
+
     // } else
     //     Logger::logError("Received null log size from connected device");
-    emit logDataReady(logBuffer);
+    emit logDataReady(decodeWithAutoAlign(logBuffer, 0));
     emit logsReadFinished();
 }
 
-void SerialSi3kManager::dumpLogs(QByteArray data) {
+
+std::optional<quint32> SerialSi3kManager::getLogSize() {
+    const QByteArray& b = sendCommandAndWait(createCommand(55, 0, 0));
+    if (b.size() >= 1 && (quint8)b[0] == 0xFC) return std::nullopt;
+    quint32 size = quint8(b[0]) |
+                   (quint32(quint8(b[1])) << 8) |
+                   (quint32(quint8(b[2])) << 16) |
+                   (quint32(quint8(b[3])) << 24);
+    return size;
+}
+
+
+Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
+    quint16 raw = quint16(b0) | (quint16(b1) << 8);
+    quint8 amount = (raw >> 12) & 0xF;
+    quint8 typ    = (raw >> 11) & 0x1;
+    quint16 tbits = (raw & 0x07FF);
+    qint16 tempDeci;
+    if (tbits & 0x400) tempDeci = qint16(tbits | 0xF800);
+    else tempDeci = qint16(tbits);
+    Data::LogPoint p;
+    p.tempDeci = tempDeci;
+    p.tempC = p.tempDeci / 10.0f;
+    p.typ = typ;
+    p.amount = amount;
+    return p;
+}
+
+QVector<Data::LogPoint> SerialSi3kManager::decodeLog(const QByteArray& raw) {
+    QVector<Data::LogPoint> out;
+    const int n = raw.size() / 2;
+    out.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        quint8 b0 = quint8(raw[2*i]);
+        quint8 b1 = quint8(raw[2*i + 1]);
+        Data::LogPoint record = decodeRecord(b0, b1);
+        out.push_back(record);
+    }
+    filterRecords(out);
+    return out;
+}
+
+void SerialSi3kManager::filterRecords(QVector<Data::LogPoint>& data) {
+    int sum = 0;
+    for(int i = 0; i < data.size(); i++)
+        sum += data[i].tempC;
+
+    int median = sum / data.size();
+    for(int i = 0; i < data.size(); i++)
+        if(qAbs(data[i].tempC - median) >= median)
+            data.remove(i);
+}
+
+QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw, int byteOffset) {
+    QVector<Data::LogPoint> out;
+    if (byteOffset < 0 || byteOffset > 1) return out;
+    const int m = ((raw.size() - byteOffset) / 2);
+    out.reserve(m);
+    for (int i = 0; i < m; ++i) {
+        quint8 b0 = quint8(raw[byteOffset + 2*i]);
+        quint8 b1 = quint8(raw[byteOffset + 2*i + 1]);
+        out.push_back(decodeRecord(b0, b1));
+    }
+    return out;
+}
+
+int SerialSi3kManager::scoreRecords(const QVector<Data::LogPoint>& v) {
+    int ok = 0;
+    for (const auto& p : v) {
+        bool tempOk = (p.tempC > -60.0f && p.tempC < 80.0f);
+        bool amtOk = (p.amount <= 15);
+        if (tempOk && amtOk) ++ok;
+    }
+    return ok;
+}
+
+QVector<Data::LogPoint> SerialSi3kManager::decodeWithAutoAlign(const QByteArray& raw, int chosenOffset) {
+    auto r0 = decodeLogOffset(raw, 0);
+    auto r1 = decodeLogOffset(raw, 1);
+    int s0 = scoreRecords(r0);
+    int s1 = scoreRecords(r1);
+    // if (chosenOffset) *chosenOffset = (s1 > s0) ? 1 : 0;
+    return (s1 > s0) ? r1 : r0;
+}
+
+void SerialSi3kManager::dumpLogs(const QVector<Data::LogPoint>& data) {
     QFile file("logs_dump.txt");
     if(file.open(QIODevice::WriteOnly)) {
         QTextStream stream(&file);
-        for(int i = 0; i < data.size(); i++) {
-            stream << "0x" << data.toHex().at(i) << data.toHex().at(i+1) << " ";
-            if(i % 6 == 0)
-                stream << Qt::endl;
+        for(int i = 0; i < data.size() - 1; i++) {
+            stream << data.at(i).tempC << ' ' << data.at(i).tempDeci << ' ' << data.at(i).amount << '\n';
         }
         file.close();
     }
 }
 
+void SerialSi3kManager::dumpLogsBinary(const QByteArray& data) {
+    QFile file("logs_dump.bin");
+    if(file.open(QIODevice::WriteOnly)) {
+        QTextStream stream(&file);
+        for(int i = 0; i < data.size() - 1; i++) {
+            stream << data.at(i) << data.at(i+1) << " ";
+        }
+        file.close();
+    }
+}
 //This function is asking "Who are you?" the connected device
 //array hex commands for building request "Who are you?", command 57.
 /*
@@ -327,7 +432,6 @@ void SerialSi3kManager::readFwVersion(){
               Logger::logWarning("Failed getting firmware version, repeat");
               response.clear();
               ++repeatTimes;
-              wait(500);
               readFwVersion();
             }else{
               Logger::logWarning("Failed to get firmware version, tried 10 times");
@@ -396,13 +500,12 @@ void SerialSi3kManager::readDateTimeFromDevice(){
         }
       else{
           if(repeatTimes<10){
-              wait(500);
-              qDebug()<<"Read divice datetime fail, repeat";
-              Logger::logWarning("Read divice datetime fail, repeat to read");
+              qDebug()<<"Readint device date/time failed, repeat";
+              Logger::logWarning("Reading divice datetime failed, repeating reading");
               ++repeatTimes;
               readDateTimeFromDevice();
             }else{
-              Logger::logError("Read divice datetime fail, tryed more 10 times");
+              Logger::logError("Reading device date/time failed after 10 attempts");
             }
         }
     }
@@ -582,11 +685,6 @@ void SerialSi3kManager::onDataReceived() {
     }
 }
 
-void SerialSi3kManager::wait(int milliseconds) {
-  QEventLoop loop;
-  QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
-  loop.exec();
-};
 
 //get current values from device
 // void SerialSi3kManager::getTempHumid(){
@@ -840,8 +938,7 @@ void SerialSi3kManager::setHighBaudRate(){
       unsigned int b = 230400;
       uint8_t byte_1 =  b/10000;
       uint8_t byte_2 = (b%10000)/100;
-      QByteArray response = sendCommandAndWait(createCommand(0x3C,byte_1,byte_2));
-      wait(800);
+      sendCommand(createCommand(0x3C,byte_1,byte_2));
       serial->setBaudRate(b);
       qDebug()<<"speed is setted: "<<serial->baudRate();
       Logger::logInfo("speed is setted: " + QString::number(serial->baudRate()).toStdString());
@@ -855,10 +952,8 @@ void SerialSi3kManager::resetSpeed(){
   if(serial->isOpen()){
       if(storage.getModelDevice() == DEV_SI3K){
       QByteArray response = sendCommandAndWait(createCommand(0x3C,0x00,0x60));
-      wait(500);
         }
       QByteArray response = sendCommandAndWait(createCommand(0x3C,0x00,0x60));
-      wait(500);
       serial->setBaudRate(9600);
     }
 };
@@ -891,11 +986,9 @@ void SerialSi3kManager::saveSettings(){
 void SerialSi3kManager::getBlock(){
   if(serial->isOpen()&&storage.getBlockSizeValue() != 0){
       int32_t bytes = storage.getBlockSizeValue();
-      wait(1000);
       if(bytes>1000){
           setHighBaudRate();
         }
-      wait(1000);
       readFlashAddr(0x38,0x00,0x00,bytes);
 
       storage.setDataBlock(responseBuffer);
@@ -921,7 +1014,7 @@ void SerialSi3kManager::getBlock(){
           bool flag4 = flags & 0x08;
           if(flag2&&!flag1&&!flag3&&!flag4&&devName == DEV_1XX){
               uint8_t startBit = 5;
-              uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
+              // uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
               uint16_t DaysAfter2015 = exportBits(responseBuffer,startBit,16,it);
               uint16_t Minutes = exportBits(responseBuffer,startBit,11,it);
 
@@ -933,7 +1026,7 @@ void SerialSi3kManager::getBlock(){
               break;
             }else if(static_cast<unsigned char>(responseBuffer[it]) == 0x20||static_cast<unsigned char>(responseBuffer[it]) == 0x30){
               uint8_t startBit = 5;
-              uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
+              // uint16_t ranges = exportBits(responseBuffer,startBit,16,it);
               uint16_t DaysAfter2015 = exportBits(responseBuffer,startBit,16,it);
               uint16_t Minutes = exportBits(responseBuffer,startBit,11,it);
               QByteArray temp;
@@ -978,9 +1071,6 @@ void SerialSi3kManager::getBlockSize(){
 
       QByteArray response = sendCommandAndWait(createCommand(0x37,0x00,0x00));
       //serial->waitForBytesWritten();
-      wait(800);
-
-
 
       uint8_t byte1 = responseBuffer[0];
       uint8_t byte2 = responseBuffer[1];

@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QApplication>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <QtWebEngineQuick/QtWebEngineQuick>
 #include "logging.h"
 
 
@@ -17,6 +18,7 @@ int main(int argc, char *argv[])
   QDir dir("logs");
   dir.mkpath(".");
 
+  QtWebEngineQuick::initialize();
   QApplication a(argc, argv);
   ApplicationContext appContext;
   QQmlApplicationEngine engine;

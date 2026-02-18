@@ -10,7 +10,7 @@ set(CMAKE_PREFIX_PATH ${QT_PATH})
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Qml Core PrintSupport Sql SerialPort Gui WebEngineQuick)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Qml Core PrintSupport Sql SerialPort Gui WebEngineQuick WebChannel Sql)
 
 
 add_subdirectory(src/utils)

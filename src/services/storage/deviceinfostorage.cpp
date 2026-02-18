@@ -124,12 +124,12 @@ void DeviceInfoStorage::setDateTime(QDateTime dt){
 void DeviceInfoStorage::setDateTime(const QString& dt){
     QDate resultDate;
     QTime resultTime;
-    QStringList dateTime = dt.split(" ");
+    QStringList dateTimeList = dt.split(" ");
 
-    QStringList date = dateTime[0].split("/");
+    QStringList date = dateTimeList[0].split("/");
     resultDate.setDate(date[0].toUInt(), date[1].toUInt(), date[2].toUInt());
 
-    QStringList time = dateTime[1].split(":");
+    QStringList time = dateTimeList[1].split(":");
     resultDate.setDate(time[0].toUInt(), time[1].toUInt(), time[2].toUInt());
 
     dateTime.setDate(resultDate);
