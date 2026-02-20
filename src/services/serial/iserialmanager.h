@@ -11,7 +11,7 @@ class ISerialManager : public QObject
   QML_UNCREATABLE("This is an interface for serial managers")
 
 public:
-    ISerialManager() = default;
+  ISerialManager() = default;
     ~ISerialManager() = default;
 
 public slots:
@@ -24,6 +24,7 @@ public slots:
     virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
     virtual void readFwVersion() = 0; // read firmware version of the device
     virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
+    virtual void getAllData() = 0;
 
 private slots:
     virtual void getBlock() = 0; // Retrieves a block of data.

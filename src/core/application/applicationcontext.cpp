@@ -70,7 +70,7 @@ void ApplicationContext::initializeQmlTypes() {
 void ApplicationContext::initConnections() {
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady, dbPtr.get(), &DatabaseManager::saveData);
     connect(dbPtr.get(), &DatabaseManager::dbChanged, jsBridge.get(), &DataBridge::onDbChanged);
-    connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted, dbPtr.get(), &DatabaseManager::onConnectStarted, Qt::QueuedConnection);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted, dbPtr.get(), &DatabaseManager::onConnectStarted, Qt::DirectConnection);
 }
 
 void ApplicationContext::setupDataBridge() {

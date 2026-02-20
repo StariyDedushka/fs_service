@@ -3,19 +3,23 @@ import QtQuick.Controls
 import QtWebEngine
 import QtWebChannel
 
+
 Item {
     id: root
 
     Rectangle {
         id: chartArea
-        implicitWidth: parent.width - controlArea.width - 90
+        implicitWidth: parent.width - controlArea.width - 70
         implicitHeight: 600
+        radius: 15
+
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.top: parent.top
         anchors.margins: 30
-        color: "#d4edda"
-        radius: 15
+        border.color: "#AAAAAA"
+
+        color: "#FFFFFF"
 
         QtObject {
             id: dataBridgeWrapper
@@ -37,9 +41,17 @@ Item {
             registeredObjects: [dataBridgeWrapper]
         }
 
+        RangeSlider {
+            id: timePeriod
+            width: webView.width
+            height: 60
+            // fromValue:
+        }
+
         WebEngineView {
             id: webView
             anchors.fill: parent
+            anchors.margins: 15
             url: "qrc:/charts/page.html"
             settings.javascriptEnabled: true
             webChannel: channel
@@ -56,27 +68,33 @@ Item {
 
     Rectangle {
         id: controlArea
-        implicitWidth: 350
+        implicitWidth: 250
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.margins: 30
         color: "#d4edda"
-        topLeftRadius: 15
-        bottomLeftRadius: 15
+        border.color: "#a1baa7"
+        radius: 15
+
 
         Column {
             id: controlCol
             anchors.left: parent.left
             anchors.top: parent.top
+            anchors.margins: 20
             spacing: 20
 
-            ComboBox {
-                id: selectDb
-                model: appContext.dbManager.getDbList()
-                onCurrentTextChanged: {
-                    if (currentText !== "")
-                        appContext.dbManager.connectToDb(currentText)
+            CustomComboBox {
+                id: dbCombobox
+                dataModel: appContext.dbManager.getDbList()
+                rectWidth: controlArea.width - 40
+                onIsDownChanged: {
+                    isDown ? model = appContext.dbManager.getDbList() : 0
+                }
+
+                onActivated: {
+                    appContext.dbManager.connectToDb(currentText)
                 }
             }
 

@@ -9,12 +9,14 @@
     <file>qml/HelpPage.qml</file>
     <file>qml/LabeledField.qml</file>
     <file>qml/LabeledCheckbox.qml</file>
-    <file>charts/scripts/temp_humidity.js</file>
+    <file>qml/CustomComboBox.qml</file>
+    <file>qml/RangeSlider.qml</file>
+    <file>charts/scripts/temp_chart.js</file>
     <file>charts/page.html</file>
     <file>icons.qrc</file>
     <file>shaders/recolor-filter.frag.qsb</file>
     <file>charts/page.html</file>
-    <file>charts/scripts/temp_humidity.js</file>
+    <file>charts/scripts/temp_chart.js</file>
     <file>charts/lib/chart.umd.js</file>
     <file>charts/lib/qwebchannel.js</file>
 </qresource></RCC>

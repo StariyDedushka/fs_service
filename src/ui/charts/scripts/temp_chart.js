@@ -13,7 +13,6 @@ function initWebChannel() {
 
     new QWebChannel(qt.webChannelTransport, function(channel) {
         console.log('QWebChannel connected!');
-        console.log('Available objects:', Object.keys(channel.objects));
 
         const dataBridge = channel.objects.dataBridge;
 
@@ -34,7 +33,6 @@ function initWebChannel() {
     });
 }
 
-
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWebChannel);
 } else {
@@ -43,13 +41,13 @@ if (document.readyState === 'loading') {
 
 function createChart(data) {
     console.log('Creating chart with data:', data);
-    
+
     const canvas = document.getElementById('myChart');
     if (!canvas) {
         console.error('Canvas element "myChart" not found!');
         return;
     }
-    
+
     const ctx = canvas.getContext('2d');
     chart = new Chart(ctx, {
         type: 'line',
@@ -67,33 +65,71 @@ function createChart(data) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cubicInterpolationMode: 'default',
+            layout: {
+                padding: {
+                    left: 10,
+                    right: 30,
+                    top: 10,
+                    bottom: 10
+                }
+            },
+
             scales: {
                 y: {
                     beginAtZero: false,
                     min: -5,
                     max: 25,
+                    position: 'left',
+                    border: {
+                        display: true,
+                        color: '#bbbbbb',
+                        width: 2
+                    },
                     title: {
                         display: true,
                         text: 'Температура (°C)'
                     }
                 },
                 x: {
+                    position: 'bottom',
+                    border: {
+                        display: true,
+                        color: '#bbbbbb',
+                        width: 2
+                    },
                     title: {
                         display: true,
                         text: 'Точка'
                     }
+                },
+                yRight: {
+                    type: 'linear',
+                    position: 'right',
+                    display: true,
+                    border: {
+                        display: true,
+                        color: '#bbbbbb',
+                        width: 2
+                    },
+                    grid: {
+                        drawOnChartArea: false
+                    },
+                    ticks: {
+                        display: false
+                    },
+                    min: -5,
+                    max: 25
                 }
             }
         }
     });
-    
+
     console.log('Chart created successfully');
 }
 
 function updateChart(data) {
     console.log('Updating chart with data:', data);
-    
+
     if (chart) {
         chart.data.labels = data.labels;
         chart.data.datasets[0].data = data.values;
@@ -104,28 +140,3 @@ function updateChart(data) {
         createChart(data);
     }
 }
-
-function showNoDataMessage() {
-    const canvas = document.getElementById('myChart');
-    if (canvas) {
-        const ctx = canvas.getContext('2d');
-        ctx.font = '20px Arial';
-        ctx.fillStyle = '#666';
-        ctx.textAlign = 'center';
-        ctx.fillText('Нет данных для отображения', canvas.width / 2, canvas.height / 2);
-    }
-}
-
-// Запускаем после загрузки DOM
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initWebChannel);
-} else {
-    initWebChannel();
-}
-
-// function onResize() {
-//     chart.canvas.parentNode.style.height = '250px';
-//     chart.canvas.parentNode.style.width = '300px';
-
-// }
-

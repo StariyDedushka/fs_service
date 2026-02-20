@@ -4,9 +4,8 @@
 
 namespace Data {
      struct LogPoint {
-        qint16 tempDeci;
+        QString timestamp;
         float  tempC;
-        quint8 typ;
         quint8 amount;
         bool outofbounds;
     };

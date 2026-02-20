@@ -161,7 +161,6 @@ void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
     QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
     int l = getLogSize().value();
-    // if(l > 0) {
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
@@ -175,10 +174,36 @@ void SerialSi3kManager::readLogs() {
     dumpLogs(decodeWithAutoAlign(logBuffer, 0));
     dumpLogsBinary(logBuffer);
 
-    // } else
-    //     Logger::logError("Received null log size from connected device");
-    emit logDataReady(decodeWithAutoAlign(logBuffer, 0));
+    emit logDataReady(decodeWithAutoAlign(logBuffer, 0), readLogStartEndTime());
     emit logsReadFinished();
+}
+
+std::pair<QDateTime, QDateTime> SerialSi3kManager::readLogStartEndTime()
+{
+    auto unpackDateTime = [](quint32 pd) -> QDateTime {
+        int day   =  pd        & 0x1F;
+        int month = (pd >> 5)  & 0x0F;
+        int year  = (pd >> 9)  & 0x7F;
+        int hour  = (pd >> 16) & 0x1F;
+        int min   = (pd >> 21) & 0x3F;
+        return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
+    };
+
+    auto readAndDecode = [&](int baseOffset) -> QDateTime {
+        QByteArray raw;
+        raw.reserve(4);
+        for (int i = 0; i < 4; ++i)
+            raw.append(sendCommandAndWait(createCommand(7, 0, EEPROM_SN_SHIFT + baseOffset + i)));
+
+        std::swap(raw[0], raw[1]);
+        std::swap(raw[2], raw[3]);
+
+        quint32 packed = qFromLittleEndian<quint32>(
+            reinterpret_cast<const quint8*>(raw.constData())
+            );
+        return unpackDateTime(packed);
+    };
+    return std::make_pair<QDateTime, QDateTime>(readAndDecode(4), readAndDecode(8));
 }
 
 
@@ -196,15 +221,12 @@ std::optional<quint32> SerialSi3kManager::getLogSize() {
 Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
     quint16 raw = quint16(b0) | (quint16(b1) << 8);
     quint8 amount = (raw >> 12) & 0xF;
-    quint8 typ    = (raw >> 11) & 0x1;
     quint16 tbits = (raw & 0x07FF);
     qint16 tempDeci;
     if (tbits & 0x400) tempDeci = qint16(tbits | 0xF800);
     else tempDeci = qint16(tbits);
     Data::LogPoint p;
-    p.tempDeci = tempDeci;
-    p.tempC = p.tempDeci / 10.0f;
-    p.typ = typ;
+    p.tempC = tempDeci / 10.0f;
     p.amount = amount;
     return p;
 }
@@ -213,36 +235,42 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLog(const QByteArray& raw) {
     QVector<Data::LogPoint> out;
     const int n = raw.size() / 2;
     out.reserve(n);
+
+    int k = 0;
+    // В памяти контроллера хранится количество дубликатов точек в виде числа 0..15.
+    // В данном случае дублируем точки в датасете если количество не нулевое
+    // Даем время каждой точке с помощью одного счетчика с отсчетом от времени начала записи start
     for (int i = 0; i < n; ++i) {
         quint8 b0 = quint8(raw[2*i]);
         quint8 b1 = quint8(raw[2*i + 1]);
         Data::LogPoint record = decodeRecord(b0, b1);
-        out.push_back(record);
+        for(int j = 0; j < record.amount; j++) {
+            k++;
+            out.push_back(record);
+        }
     }
-    filterRecords(out);
+    Logger::logInfo(QString("Decoded log size: %1").arg(out.size()).toStdString());
     return out;
 }
 
-void SerialSi3kManager::filterRecords(QVector<Data::LogPoint>& data) {
-    int sum = 0;
-    for(int i = 0; i < data.size(); i++)
-        sum += data[i].tempC;
-
-    int median = sum / data.size();
-    for(int i = 0; i < data.size(); i++)
-        if(qAbs(data[i].tempC - median) >= median)
-            data.remove(i);
-}
 
 QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw, int byteOffset) {
     QVector<Data::LogPoint> out;
+    auto start = readLogStartEndTime().first;
     if (byteOffset < 0 || byteOffset > 1) return out;
     const int m = ((raw.size() - byteOffset) / 2);
     out.reserve(m);
+    int k = 0;
+
     for (int i = 0; i < m; ++i) {
         quint8 b0 = quint8(raw[byteOffset + 2*i]);
         quint8 b1 = quint8(raw[byteOffset + 2*i + 1]);
-        out.push_back(decodeRecord(b0, b1));
+        Data::LogPoint record = decodeRecord(b0, b1);
+        for(int j = 0; j < record.amount; j++) {
+            k++;
+            record.timestamp = start.addSecs(60 * k).toString("dd.MM.yyyy hh:mm");
+            out.push_back(record);
+        }
     }
     return out;
 }
@@ -250,7 +278,7 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
 int SerialSi3kManager::scoreRecords(const QVector<Data::LogPoint>& v) {
     int ok = 0;
     for (const auto& p : v) {
-        bool tempOk = (p.tempC > -60.0f && p.tempC < 80.0f);
+        bool tempOk = (p.tempC > -40.0f && p.tempC < 50.0f);
         bool amtOk = (p.amount <= 15);
         if (tempOk && amtOk) ++ok;
     }
@@ -271,7 +299,7 @@ void SerialSi3kManager::dumpLogs(const QVector<Data::LogPoint>& data) {
     if(file.open(QIODevice::WriteOnly)) {
         QTextStream stream(&file);
         for(int i = 0; i < data.size() - 1; i++) {
-            stream << data.at(i).tempC << ' ' << data.at(i).tempDeci << ' ' << data.at(i).amount << '\n';
+            stream << data.at(i).tempC << ' ' << data.at(i).amount << '\n';
         }
         file.close();
     }

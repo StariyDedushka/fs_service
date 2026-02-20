@@ -3,7 +3,7 @@ add_library(serial STATIC
     serial1xxmanager.h
     serialsi3kmanager.cpp
     serialsi3kmanager.h
-    iserialmanager.cpp
+
     iserialmanager.h
     serialmanagerfactory.cpp
     serialmanagerfactory.h

@@ -9,18 +9,19 @@
     <style>
         body {
             margin: 0;
-            padding: 20px;
+            padding: 0;
             font-family: Arial, sans-serif;
             background-color: #FFFFFF;
         }
         #chartContainer {
-            width: 90vw;
-            height: 80vh;
-            position: relative;
+            width: 100vw;
+            height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
         }
-        canvas {
-            max-width: 100%;
-            max-height: 100%;
+        #myChart {
+            width: 100% !important;
+            height: 100% !important;
         }
     </style>
 </head>
@@ -28,6 +29,6 @@
     <div id="chartContainer">
         <canvas id="myChart"></canvas>
     </div>
-    <script src="qrc:/charts/scripts/temp_humidity.js"></script>
+    <script src="qrc:/charts/scripts/temp_chart.js"></script>
 </body>
 </html>

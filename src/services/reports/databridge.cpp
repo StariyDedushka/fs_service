@@ -17,8 +17,7 @@ QVariantMap DataBridge::getChartData()
     if(db) {
         QVector<Data::LogPoint> vec = db->loadAllData();
         for(int i = 0; i < vec.size(); i++) {
-            // labels.append(vec.at(i)..toString(""));
-            labels.append(i);
+            labels.append(vec.at(i).timestamp);
             values.append(vec.at(i).tempC);
         }
         result["labels"] = labels;

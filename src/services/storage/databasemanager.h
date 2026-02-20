@@ -13,6 +13,7 @@
 class DatabaseManager : public QObject {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(QStringList dbList READ getDbList NOTIFY dbListChanged);
 
 
 public:
@@ -21,10 +22,11 @@ public:
     Data::LogPoint loadData(int temperature);
     QVector<Data::LogPoint> loadAllData();
     QString getDb() { return connectionName; }
+    void setDataPeriod(const QDateTime& start, const QDateTime& end);
 
 public slots:
     void onDataRequested();
-    void saveData(const QVector<Data::LogPoint>& data);
+    void saveData(QVector<Data::LogPoint> data);
     Q_INVOKABLE void connectToDb(const QString& dbName);
     bool initDb();
     void onConnectStarted();
@@ -35,10 +37,11 @@ signals:
     void errorOccured();
     void dataLoaded();
     void dbChanged(const QString& dbName);
+    void dbListChanged();
 
 private:
 
-    QSqlQuery& prepareQuery(const QString& query);
+    void filterRecords(QVector<Data::LogPoint>& data);
     void connectToDb();
     QString connectionName;
     DeviceInfoStorage *storage;

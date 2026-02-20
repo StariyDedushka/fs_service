@@ -47,45 +47,36 @@ Window {
         }
 
         // StackView для переключения страниц
-        StackView {
-            id: stackView
+        StackLayout {
+            id: stack
             anchors.top: topBar.bottom
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
 
-            initialItem: devicePage
-
+            currentIndex: 0
             // Страница 1: Главная
 
-            Component {
+            DevicePage {
                 id: devicePage
-                DevicePage {
-                }
             }
 
 
-            // Страница 2: Журналы и графики
-            Component {
+        // Страница 2: Журналы и графики
+            ChartsPage {
                 id: chartsPage
-                ChartsPage {
-                }
             }
 
 
-            // Страница 3: Отчеты
-            Component {
+        // Страница 3: Отчеты
+            ReportsPage {
                 id: reportsPage
-                ReportsPage {
-                }
             }
 
 
-            // Страница 4: Помощь
-            Component {
+        // Страница 4: Помощь
+            HelpPage {
                 id: helpPage
-                HelpPage {
-                }
             }
 
     }
@@ -95,16 +86,16 @@ Window {
     function loadPage(pageIndex) {
         switch(pageIndex) {
             case 0:
-                stackView.replace(devicePage);
+                stack.currentIndex = 0
                 break;
             case 1:
-                stackView.replace(chartsPage);
+                stack.currentIndex = 1
                 break;
             case 2:
-                stackView.replace(reportsPage);
+                stack.currentIndex = 2
                 break;
             case 3:
-                stackView.replace(helpPage);
+                stack.currentIndex = 3
                 break;
         }
     }

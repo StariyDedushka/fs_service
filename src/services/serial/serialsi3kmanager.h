@@ -113,19 +113,12 @@ public slots:
 
   // Setters:
   void setHighBaudRate(); // Sets the baud rate to a high value(230000baud) on both sides.
-  // void setVerificationDate();
-  // void setControlRange();
 
   // Getters:
-  // void getTempHumid(); // Retrieves temperature and humidity data from device.
-  // void getVolumeLevel();
-  // void getVerificationDate();
-  // void getControlRange();
-  void getAllData(); // Retrieves all available data from the device.
+  void getAllData() override; // Retrieves all available data from the device.
   void getBlockSize();
 
   // Other public slots:
-  // void writeControlSettings(); // Writes control settings to the device.
   void writeDateTime() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
   void readFwVersion() override;
@@ -134,8 +127,8 @@ public slots:
 
 private slots:
   void getBlock() override; // Retrieves a block of data.
-  // void createButtonsMaskByte(); // Creates a byte mask for button control.
   void readSnDevice() override; // Reads the serial number of the device.
+
   // void writeData(const QByteArray &data); // Writes data to the device.
   void updateData() override;
   void statusUpdate(const bool &status); // Updates the connection status.
@@ -143,15 +136,10 @@ private slots:
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void handlePortError(QSerialPort::SerialPortError error);
   void onDataReceived();
-  /**
-   * @brief clear received data once
-   */
-  // void controlSettings();
-  // void controlSettings211();
 
 signals:
     void dataReady();
-    void logDataReady(const QVector<Data::LogPoint>& data);
+    void logDataReady(QVector<Data::LogPoint> data, std::pair<QDateTime, QDateTime> startEnd);
     void blockDataReady();
     void verificationDateRecorded();
     void logsReadFinished();
@@ -165,7 +153,7 @@ private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
   uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
   uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
-  void filterRecords(QVector<Data::LogPoint>& data);
+  std::pair<QDateTime, QDateTime> readLogStartEndTime();
   void resetSpeed() override; // Resets the speed settings.
   bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.

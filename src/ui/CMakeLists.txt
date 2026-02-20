@@ -10,8 +10,10 @@ set(QML_FILES
     qml/HelpPage.qml
     qml/LabeledField.qml
     qml/LabeledCheckbox.qml
+    qml/CustomComboBox.qml
+    qml/RangeSlider.qml
 
-    charts/scripts/temp_humidity.js
+    charts/scripts/temp_chart.js
     charts/page.html
 )
 
@@ -34,7 +36,7 @@ endforeach()
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>icons.qrc</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/recolor-filter.frag.qsb</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/page.html</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/scripts/temp_humidity.js</file>")
+set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/scripts/temp_chart.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/chart.umd.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/qwebchannel.js</file>")
 set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")

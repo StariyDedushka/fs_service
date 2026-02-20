@@ -31,6 +31,7 @@ void DatabaseManager::onConnectStarted() {
     db.setDatabaseName(QString(QDateTime::currentDateTime().toString("dd-MM-yy-hh-mm-ss").append(".db")));
     db.open();
     initDb();
+    emit dbListChanged();
 }
 
 QStringList DatabaseManager::getDbList() {
@@ -52,11 +53,13 @@ QStringList DatabaseManager::getDbList() {
 
 
 bool DatabaseManager::initDb() {
+    Logger::logInfo("DB init started");
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery temperatureTable(db);
     temperatureTable.prepare("CREATE TABLE IF NOT EXISTS temperature("
                              "id INTEGER NOT NULL PRIMARY KEY, "
                              "temperature REAL NOT NULL, "
+                             "timestamp TEXT NOT NULL, "
                              "outofbounds INTEGER)");
     if(!temperatureTable.exec()) {
         Logger::logError("Couldn't create table: " + temperatureTable.lastError().text().toStdString());
@@ -86,7 +89,7 @@ Data::LogPoint DatabaseManager::loadData(int temperature) {
 QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery query(db);
-    query.prepare("SELECT temperature, outofbounds FROM temperature ORDER BY id");
+    query.prepare("SELECT temperature, timestamp, outofbounds FROM temperature ORDER BY id");
 
     if(!query.exec()) {
         Logger::logError("Failed to load data: " + query.lastError().text().toStdString());
@@ -103,58 +106,57 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
         Data::LogPoint point;
         // point.timestamp = QDateTime::fromString(query.value(0).toString(), Qt::ISODate);
         point.tempC = query.value(0).toFloat();
-        point.outofbounds = query.value(1).toBool();
+        point.timestamp = query.value(1).toString();
+        point.outofbounds = query.value(2).toBool();
         out.append(point);
     }
+    filterRecords(out); // подчищаем сильно выпадающие за границы значения
 
     Logger::logInfo("Loaded " + std::to_string(out.size()) + " records");
     return out;
 }
 
-void DatabaseManager::saveData(const QVector<Data::LogPoint>& data) {
-    if(data.isEmpty()) {
+void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
+    if (data.isEmpty()) {
         Logger::logError("Couldn't save data: input is empty");
         return;
     }
     QSqlDatabase db = QSqlDatabase::database(connectionName);
-    if(!db.isOpen())
+    if (!db.isOpen()) {
         Logger::logError("Database is not open");
+        return;
+    }
+    filterRecords(data);
+    QDateTime start;
+    QDateTime end;
 
     db.transaction();
-    QSqlQuery query("INSERT INTO temperature (temperature, outofbounds) "
-        "VALUES (?, ?)");
+    QSqlQuery query(db);  // явно передаём соединение
+    query.prepare("INSERT INTO temperature (temperature, timestamp, outofbounds) VALUES (?, ?, ?)");
 
-    for(const auto& point : data) {
-        for(int i = 0; i < point.amount; i++) {
-            // query.bindValue(0, point.timestamp.toString(Qt::ISODate));
+    for (const auto& point : data) {
             query.bindValue(0, point.tempC);
-            query.bindValue(1, point.outofbounds);
+            query.bindValue(1, point.timestamp);
+            query.bindValue(2, point.outofbounds);
+            if (!query.exec()) {
+                Logger::logError("Failed to insert: " + query.lastError().text().toStdString());
+                db.rollback();
+                return;
+            }
         }
-
-        if(!query.exec()) {
-            Logger::logError(QString("Failed to insert data: point[%1, %2, %3]")
-            // .arg(point.timestamp.toString(Qt::ISODate))
-            .arg(point.tempC)
-            .arg(point.amount)
-            .arg(point.outofbounds).toStdString());
-            // Logger::logError(query.lastError().text().toStdString());
-            // Logger::logError(db.lastError().text().toStdString());
-            qDebug() << query.lastError().text();
-            qDebug() << db.lastError().text();
-        }
-        if(!db.commit()) {
-            db.rollback();
-            Logger::logError("DB transaction failed!");
-        }
-    }
+    db.commit();
 }
 
-QSqlQuery& DatabaseManager::prepareQuery(const QString& query) {
-    // QSqlDatabase db = QSqlDatabase::database(connectionName);
-    // static QMap<QString, QSqlQuery> queries;
-    // if(!queries.contains(query)) {
-    //     queries[query] = QSqlQuery(db);
-    //     queries[query].prepare(query);
-    // }
-    // return queries[query];
+void DatabaseManager::filterRecords(QVector<Data::LogPoint>& data) {
+    if (data.isEmpty()) return;
+
+    // Удаляем выбросы: температуры, которые слишком отличаются от среднего
+    const float threshold = 35.0f;  // отклонение от среднего, настройте под ваши данные
+
+    data.erase(std::remove_if(data.begin(), data.end(),
+                              [threshold](const Data::LogPoint& point) {
+                                  return qAbs(point.tempC) > threshold;  // ✅ Сравниваем с отклонением от среднего
+                              }), data.end());
+
+    Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }

@@ -280,15 +280,15 @@ Item {
 
                 Button {
                     id: btnConnect
-                    text: stateConnect ? qsTr("Подключиться") : qsTr("Отключиться")
+                    text: btnState ? qsTr("Отключиться") : qsTr("Подключиться")
                     width: 100
                     height: 40
-                    property bool stateConnect: true
+                    property bool btnState: false
 
                     onClicked: {
                         var si3k = SerialFactory.getManager("si3k")
-                        stateConnect ? si3k.auto_search_com_ports() : si3k.closeSerialPort()
-                        stateConnect = !stateConnect
+                        btnState = !btnState
+                        btnState ? si3k.auto_search_com_ports() : si3k.closeSerialPort()
                     }
                     background: Rectangle {
                         color: parent.down ? "#CCCCCC" : "#FFFFFF"
