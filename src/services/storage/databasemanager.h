@@ -57,7 +57,8 @@ private:
     int entries;
     double dataStart = 0;
     double dataEnd = 1;
-    QDateTime timeStart;
+    quint64 timeStart;
+    quint64 trueTimeStart;
     QString connectionName;
     DeviceInfoStorage *storage;
 };

@@ -6,7 +6,6 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <QtSql/QSqlQuery>
-#include <QFile>
 #include "databasemanager.h"
 #include <QDateTime>
 #include "data_structures.h"

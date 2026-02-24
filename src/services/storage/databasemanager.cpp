@@ -74,9 +74,8 @@ bool DatabaseManager::initDb() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery temperatureTable(db);
     temperatureTable.prepare("CREATE TABLE IF NOT EXISTS temperature("
-                             "id INTEGER NOT NULL PRIMARY KEY, "
+                             "timestamp INTEGER NOT NULL PRIMARY KEY, "
                              "temperature REAL NOT NULL, "
-                             "timestamp TEXT NOT NULL, "
                              "outofbounds INTEGER)");
     if(!temperatureTable.exec()) {
         Logger::logError("Couldn't create table: " + temperatureTable.lastError().text().toStdString());
@@ -92,7 +91,7 @@ void DatabaseManager::onDataRequested() {
 QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery query(db);
-    query.prepare("SELECT temperature, timestamp, outofbounds FROM temperature ORDER BY id");
+    query.prepare("SELECT temperature, timestamp, outofbounds FROM temperature ORDER BY timestamp");
 
     if(!query.exec()) {
         Logger::logError("Failed to load data: " + query.lastError().text().toStdString());
@@ -104,28 +103,35 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
         Logger::logInfo("Records in DB:" + QString::number(check.value(0).toInt()).toStdString());
     }
     entries = check.value(0).toInt();
+    QSqlQuery timeCheck(db);
+    timeCheck.prepare("SELECT timestamp FROM temperature ORDER BY timestamp");
+    if(!timeCheck.exec()) {
+        Logger::logError("Failed to load time control point: " + query.lastError().text().toStdString());
+        return {};
+    }
+    timeCheck.next();
+    trueTimeStart = timeCheck.value(0).toULongLong();
 
     QVector<Data::LogPoint> out;
     int i = 0;
+    quint64 timeEnd = 0;
     while(query.next()) {
         Data::LogPoint point;
         point.tempC = query.value(0).toFloat();
-        point.timestamp = query.value(1).toString();
+        point.timestamp = query.value(1).toULongLong();
         point.outofbounds = query.value(2).toBool();
-        if(i == 0) {
-            timeStart = QDateTime::fromString(point.timestamp, "dd.MM.yyyy hh:mm");
-            Logger::logInfo("Time start point converted from string: " + timeStart.toString("dd.MM.yyyy hh:mm:ss").toStdString());
+        if(i++ == 0) {
+            timeStart = trueTimeStart + entries * dataStart * 60;
+            timeEnd = trueTimeStart + entries * 60 * dataEnd;
+            Logger::logInfo("Time start point converted from string: "
+                            + QDateTime::fromSecsSinceEpoch(timeStart)
+                             .toString("dd.MM.yyyy hh:mm").toStdString());
         }
-        QDateTime time = QDateTime::fromString(point.timestamp, "dd.MM.yyyy hh:mm");
-        QDateTime timeRangeStart = timeStart.addSecs(entries * dataStart * 60);
-        QDateTime timeRangeEnd = timeStart.addSecs(entries * dataEnd * 60);
-        if(time > timeRangeStart && time < timeRangeEnd) {
+        if(point.timestamp > timeStart && point.timestamp < timeEnd) {
             out.append(point);
         }
-        i = 1;
     }
-    entries = out.size();
-    filterRecords(out); // clean up invalid/out of range data
+    // filterRecords(out); // clean up invalid/out of range data
     Logger::logInfo("Loaded " + std::to_string(out.size()) + " records");
     return out;
 }
@@ -141,9 +147,6 @@ void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
         return;
     }
     filterRecords(data);
-    QDateTime start;
-    QDateTime end;
-
     db.transaction();
     QSqlQuery query(db);  // явно передаём соединение
     query.prepare("INSERT INTO temperature (temperature, timestamp, outofbounds) VALUES (?, ?, ?)");

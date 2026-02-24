@@ -268,7 +268,7 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
         Data::LogPoint record = decodeRecord(b0, b1);
         for(int j = 0; j < record.amount; j++) {
             k++;
-            record.timestamp = start.addSecs(60 * k).toString("dd.MM.yyyy hh:mm");
+            record.timestamp = start.toSecsSinceEpoch() + 60 * k;
             out.push_back(record);
         }
     }

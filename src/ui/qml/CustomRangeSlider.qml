@@ -24,7 +24,7 @@ Item {
             right: parent.right
             verticalCenter: parent.verticalCenter
         }
-        height: 6
+        height: 12
         radius: 3
         color: "#ddd"
 
