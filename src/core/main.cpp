@@ -12,6 +12,7 @@ bool enableSaveToDb = false;
 class Logger;
 class ApplicationContext;
 
+Q_IMPORT_QML_PLUGIN(fs_service_UIPlugin)
 
 int main(int argc, char *argv[])
 {
@@ -22,13 +23,13 @@ int main(int argc, char *argv[])
   QApplication a(argc, argv);
   ApplicationContext appContext;
   QQmlApplicationEngine engine;
-  qmlRegisterSingletonType<ApplicationContext>("fs_service.Core", 1, 0, "AppContext",
-                                               [](QQmlEngine *engine, QJSEngine *scriptEngine) -> QObject* {
-                                                   Q_UNUSED(engine)
-                                                   Q_UNUSED(scriptEngine)
-                                                   static ApplicationContext instance;
-                                                   return &instance;
-                                               });
+  // qmlRegisterSingletonType<ApplicationContext>("fs_service.Core", 1, 0, "AppContext",
+  //                                              [](QQmlEngine *engine, QJSEngine *scriptEngine) -> QObject* {
+  //                                                  Q_UNUSED(engine)
+  //                                                  Q_UNUSED(scriptEngine)
+  //                                                  static ApplicationContext instance;
+  //                                                  return &instance;
+  //                                              });
 
   appContext.registerContextToQml(engine, appContext);
 

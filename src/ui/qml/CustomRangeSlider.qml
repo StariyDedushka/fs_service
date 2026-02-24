@@ -5,11 +5,14 @@ import QtQuick.Controls
 Item {
     id: root
 
-    property real fromValue: 0.2   // левая ручка [0..1]
-    property real toValue: 0.7     // правая ручка [0..1]
-    property real minRange: 0.05   // минимальная ширина диапазона
+    property real fromValue: 0.0   // левая ручка [0..1]
+    property real toValue: 1.0   // правая ручка [0..1]
+    property real minRange: 0.01  // минимальная ширина диапазона
 
-    signal rangeChanged(real from, real to)
+    onFromValueChanged: rangeChanged()
+    onToValueChanged: rangeChanged()
+
+    signal rangeChanged()
 
     height: 48
 

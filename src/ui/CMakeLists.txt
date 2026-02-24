@@ -1,22 +1,38 @@
 # Сначала создаем список QML файлов
-set(QML_FILES
-    qml/StackedIconButton.qml
-    qml/CustomTabButton.qml
-    qml/Main.qml
-    qml/SideBar.qml
-    qml/DevicePage.qml
-    qml/ReportsPage.qml
-    qml/ChartsPage.qml
-    qml/HelpPage.qml
-    qml/LabeledField.qml
-    qml/LabeledCheckbox.qml
-    qml/CustomComboBox.qml
-    qml/RangeSlider.qml
+add_library(ui STATIC)
 
-    charts/scripts/temp_chart.js
-    charts/page.html
+qt_add_qml_module(ui
+    URI fs_service.UI
+    VERSION 1.0
+    QML_FILES
+        qml/StackedIconButton.qml
+        qml/CustomTabButton.qml
+        qml/Main.qml
+        qml/SideBar.qml
+        qml/DevicePage.qml
+        qml/ReportsPage.qml
+        qml/ChartsPage.qml
+        qml/HelpPage.qml
+        qml/LabeledField.qml
+        qml/LabeledCheckbox.qml
+        qml/CustomComboBox.qml
+        qml/CustomRangeSlider.qml
 )
 
+qt_add_resources(ui "chart_resources"
+    PREFIX "/"
+    FILES
+        charts/page.html
+        charts/scripts/temp_chart.js
+        charts/lib/chart.umd.js
+        charts/lib/qwebchannel.js
+)
+
+qt_add_resources(ui "shader_resources"
+    PREFIX "/"
+    FILES
+        shaders/recolor-filter.frag.qsb
+)
 
 set(ICON_FILES
     ../../resources/save.png
@@ -26,58 +42,22 @@ set(ICON_FILES
     ../../resources/menu-burger.png
 )
 
-message("Icon files located ${ICON_FILES}")
-
-# Динамическое создание QRC для .qml файлов
-set(QRC_CONTENT "<!DOCTYPE RCC><RCC version = \"1.0\"><qresource prefix = \"/\">")
-foreach(file ${QML_FILES})
-    set(QRC_CONTENT "${QRC_CONTENT}\n    <file>${file}</file>")
-endforeach()
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>icons.qrc</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>shaders/recolor-filter.frag.qsb</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/page.html</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/scripts/temp_chart.js</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/chart.umd.js</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n    <file>charts/lib/qwebchannel.js</file>")
-set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
-set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
-
-
-# Записываем QRC файл
-file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc ${QRC_CONTENT})
-
-
-# Динамическое создание QRC для иконок
-set(QRC_CONTENT "<!DOCTYPE RCC><RCC version = \"1.0\">")
-set(QRC_CONTENT "${QRC_CONTENT}\n<qresource prefix = \"/\">")
-foreach(file ${ICON_FILES})
-    set(QRC_CONTENT "${QRC_CONTENT}\n    <file alias = \"resources/${file}\">${file}</file>")
-endforeach()
-set(QRC_CONTENT "${QRC_CONTENT}\n</qresource>")
-set(QRC_CONTENT "${QRC_CONTENT}</RCC>")
-
-
-# Записываем QRC файл
-file(WRITE ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc ${QRC_CONTENT})
-# Создаем библиотеку UI
-add_library(ui SHARED)
-
-qt6_add_resources(ui "ui_resources"
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui.qrc
-    ${CMAKE_CURRENT_SOURCE_DIR}/icons.qrc
+qt_add_resources(ui "icon_resources"
+    PREFIX "/"
+    FILES
+        ${ICON_FILES}
 )
 
-
-# Устанавливаем свойства библиотеки
-target_include_directories(ui
-    PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
+target_include_directories(ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(ui
     PUBLIC
-    Qt6::WebEngineQuick
-    Qt6::WebChannel
+    uiplugin
+        Qt6::WebEngineQuick
+        Qt6::WebChannel
     PRIVATE
-    Qt6::Quick
+        Qt6::Quick
 )
+
+
+message("Icon files located ${ICON_FILES}")

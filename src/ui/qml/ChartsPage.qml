@@ -7,6 +7,28 @@ import QtWebChannel
 Item {
     id: root
 
+    CustomRangeSlider {
+        id: timeRange
+        width: chartArea.width
+        height: 60
+        anchors.top: parent.top
+        anchors.horizontalCenter: chartArea.horizontalCenter
+        onRangeChanged: {
+            updateDelay.restart()
+        }
+        Timer {
+            id: updateDelay
+            interval: 300
+            repeat: false
+            onTriggered: {
+                appContext.dbManager.setDataStart(timeRange.fromValue)
+                appContext.dbManager.setDataEnd(timeRange.toValue)
+                console.log("time range from changed")
+            }
+
+    }
+    }
+
     Rectangle {
         id: chartArea
         implicitWidth: parent.width - controlArea.width - 70
@@ -15,7 +37,7 @@ Item {
 
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.top: parent.top
+        anchors.top: timeRange.bottom
         anchors.margins: 30
         border.color: "#AAAAAA"
 
@@ -24,6 +46,7 @@ Item {
         QtObject {
             id: dataBridgeWrapper
             WebChannel.id: "dataBridge"
+
 
             function getChartData() {
                 return appContext.dataBridge.getChartData()
@@ -39,13 +62,6 @@ Item {
         WebChannel {
             id: channel
             registeredObjects: [dataBridgeWrapper]
-        }
-
-        RangeSlider {
-            id: timePeriod
-            width: webView.width
-            height: 60
-            // fromValue:
         }
 
         WebEngineView {

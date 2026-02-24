@@ -27,8 +27,6 @@ add_subdirectory(src/ui)
 # Создаем исполняемый файл
 qt_add_executable(${PROJECT_NAME}
     src/core/main.cpp
-    src/ui/ui.qrc
-    src/ui/icons.qrc
 )
 
 
@@ -47,7 +45,6 @@ target_link_libraries(${PROJECT_NAME}
     core
     utils
     ui
-    # storageplugin
 )
 
 # Из-за проблем с путями в Qt6 нужно явно указать эти пути для некоторых модулей

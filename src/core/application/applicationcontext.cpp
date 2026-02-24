@@ -51,8 +51,9 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
     m_engine = &engine;
     engine.rootContext()->setContextProperty("cppWebChannel", &context.webCh);
     engine.rootContext()->setContextProperty("appContext", &context);
-    engine.addImportPath(QStringLiteral("qrc:/qml"));
-    engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    engine.loadFromModule("fs_service.UI", "Main");
+    // engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
 }
 
 void ApplicationContext::initializeQmlTypes() {
@@ -70,6 +71,7 @@ void ApplicationContext::initializeQmlTypes() {
 void ApplicationContext::initConnections() {
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady, dbPtr.get(), &DatabaseManager::saveData);
     connect(dbPtr.get(), &DatabaseManager::dbChanged, jsBridge.get(), &DataBridge::onDbChanged);
+    connect(dbPtr.get(), &DatabaseManager::dataPeriodChanged, jsBridge.get(), &DataBridge::onDbChanged);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted, dbPtr.get(), &DatabaseManager::onConnectStarted, Qt::DirectConnection);
 }
 

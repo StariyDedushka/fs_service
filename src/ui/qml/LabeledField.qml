@@ -4,6 +4,7 @@ Row {
     id: root
     spacing: 12
     property alias labelText: label.text
+    property alias labelWidth: label.width
     property alias borderColor: fieldRect.border.color
     property alias fieldMaxLength: editField.maximumLength
     property alias fieldValidator: editField.validator

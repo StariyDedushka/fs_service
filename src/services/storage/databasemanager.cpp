@@ -25,6 +25,23 @@ void DatabaseManager::connectToDb(const QString& dbName) {
     emit dbChanged(dbName);
 }
 
+int DatabaseManager::calculateTimeScaling() {
+    // int totalMinutes = entries;
+    // QDateTime endTime;
+    // endTime = startTime.addSecs(60 * entries);
+}
+
+void DatabaseManager::setDataStart(double start) {
+    dataStart = start;
+    emit dataPeriodChanged();
+}
+
+void DatabaseManager::setDataEnd(double end) {
+    dataEnd = end;
+    emit dataPeriodChanged();
+}
+
+
 void DatabaseManager::onConnectStarted() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     db.close();
@@ -72,20 +89,6 @@ void DatabaseManager::onDataRequested() {
 
 }
 
-Data::LogPoint DatabaseManager::loadData(int temperature) {
-
-    QSqlQuery query("SELECT (temp) FROM temperature "
-              "VALUES (?)");
-    query.bindValue(0, temperature);
-    query.exec();
-    Data::LogPoint out;
-    // out.timestamp = query.value(0).toDateTime();
-    out.tempC = query.value(1).toFloat();
-    out.amount = query.value(2).toUInt();
-    out.outofbounds = query.value(3).toBool();
-    return out;
-}
-
 QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery query(db);
@@ -100,18 +103,29 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     if(check.next()) {
         Logger::logInfo("Records in DB:" + QString::number(check.value(0).toInt()).toStdString());
     }
+    entries = check.value(0).toInt();
 
     QVector<Data::LogPoint> out;
+    int i = 0;
     while(query.next()) {
         Data::LogPoint point;
-        // point.timestamp = QDateTime::fromString(query.value(0).toString(), Qt::ISODate);
         point.tempC = query.value(0).toFloat();
         point.timestamp = query.value(1).toString();
         point.outofbounds = query.value(2).toBool();
-        out.append(point);
+        if(i == 0) {
+            timeStart = QDateTime::fromString(point.timestamp, "dd.MM.yyyy hh:mm");
+            Logger::logInfo("Time start point converted from string: " + timeStart.toString("dd.MM.yyyy hh:mm:ss").toStdString());
+        }
+        QDateTime time = QDateTime::fromString(point.timestamp, "dd.MM.yyyy hh:mm");
+        QDateTime timeRangeStart = timeStart.addSecs(entries * dataStart * 60);
+        QDateTime timeRangeEnd = timeStart.addSecs(entries * dataEnd * 60);
+        if(time > timeRangeStart && time < timeRangeEnd) {
+            out.append(point);
+        }
+        i = 1;
     }
-    filterRecords(out); // подчищаем сильно выпадающие за границы значения
-
+    entries = out.size();
+    filterRecords(out); // clean up invalid/out of range data
     Logger::logInfo("Loaded " + std::to_string(out.size()) + " records");
     return out;
 }
@@ -159,4 +173,13 @@ void DatabaseManager::filterRecords(QVector<Data::LogPoint>& data) {
                               }), data.end());
 
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
+}
+
+void DatabaseManager::cutRecords(const QVector<Data::LogPoint>& data) {
+    QVector<Data::LogPoint> newData;
+    for(int i = 0; i < data.size(); i++) {
+        if(i > qRound(data.size() * dataStart) || i < qRound(data.size() * dataEnd)) {
+            newData.push_back(data.at(i));
+        }
+    }
 }

@@ -63,6 +63,7 @@ Item {
                         labelText: qsTr("Дата")
                         borderColor: "#999999"
                         fieldMaxLength: 14
+                        labelWidth: 60
                         fieldValidator: RegularExpressionValidator {
                             regularExpression: /^((((0[13578])|([13578])|(1[02]))[\/](([1-9])|([0-2][0-9])|(3[01])))|(((0[469])|([469])|(11))[\/](([1-9])|([0-2][0-9])|(30)))|((2|02)[\/](([1-9])|([0-2][0-9]))))[\/]\d{4}$|^\d{4}$/
                         }
@@ -77,6 +78,7 @@ Item {
                         labelText: qsTr("Время")
                         borderColor: "#999999"
                         fieldMaxLength: 14
+                        labelWidth: 60
                         fieldValidator: RegularExpressionValidator {
                             regularExpression: /^[0-9]{1,2}:[0-9]{1,2}$/
                         }
