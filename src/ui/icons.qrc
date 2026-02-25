@@ -1,8 +1,0 @@
-<!DOCTYPE RCC><RCC version = "1.0">
-<qresource prefix = "/">
-    <file alias = "resources/../../resources/save.png">../../resources/save.png</file>
-    <file alias = "resources/../../resources/load.png">../../resources/load.png</file>
-    <file alias = "resources/../../resources/stats.png">../../resources/stats.png</file>
-    <file alias = "resources/../../resources/journal.png">../../resources/journal.png</file>
-    <file alias = "resources/../../resources/menu-burger.png">../../resources/menu-burger.png</file>
-</qresource></RCC>

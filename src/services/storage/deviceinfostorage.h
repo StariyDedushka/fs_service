@@ -18,8 +18,8 @@ class DeviceInfoStorage: public QObject
     // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(int rangeLower READ getControlRangeLower NOTIFY controlRangeChanged)
-    Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangeChanged)
+    Q_PROPERTY(int rangeLower READ getControlRangeLower NOTIFY controlRangesChanged)
+    Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangesChanged)
 
 signals:
     /**
@@ -41,7 +41,7 @@ signals:
     /**
      * @brief controlRangeChanged signals change in the current temperature control interval
      */
-    void controlRangeChanged();
+    void controlRangesChanged();
 public:
     ~DeviceInfoStorage() = default;
     static DeviceInfoStorage* create(QQmlEngine*, QJSEngine*) {
@@ -109,7 +109,6 @@ public:
     void setDeviceInfo(QByteArray Info);
     void setDataBlock(QByteArray db);
     void setRangeValue(uint8_t range);
-    void setControlRange(std::pair<int ,int> range);
     void setControlSettings(bool* array);
     /**
      * @brief setTimeZone
@@ -135,6 +134,9 @@ public:
     void setRangeFor211(int8_t InTempLower, int8_t InTempUpper, uint8_t InHumidLower, uint8_t InHumidUpper,
                         int8_t OutTempLower, int8_t OutTempUpper, uint8_t OutHumidLower, uint8_t OutHumidUpper);
     void setSensorType211(bool isInner);
+
+public slots:
+    void setControlRange(std::pair<int, int> range);
 
 private:
     DeviceInfoStorage() = default;

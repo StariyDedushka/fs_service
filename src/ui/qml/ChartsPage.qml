@@ -10,9 +10,10 @@ Item {
     CustomRangeSlider {
         id: timeRange
         width: chartArea.width
-        height: 60
+        height: 20
         anchors.top: parent.top
         anchors.horizontalCenter: chartArea.horizontalCenter
+        anchors.margins: 10
         onRangeChanged: {
             updateDelay.restart()
         }
@@ -47,15 +48,19 @@ Item {
             id: dataBridgeWrapper
             WebChannel.id: "dataBridge"
 
-
             function getChartData() {
                 return appContext.dataBridge.getChartData()
             }
+            function getControlRanges() {
+                return appContext.dataBridge.getControlRanges()
+            }
 
             signal dataUpdated(var data)
+            signal controlRangesUpdated(var ranges)
 
             Component.onCompleted: {
                 appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
+                appContext.dataBridge.controlRangesUpdated.connect(dataBridgeWrapper.controlRangesUpdated)
             }
         }
 

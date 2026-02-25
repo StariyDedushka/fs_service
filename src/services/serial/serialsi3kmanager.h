@@ -145,7 +145,7 @@ signals:
     void logsReadFinished();
     void timezoneReadFinished();
     void inspectionsReadFinished();
-    void tempRangesReadFinished(std::pair<int, int> range);
+    void controlRangeReadFinished(std::pair<int, int> range);
     void readingFinished();
     void logsReadStarted();
 
@@ -162,7 +162,6 @@ private:
   void dumpLogsBinary(const QByteArray& data);
   std::optional<quint32> getLogSize();
   Data::LogPoint decodeRecord(quint8 b0, quint8 b1);
-  QVector<Data::LogPoint> decodeLog(const QByteArray& raw);
   QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset);
   int scoreRecords(const QVector<Data::LogPoint>& v);
   QVector<Data::LogPoint> decodeWithAutoAlign(const QByteArray& raw, int chosenOffset);

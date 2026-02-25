@@ -25,12 +25,6 @@ void DatabaseManager::connectToDb(const QString& dbName) {
     emit dbChanged(dbName);
 }
 
-int DatabaseManager::calculateTimeScaling() {
-    // int totalMinutes = entries;
-    // QDateTime endTime;
-    // endTime = startTime.addSecs(60 * entries);
-}
-
 void DatabaseManager::setDataStart(double start) {
     dataStart = start;
     emit dataPeriodChanged();
@@ -73,19 +67,26 @@ bool DatabaseManager::initDb() {
     Logger::logInfo("DB init started");
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery temperatureTable(db);
+    QSqlQuery rangesTable(db);
     temperatureTable.prepare("CREATE TABLE IF NOT EXISTS temperature("
                              "timestamp INTEGER NOT NULL PRIMARY KEY, "
                              "temperature REAL NOT NULL, "
                              "outofbounds INTEGER)");
+
+    rangesTable.prepare("CREATE TABLE IF NOT EXISTS ranges("
+                             "id INTEGER NOT NULL PRIMARY KEY, "
+                             "rangeFrom INTEGER NOT NULL, "
+                             "rangeTo INTEGER NOT NULL)");
+
     if(!temperatureTable.exec()) {
         Logger::logError("Couldn't create table: " + temperatureTable.lastError().text().toStdString());
         return false;
     }
+    if(!rangesTable.exec()) {
+        Logger::logError("Couldn't create table: " + rangesTable.lastError().text().toStdString());
+        return false;
+    }
     return true;
-}
-
-void DatabaseManager::onDataRequested() {
-
 }
 
 QVector<Data::LogPoint> DatabaseManager::loadAllData() {
@@ -112,6 +113,18 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     timeCheck.next();
     trueTimeStart = timeCheck.value(0).toULongLong();
 
+    QSqlQuery ranges(db);
+    ranges.prepare("SELECT rangeFrom, rangeTo FROM ranges");
+    if(!ranges.exec()) {
+        Logger::logError("Failed to load control range values");
+        return {};
+    }
+    ranges.next();
+    int rangeFrom = ranges.value(0).toInt();
+    int rangeTo = ranges.value(1).toInt();
+    Logger::logInfo(QString("Control ranges loaded: from: %1; to: %2").arg(rangeFrom).arg(rangeTo).toStdString());
+    storage->setControlRange({rangeFrom, rangeTo});
+
     QVector<Data::LogPoint> out;
     int i = 0;
     quint64 timeEnd = 0;
@@ -131,7 +144,7 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
             out.append(point);
         }
     }
-    // filterRecords(out); // clean up invalid/out of range data
+    decimateToSize(out);
     Logger::logInfo("Loaded " + std::to_string(out.size()) + " records");
     return out;
 }
@@ -149,7 +162,19 @@ void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
     filterRecords(data);
     db.transaction();
     QSqlQuery query(db);  // явно передаём соединение
+    QSqlQuery rangesQuery(db);  // явно передаём соединение
     query.prepare("INSERT INTO temperature (temperature, timestamp, outofbounds) VALUES (?, ?, ?)");
+
+    rangesQuery.prepare("INSERT INTO ranges (rangeFrom, rangeTo) VALUES (?, ?)");
+    rangesQuery.bindValue(0, storage->getControlRangeLower());
+    rangesQuery.bindValue(1, storage->getControlRangeUpper());
+    Logger::logInfo(QString("Inserting control ranges data to DB. rangeLower: %1, rangeUpper: %2")
+                            .arg(storage->getControlRangeLower())
+                            .arg(storage->getControlRangeUpper()).toStdString());
+    if(!rangesQuery.exec()) {
+        Logger::logError("Failed to insert: " + query.lastError().text().toStdString());
+        db.rollback();
+    }
 
     for (const auto& point : data) {
             query.bindValue(0, point.tempC);
@@ -167,22 +192,24 @@ void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
 void DatabaseManager::filterRecords(QVector<Data::LogPoint>& data) {
     if (data.isEmpty()) return;
 
-    // Удаляем выбросы: температуры, которые слишком отличаются от среднего
-    const float threshold = 35.0f;  // отклонение от среднего, настройте под ваши данные
+    // Remove anomalies that have a modulus too high
+    const float threshold = 40.0f;
 
     data.erase(std::remove_if(data.begin(), data.end(),
                               [threshold](const Data::LogPoint& point) {
-                                  return qAbs(point.tempC) > threshold;  // ✅ Сравниваем с отклонением от среднего
+                                  return qAbs(point.tempC) > threshold;
                               }), data.end());
 
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }
 
-void DatabaseManager::cutRecords(const QVector<Data::LogPoint>& data) {
-    QVector<Data::LogPoint> newData;
-    for(int i = 0; i < data.size(); i++) {
-        if(i > qRound(data.size() * dataStart) || i < qRound(data.size() * dataEnd)) {
-            newData.push_back(data.at(i));
-        }
+void DatabaseManager::decimateToSize(QVector<Data::LogPoint>& data) {
+    int targetSize = 300;
+    int decimationRate = data.size() / targetSize;
+    if(decimationRate == 0)
+        return;
+    for(int i = data.size() - 1; i >= 0; i--) {
+        if(i % decimationRate != 0)
+            data.remove(i);
     }
 }

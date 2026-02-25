@@ -16,16 +16,19 @@ class DataBridge : public QObject
     QML_ELEMENT
 
 public:
-    explicit DataBridge(QObject *parent = nullptr, DatabaseManager* db = nullptr);
+    explicit DataBridge(QObject *parent = nullptr, DatabaseManager* db = nullptr, DeviceInfoStorage* storage = nullptr);
 
 public slots:
     QVariantMap getChartData();
+    QVariantMap getControlRanges();
     void onDbChanged();
 signals:
     void dataUpdated(const QVariantMap &data);
+    void controlRangesUpdated(const QVariantMap &data);
 
 private:
     DatabaseManager* db;
+    DeviceInfoStorage *storage;
 };
 
 #endif

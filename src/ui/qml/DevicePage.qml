@@ -135,7 +135,7 @@ Item {
                         radius: 15
                         Connections {
                             target: DeviceInfo
-                            function onControlRangeChanged() {
+                            function onControlRangesChanged() {
                                 lowerLimit.text = DeviceInfo.getControlRangeLower()
                                 upperLimit.text = DeviceInfo.getControlRangeUpper()
                         }

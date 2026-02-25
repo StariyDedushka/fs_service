@@ -32,13 +32,11 @@ public:
 public slots:
     Q_INVOKABLE void setDataStart(double start);
     Q_INVOKABLE void setDataEnd(double end);
-    void onDataRequested();
     void saveData(QVector<Data::LogPoint> data);
     Q_INVOKABLE void connectToDb(const QString& dbName);
     bool initDb();
     void onConnectStarted();
     Q_INVOKABLE QStringList getDbList();
-    // void onDbChanged(const QString& dbName);
 
 signals:
     void errorOccured();
@@ -51,9 +49,8 @@ signals:
 private:
 
     void filterRecords(QVector<Data::LogPoint>& data);
-    void cutRecords(const QVector<Data::LogPoint>& data);
+    void decimateToSize(QVector<Data::LogPoint>& data);
     void connectToDb();
-    int calculateTimeScaling();
     int entries;
     double dataStart = 0;
     double dataEnd = 1;

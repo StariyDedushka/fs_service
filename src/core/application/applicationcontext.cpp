@@ -20,7 +20,7 @@ ApplicationContext::ApplicationContext(QObject *parent)
     serialSi3kPtr   = std::make_unique<SerialSi3kManager>();
     serialFactory   = std::make_unique<SerialManagerFactory>();
     dbPtr           = std::make_unique<DatabaseManager>();
-    jsBridge        = std::make_unique<DataBridge>(this, dbPtr.get());
+    jsBridge        = std::make_unique<DataBridge>(this, dbPtr.get(), deviceInfoPtr);
     
     initializeQmlTypes();
 
@@ -63,7 +63,6 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterType<Serial1xxManager>("fs_service.Serial", 1, 0, "Si1xxManager");
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", deviceInfoPtr);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialFactory.get());
-    // qmlRegisterSingletonInstance("fs_service.Database", 1, 0, "DbManager", dbPtr.get());
     
     setupDataBridge();
 }
@@ -72,7 +71,9 @@ void ApplicationContext::initConnections() {
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady, dbPtr.get(), &DatabaseManager::saveData);
     connect(dbPtr.get(), &DatabaseManager::dbChanged, jsBridge.get(), &DataBridge::onDbChanged);
     connect(dbPtr.get(), &DatabaseManager::dataPeriodChanged, jsBridge.get(), &DataBridge::onDbChanged);
+    connect(deviceInfoPtr, &DeviceInfoStorage::controlRangesChanged, jsBridge.get(), &DataBridge::getControlRanges);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted, dbPtr.get(), &DatabaseManager::onConnectStarted, Qt::DirectConnection);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished, deviceInfoPtr, &DeviceInfoStorage::setControlRange);
 }
 
 void ApplicationContext::setupDataBridge() {

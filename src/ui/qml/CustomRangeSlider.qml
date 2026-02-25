@@ -14,7 +14,7 @@ Item {
 
     signal rangeChanged()
 
-    height: 48
+    height: 12
 
     // Трек
     Rectangle {
@@ -41,8 +41,8 @@ Item {
     // Левая ручка
     Rectangle {
         id: leftHandle
-        width: 20; height: 20
-        radius: 10
+        width: 12; height: track.height + 20
+        radius: 5
         color: leftDrag.pressed ? "#2a70b9" : "#4a90d9"
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
@@ -66,8 +66,8 @@ Item {
     // Правая ручка
     Rectangle {
         id: rightHandle
-        width: 20; height: 20
-        radius: 10
+        width: 12; height: track.height + 20
+        radius: 5
         color: rightDrag.pressed ? "#2a70b9" : "#4a90d9"
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter

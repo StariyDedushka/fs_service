@@ -205,7 +205,7 @@ void DeviceInfoStorage::setRangeValue(uint8_t range){
 
 void DeviceInfoStorage::setControlRange(std::pair<int, int> range) {
     currentRange = range;
-    emit controlRangeChanged();
+    emit controlRangesChanged();
 }
 
 void DeviceInfoStorage::setDataBlock(QByteArray db){

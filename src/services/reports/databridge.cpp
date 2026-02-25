@@ -1,9 +1,10 @@
 // databridge.cpp
 #include "databridge.h"
 
-DataBridge::DataBridge(QObject *parent, DatabaseManager* db)
+DataBridge::DataBridge(QObject *parent, DatabaseManager* db, DeviceInfoStorage *storage)
     : QObject(parent)
-    , db(db) {
+    , db(db)
+    , storage(storage) {
 
 }
 
@@ -29,6 +30,19 @@ QVariantMap DataBridge::getChartData()
     emit dataUpdated(result);
     return result;
 
+}
+
+QVariantMap DataBridge::getControlRanges() {
+    QVariantMap result;
+    if(storage) {
+        result["lower"] = storage->getControlRangeLower();
+        result["upper"] = storage->getControlRangeUpper();
+    } else {
+        Logger::logError("Storage is not defined!");
+        return QVariantMap();
+    }
+    emit controlRangesUpdated(result);
+    return result;
 }
 
 void DataBridge::onDbChanged() {
