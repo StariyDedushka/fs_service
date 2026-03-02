@@ -4,26 +4,16 @@ add_library(core STATIC
     application/applicationcontext.h
     application/applicationconfiguration.cpp
     application/applicationconfiguration.h
-    application/qmlengine.cpp
-    application/qmlengine.h
+    application/daemoncore.cpp
+    application/daemoncore.h
 
     # ViewModels
     viewmodels/viewmodelbase.cpp
     viewmodels/viewmodelbase.h
-    viewmodels/mainviewmodel.cpp
-    viewmodels/mainviewmodel.h
-    viewmodels/deviceviewmodel.cpp
-    viewmodels/deviceviewmodel.h
-    viewmodels/journalviewmodel.cpp
-    viewmodels/journalviewmodel.h
     viewmodels/tablemodelintervals.cpp
     viewmodels/tablemodelintervals.h
     viewmodels/tablemodelviolations.cpp
     viewmodels/tablemodelviolations.h
-
-    # Navigation
-    navigation/navigationcontroller.cpp
-    navigation/navigationcontroller.h
 
     main.cpp
     ini.h

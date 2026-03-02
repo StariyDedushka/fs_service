@@ -288,10 +288,37 @@ Item {
                     property bool btnState: false
 
                     onClicked: {
-                        var si3k = SerialFactory.getManager("si3k")
+                        // loadingPopup.open()
+                        var mgr = SerialFactory.detectActiveManager()
                         btnState = !btnState
-                        btnState ? si3k.auto_search_com_ports() : si3k.closeSerialPort()
+                        btnState ? mgr.auto_search_com_ports() : mgr.closeSerialPort()
                     }
+                    Popup {
+                        id: loadingPopup
+                        height: 200
+                        width: 300
+                        modal: true
+                        focus: true
+                        anchors.centerIn: root
+                        closePolicy: Popup.NoAutoClose
+
+                        Column {
+                            id: layout
+                            anchors.centerIn: parent
+
+                            ProgressBar {
+                                id: progress
+                                width: parent.width - 50
+                                height: 30
+                            }
+
+                            Text {
+                                text: qsTr("Идёт получение данных с устройства...")
+                            }
+                        }
+
+                    }
+
                     background: Rectangle {
                         color: parent.down ? "#CCCCCC" : "#FFFFFF"
                         border.color: "#CCCCCC"

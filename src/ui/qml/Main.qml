@@ -11,8 +11,6 @@ Window {
     visible: true
     title: qsTr("FS Service")
 
-
-
     Rectangle {
         anchors.fill: parent
         color: "#f0f0f0"

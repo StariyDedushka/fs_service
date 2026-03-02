@@ -5,9 +5,12 @@
 #include <QtQmlCore/QtQmlCore>
 #include <QQmlApplicationEngine>
 #include <QtWebChannel/QWebChannel>
-#include "../services/serial/serialsi3kmanager.h"
-#include "../services/serial/serial1xxmanager.h"
+#include "serialsi3kmanager.h"
+#include "serial1xxmanager.h"
 #include "iserialmanager.h"
+#include "iinfostorage.h"
+#include "si3kstorage.h"
+#include "1xxstorage.h"
 #include "databasemanager.h"
 #include "databridge.h"
 #include <QThread>
@@ -22,6 +25,8 @@ class TableModelIntervals;
 class SerialManagerFactory;
 class DatabaseManager;
 class DataBridge;
+class DaemonCore;
+
 
 class ApplicationContext : public QObject {
 
@@ -30,24 +35,27 @@ class ApplicationContext : public QObject {
     QML_SINGLETON
     Q_PROPERTY(ISerialManager* serialSi3kMgr READ serialSi3k CONSTANT FINAL)
     Q_PROPERTY(ISerialManager* serial1xxMgr READ serial1xx CONSTANT FINAL)
+    Q_PROPERTY(IInfoStorage* infoSi3k READ infoSi3k CONSTANT FINAL)
+    Q_PROPERTY(IInfoStorage* info1xx READ info1xx CONSTANT FINAL)
     Q_PROPERTY(DataBridge* dataBridge READ dataBridge CONSTANT FINAL)
     Q_PROPERTY(DatabaseManager* dbManager READ database CONSTANT FINAL)
 
 public:
-    ApplicationContext(QObject *parent = nullptr);
+    ApplicationContext(QObject *parent = nullptr, bool daemonMode = false);
     ~ApplicationContext();
     
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
 
-    ApplicationConfiguration *config() const { return configPtr.get(); }
-    ExportCSV *csvExporter() const { return csvExporterPtr.get(); }
-    Logger *logger() const { return loggerPtr.get(); }
-    DeviceInfoStorage *deviceInfo() const { return deviceInfoPtr; }
-    ISerialManager *serial1xx() const { return serial1xxPtr.get(); }
-    ISerialManager *serialSi3k() const { return serialSi3kPtr.get(); }
-    DatabaseManager *database() const { return dbPtr.get(); }
-    DataBridge *dataBridge() const { return jsBridge.get(); }
-    QWebChannel *webChannel() { return &webCh; }
+    ApplicationConfiguration *config()   const { return configPtr.get(); }
+    ExportCSV *csvExporter()             const { return csvExporterPtr.get(); }
+    Logger *logger()                     const { return loggerPtr.get(); }
+    DeviceInfoStorage *deviceInfo()      const { return si3kInfo; }
+    ISerialManager *serial1xx()          const { return serial1xxPtr.get(); }
+    ISerialManager *serialSi3k()         const { return serialSi3kPtr.get(); }
+    DatabaseManager *database()          const { return dbPtr.get(); }
+    DataBridge *dataBridge()             const { return jsBridge.get(); }
+    QWebChannel *webChannel()                  { return &webCh; }
+    DaemonCore *daemonCore()             const { return daemonPtr.get(); }
 
     void initializeQmlTypes();
     void setSerialFactory(SerialManagerFactory *factory);
@@ -60,7 +68,8 @@ signals:
 private:
     void initConnections();
     
-    DeviceInfoStorage *deviceInfoPtr;
+    Si3kInfoStorage *si3kInfo;
+     *si3kInfo;
     std::unique_ptr<ApplicationConfiguration> configPtr;
     std::unique_ptr<Logger> loggerPtr;
     std::unique_ptr<ExportCSV> csvExporterPtr;
@@ -69,8 +78,11 @@ private:
     std::unique_ptr<SerialManagerFactory> serialFactory;
     std::unique_ptr<DatabaseManager> dbPtr;
     std::unique_ptr<DataBridge> jsBridge;
+    std::unique_ptr<DaemonCore> daemonPtr;
+
     QWebChannel webCh;
     QQmlApplicationEngine *m_engine;
+    bool daemonMode = false;
 };
 
 #endif

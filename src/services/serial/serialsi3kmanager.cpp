@@ -59,7 +59,7 @@ SerialSi3kManager::~SerialSi3kManager()
 };
 
 void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
-    Logger::logError(QString::number(static_cast<int>(error)).toStdString());
+    // Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
 // needs fixing
@@ -151,16 +151,16 @@ void SerialSi3kManager::readInspections() {
 void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
     QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
-    int l = getLogSize().value();
+    // int l = getLogSize().value();
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
     }
-    if(l != logBuffer.size())
-        Logger::logWarning(QString("Received log size value is not equal to actual received log data size\n"
-                                   "Size received: %1, size promised: %2")
-                                    .arg(logBuffer.size())
-                                    .arg(l).toStdString());
+    // if(l != logBuffer.size())
+    //     Logger::logWarning(QString("Received log size value is not equal to actual received log data size\n"
+    //                                "Size received: %1, size promised: %2")
+    //                                 .arg(logBuffer.size())
+    //                                 .arg(l).toStdString());
 
     dumpLogs(decodeWithAutoAlign(logBuffer, 0));
     dumpLogsBinary(logBuffer);
@@ -343,6 +343,7 @@ bool SerialSi3kManager::askSerialPort()
         }
     } else {
         Logger::logError("Handshake data size is invalid");
+        closeSerialPort();
         return false;
     }
   } else {
@@ -361,24 +362,29 @@ void SerialSi3kManager::initComPort() {
     Logger::logInfo("Initialized a COM port");
 }
 
-void SerialSi3kManager::auto_search_com_ports() {
+
+bool SerialSi3kManager::auto_search_com_ports() {
 
   const QList<QSerialPortInfo> serialPortInfos = QSerialPortInfo::availablePorts();
 
   for (const QSerialPortInfo &p : serialPortInfos) {
       serial->setPortName(p.portName());
-      Logger::logInfo("Found port: " + p.portName().toStdString());
+      // Logger::logInfo("Found port: " + p.portName().toStdString());
       if (serial->open(QIODevice::ReadWrite)) {
           Logger::logInfo("The port is open. Attempting handshake...");
           if(askSerialPort()){
-              updateData();
-              return;
+              emit deviceFound("si3k");
+              if(!dataDownloaded)
+                  updateData();
+              dataDownloaded = true;
+              return true;
             }
-          break;
-        }
+      }
     }
   Logger::logWarning("No devices in the system responded with a valid answer during COM search"
                        " or no valid ports were found");
+    serial->close();
+    return false;
 };
 
 //connect button on manual connection section
@@ -389,7 +395,6 @@ void SerialSi3kManager::manualPortConnect(){
           updateData();
         }
       else{
-          // qDebug()<<"can't open port\n";
           Logger::logWarning("Manually chosen port is not responding");
         }
     }
@@ -398,72 +403,36 @@ void SerialSi3kManager::manualPortConnect(){
 
 void SerialSi3kManager::closeSerialPort(){
   if (serial->isOpen()){
-      // qDebug()<<serial->portName()<<" serial was closed\n";
       Logger::logInfo(serial->portName().toStdString() + " was closed");
       serial->close();
-      statusUpdate(false);
+      emit deviceDisconnected("si3k");
+      dataDownloaded = false;
     }
 };
 
-//prepared query to send to device
-// void SerialSi3kManager::QByteArray response = sendCommandAndWait(const QByteArray &data){
-//   const qint64 written = serial->write(data);//maybe we can use less capacity value
-//   if (written == data.size()) {
-//       Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
-//     } else
-//       Logger::logError("Failed to write full data to " + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
-//     serial->waitForBytesWritten(100);
-// };
 
-
-
-//-------------------------------------------------------------
-//separate command to get fw
 void SerialSi3kManager::readFwVersion(){
-  if(serial->isOpen()){
-      QString fwVersion;
-      QByteArray response = sendCommandAndWait(createCommand(0x3D,0x00,0x00)); //command #58, data1 = 0, data2 = 0
+    QByteArray fwVersionBytes;
+    for(int i = 0; i < 3; i++)
+        fwVersionBytes.push_back(sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i)));
+    QString fwVersion = QString::fromStdString(fwVersionBytes.toStdString());
+    storage.setFwVersion(fwVersion);
+    emit fwVersionReadFinished(fwVersion);
+    Logger::logInfo(QString("Firmware version read: %1").arg(fwVersion).toStdString());
+}
 
-
-      if(response.size() == 5){
-          for(const char& it:std::as_const(responseBuffer)){
-              fwVersion += QString::number(it);
-            }
-          storage.setFwVersion(fwVersion);
-          repeatTimes = 0;
-        }
-      else{
-          if(repeatTimes < 10){
-              qDebug()<<"Failed to get fw, repeat";
-              Logger::logWarning("Failed getting firmware version, repeat");
-              response.clear();
-              ++repeatTimes;
-              readFwVersion();
-            }else{
-              Logger::logWarning("Failed to get firmware version, tried 10 times");
-            }
-        }
-      qDebug()<<"fw: "<<fwVersion;
+void SerialSi3kManager::readSerialNumber(){
+    QByteArray snBytes;
+    snBytes.resize(4);
+    for(int i = 0; i < 4; i++) {
+        snBytes[3 - i] = sendCommandAndWait(createCommand(7, 0, EEPROM_SN_SHIFT + i))[0];
     }
-};
+    QString sn = static_cast<QString>(snBytes);
+    storage.setSn(sn);
+    emit snReadFinished(sn);
+    Logger::logInfo(QString("Serial number read: %1").arg(sn).toStdString());
+}
 
-//s.n included in answer from device(question "who are you?")
-void SerialSi3kManager::readSnDevice(){
-  if(serial->isOpen()){
-      QByteArray deviceInfo =  storage.getDeviceInfo();
-      if(deviceInfo.size()  ==  32){
-          QString str;
-          for(int it = 10; it < 16; ++it){
-              str += QString::number(deviceInfo[it]);
-            }
-          storage.setSnDevice(str);
-          qDebug()<<"s.n "<<str;
-        }
-    }
-};
-
-//----------------------------------------------------------
-//build correct request for send to device
 QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2){
     QByteArray cmd_arr;
     cmd_arr.resize(7);
@@ -478,10 +447,11 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
     return cmd_arr;
 };
 
-//The list of func for filling begin information from device
 void SerialSi3kManager::updateData(){
     readTimezone();
     readTempRanges();
+    readSerialNumber();
+    readFwVersion();
     readInspections();
     readLogs();
     statusUpdate(true);
@@ -558,9 +528,6 @@ void SerialSi3kManager::setPort(const uint8_t &Nport){
     serial->setPortName(str);
 };
 
-bool SerialSi3kManager::getConnectStatus()const{
-  return isConnected;
-};
 
 QString SerialSi3kManager::getPortName()const{
   return serial->portName();

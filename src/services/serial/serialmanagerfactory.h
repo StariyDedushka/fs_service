@@ -5,6 +5,7 @@
 #include <QMap>
 #include <QString>
 #include "iserialmanager.h"
+#include "logging.h"
 
 /**
  * Фабрика для предоставления менеджеров через интерфейс ISerialManager.
@@ -64,6 +65,7 @@ public:
      */
     Q_INVOKABLE QString activeManagerType() const;
 
+
 signals:
     void managerRegistered(const QString& managerId);
     void managerUnregistered(const QString& managerId);
@@ -75,7 +77,8 @@ private:
      * Детектирование актуального менеджера на основе логики приложения.
      * Реализация зависит от требований бизнес-логики.
      */
-    QString detectManagerType() const;
+    // QString detectManagerType() const;
+    void startDetection();
 
     QMap<QString, ISerialManager*> m_managers;
     QString m_activeManagerId;

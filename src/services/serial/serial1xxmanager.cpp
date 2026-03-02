@@ -184,7 +184,8 @@ void Serial1xxManager::initComPort() {
     Logger::logInfo("Initialized a COM port");
 }
 
-void Serial1xxManager::auto_search_com_ports() {
+
+bool Serial1xxManager::auto_search_com_ports() {
 
   const QList<QSerialPortInfo> serialPortInfos = QSerialPortInfo::availablePorts();
 
@@ -192,13 +193,15 @@ void Serial1xxManager::auto_search_com_ports() {
       serial->setPortName(p.portName());
       if (serial->open(QIODevice::ReadWrite)) {
           if(askSerialPort()){
+              emit deviceFound("1xx");
               updateData();
-              return;
-              // break;
+              return true;
             };
         }
     }
   Logger::logWarning("No devices in the system gave a valid answer");
+    serial->close();
+  return false;
 };
 
 //connect button on manual connection section
@@ -220,6 +223,7 @@ void Serial1xxManager::closeSerialPort(){
       Logger::logInfo(serial->portName().toStdString() + " was closed");
       serial->close();
       statusUpdate(false);
+      emit deviceDisconnected("1xx");
     }
 };
 
@@ -277,7 +281,7 @@ void Serial1xxManager::readFwVersion(){
 };
 
 //s.n included in answer from device(question "who are you?")
-void Serial1xxManager::readSnDevice(){
+void Serial1xxManager::readSerialNumber(){
   if(serial->isOpen()){
       QByteArray deviceInfo =  storage.getDeviceInfo();
       if(deviceInfo.size()  ==  32){
@@ -285,7 +289,7 @@ void Serial1xxManager::readSnDevice(){
           for(int it = 10; it < 16; ++it){
               str += QString::number(deviceInfo[it]);
             }
-          storage.setSnDevice(str);
+          storage.setSn(str);
           qDebug()<<"s.n "<<str;
         }
     }
@@ -309,7 +313,7 @@ QByteArray Serial1xxManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t 
 //The list of func for filling begin information from device
 void Serial1xxManager::updateData(){
   receivedData.clear();
-  readSnDevice();
+  readSerialNumber();
   receivedData.clear();
   readFwVersion();
   receivedData.clear();
@@ -404,9 +408,6 @@ void Serial1xxManager::setPort(const uint8_t &Nport){
   serial->setPortName(str);
 };
 
-bool Serial1xxManager::getConnectStatus()const{
-  return isConnected;
-};
 
 QString Serial1xxManager::getPortName()const{
   return serial->portName();

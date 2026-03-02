@@ -1,6 +1,11 @@
 add_library(storage STATIC
-    deviceinfostorage.cpp
-    deviceinfostorage.h
+    1xxstorage.cpp
+    1xxstorage.h
+    si3kstorage.cpp
+    si3kstorage.h
+    iinfostorage.h
+    deviceinfofactory.cpp
+    deviceinfofactory.h
     databasemanager.cpp
     databasemanager.h
 )

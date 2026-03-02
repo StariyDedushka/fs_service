@@ -41,7 +41,7 @@ public:
   // Getters:
   Q_INVOKABLE QString getPortName() const;
   uint8_t getPortNumber() const;
-  Q_INVOKABLE bool getConnectStatus() const;
+  Q_INVOKABLE virtual bool connectionStatus() const override { return serial->isOpen(); }
 
   // receiving logs
   /**
@@ -97,17 +97,20 @@ public:
    */
   void sendCommand(const QByteArray& cmd);
 
+  bool checkConnectionStatus() const;
+
   // Public member to hold the process bar value.
   uint32_t processBarValue = 0;
 
   // Array to manage control settings for the device.
   bool controllSettings[9] { false };
   std::array<std::pair<int, int>, 4> tempRanges { std::make_pair(2, 8), std::make_pair(8, 15), std::make_pair(15, 25), std::make_pair(25, 30)};
+  void terminateConnection();
 
 
 public slots:
   // Connection management:
-  Q_INVOKABLE void auto_search_com_ports() override; // Automatically searches for available COM ports.
+  Q_INVOKABLE bool auto_search_com_ports() override; // Automatically searches for available COM ports.
   void manualPortConnect() override; // Manually connects to a specified port.
   Q_INVOKABLE void closeSerialPort() override; // Closes the current serial port connection.
 
@@ -124,10 +127,11 @@ public slots:
   void readFwVersion() override;
   void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);
+  bool askSerialPort() override; // Device confirm.
 
 private slots:
   void getBlock() override; // Retrieves a block of data.
-  void readSnDevice() override; // Reads the serial number of the device.
+  void readSerialNumber() override; // Reads the serial number of the device.
 
   // void writeData(const QByteArray &data); // Writes data to the device.
   void updateData() override;
@@ -148,6 +152,10 @@ signals:
     void controlRangeReadFinished(std::pair<int, int> range);
     void readingFinished();
     void logsReadStarted();
+    void deviceFound(const QString& name);
+    void deviceDisconnected(const QString& name);
+    void snReadFinished(const QString& sn); // serial number reading finished
+    void fwVersionReadFinished(const QString& fwVersion); // firmware version reading finished
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
@@ -155,7 +163,6 @@ private:
   uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
   std::pair<QDateTime, QDateTime> readLogStartEndTime();
   void resetSpeed() override; // Resets the speed settings.
-  bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
   void cancelWait();
   void dumpLogs(const QVector<Data::LogPoint>& data);
@@ -185,6 +192,7 @@ private:
   uint8_t repeatTimes = 0;
   bool waitingForResponse = false;
   bool responseReady = false;
+  bool dataDownloaded = false;
 };
 
 #endif // SERIALPORTMANAGER_H

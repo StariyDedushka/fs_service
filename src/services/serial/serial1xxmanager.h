@@ -34,13 +34,14 @@ public:
   // Getters:
   QString getPortName() const;
   uint8_t getPortNumber() const;
-  bool getConnectStatus() const;
+  Q_INVOKABLE virtual bool connectionStatus() const override { return serial->isOpen(); }
 
   // receiving logs
   int askLogSize();
   void readLogs();
   int readInspections();
   int readTimezone();
+  void terminateConnection();
   /**
    * @brief waitForAnswer
    * @details starts event loop to wait for the connected device to answer a command
@@ -55,7 +56,7 @@ public:
 
 public slots:
   // Connection management:
-  void auto_search_com_ports(); // Automatically searches for available COM ports.
+  bool auto_search_com_ports(); // Automatically searches for available COM ports.
   void manualPortConnect(); // Manually connects to a specified port.
   void closeSerialPort(); // Closes the current serial port connection.
 
@@ -85,7 +86,7 @@ public slots:
 private slots:
   void getBlock(); // Retrieves a block of data.
   void createButtonsMaskByte(); // Creates a byte mask for button control.
-  void readSnDevice(); // Reads the serial number of the device.
+  void readSerialNumber(); // Reads the serial number of the device.
   void writeData(const QByteArray &data); // Writes data to the device.
   void updateData();
   void statusUpdate(const bool &status); // Updates the connection status.
@@ -98,6 +99,8 @@ signals:
   void dataReady();
   void blockDataReady();
   void verificationDateRecorded();
+  void deviceFound(const QString& name);
+  void deviceDisconnected(const QString& name);
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.

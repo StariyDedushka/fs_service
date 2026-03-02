@@ -1,4 +1,0 @@
-#ifndef DEVICEVIEWMODEL_H
-#define DEVICEVIEWMODEL_H
-
-#endif

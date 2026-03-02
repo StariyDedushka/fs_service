@@ -11,12 +11,13 @@ class ISerialManager : public QObject
   QML_UNCREATABLE("This is an interface for serial managers")
 
 public:
-  ISerialManager() = default;
+    ISerialManager() = default;
     ~ISerialManager() = default;
+    virtual bool connectionStatus() const = 0;
 
 public slots:
   // Connection management:
-    virtual void auto_search_com_ports() = 0; // Automatically searches for available COM ports.
+    virtual bool auto_search_com_ports() = 0; // Automatically searches for available COM ports.
     virtual void manualPortConnect() = 0; // Manually connects to a specified port.
     virtual void closeSerialPort() = 0; // Closes the current serial port connection.
 
@@ -25,15 +26,19 @@ public slots:
     virtual void readFwVersion() = 0; // read firmware version of the device
     virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
     virtual void getAllData() = 0;
+    virtual bool askSerialPort() = 0; // Device confirm.
 
 private slots:
     virtual void getBlock() = 0; // Retrieves a block of data.
-    virtual void readSnDevice() = 0; // Reads the serial number of the device.
+    virtual void readSerialNumber() = 0; // Reads the serial number of the device.
     virtual void updateData() = 0;
+
+signals:
+    void deviceFound(const QString& name);
+    void deviceDisconnected(const QString& name);
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.
-    virtual bool askSerialPort() = 0; // Device confirm.
 
   /**
    * @brief initComPort
