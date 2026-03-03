@@ -6,15 +6,15 @@
 #include <QObject>
 #include <QVector>
 #include <QDateTime>
+#include "deviceinfodispatcher.h"
 
-class DeviceInfoStorage;
 
 class ExportDataFromBytes: public QObject
 {
   Q_OBJECT
 
 public:
-  ExportDataFromBytes();
+  ExportDataFromBytes(DeviceInfoDispatcher* storage);
   /**
    * @brief A structure to store timestamped sensor data for temperature and humidity readings.
    *
@@ -66,7 +66,7 @@ signals:
 private:
     uint16_t exportBits(QByteArray &data,uint8_t &startBit,uint8_t bitLength,uint32_t iter);
     QVector<Data> storageParsedData;///< Vector of parsed data
-    DeviceInfoStorage &storage;
+    DeviceInfoDispatcher *storage;
     float maxT = 70;
     float minT = -50;
     float maxH = 100;

@@ -10,33 +10,12 @@ class InfoStorage1xx: public IInfoStorage
     // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(int rangeLower READ getControlRangeLower NOTIFY controlRangesChanged)
-    Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangesChanged)
+    Q_PROPERTY(int rangeLower READ getControlRangeLower WRITE setControlRangeLower NOTIFY controlRangesChanged)
+    Q_PROPERTY(int rangeUpper READ getControlRangeUpper WRITE setControlRangeUpper NOTIFY controlRangesChanged)
 
-signals:
-    /**
-     * @brief timezoneChanged signals change in the timezoneShift parameter
-     */
-    void timezoneChanged();
-    /**
-     * @brief dateTimeChanged signals change in the current dateTime parameter
-     */
-    void dateTimeChanged();
-    /**
-     * @brief timeChanged signals change in the current dateTime.time parameter
-     */
-    void timeChanged();
-    /**
-     * @brief timeChanged signals change in the current dateTime.date parameter
-     */
-    void dateChanged();
-    /**
-     * @brief controlRangeChanged signals change in the current temperature control interval
-     */
-    void controlRangesChanged();
 
 public:
-    InfoStorage1xx();
+    InfoStorage1xx() = default;
     ~InfoStorage1xx() = default;
     /**
      * @brief Getters for retrieving stored variables.
@@ -49,7 +28,7 @@ public:
     QDate getVerificationDate() override;
     QString getModelDevice() override;
     QString getFwVersion() override;
-    QString getSnDevice() override;
+    QString getSn() override;   // get device serial number
     QDateTime getDateTime() override;
     QByteArray getDeviceInfo() override;
 
@@ -62,6 +41,8 @@ public:
     void setModelDevice(const QString& deviceModel) override;
     void setFwVersion(const QString& fw) override;
     void setSn(const QString& sn) override;
+    Q_INVOKABLE void setControlRangeLower(int limit) override;
+    Q_INVOKABLE void setControlRangeUpper(int limit) override;
     Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
     Q_INVOKABLE void setDateTime(const QString& dt) override;
     Q_INVOKABLE void setDate(const QString& date) override;
@@ -100,14 +81,14 @@ public slots:
     void setHumid(float h);
     void setVolumeLevel(uint8_t level);
     void setBlockSizeValue(uint32_t size);
-    void setVerificationDate(QDate d);
-    void setModelDevice(QString deviceModel);
-    void setFwVersion(QString fw);
-    void setSn(QString sn);
-    void setFromDateDB(QDateTime from);
-    void setToDateDB(QDateTime to);
-    void setDeviceInfo(QByteArray Info);
-    void setDataBlock(QByteArray db);
+    // void setVerificationDate(QDate d);
+    // void setModelDevice(const QString& deviceModel);
+    // void setFwVersion(const QString& fw);
+    // void setSn(QString sn);
+    // void setFromDateDB(QDateTime from);
+    // void setToDateDB(QDateTime to);
+    void setDeviceInfo(const QByteArray& Info);
+    void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
     void setControlSettings(bool* array);
 

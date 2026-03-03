@@ -9,6 +9,7 @@
 #include "databasemanager.h"
 #include <QDateTime>
 #include "data_structures.h"
+#include "deviceinfodispatcher.h"
 
 class DataBridge : public QObject
 {
@@ -16,7 +17,7 @@ class DataBridge : public QObject
     QML_ELEMENT
 
 public:
-    explicit DataBridge(QObject *parent = nullptr, DatabaseManager* db = nullptr, DeviceInfoStorage* storage = nullptr);
+    explicit DataBridge(QObject *parent = nullptr, DatabaseManager* db = nullptr, DeviceInfoDispatcher* storage = nullptr);
 
 public slots:
     QVariantMap getChartData();
@@ -28,7 +29,7 @@ signals:
 
 private:
     DatabaseManager* db;
-    DeviceInfoStorage *storage;
+    DeviceInfoDispatcher *storage;
 };
 
 #endif

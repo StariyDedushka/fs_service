@@ -1,13 +1,13 @@
-#include "deviceinfofactory.h"
+#include "deviceinfodispatcher.h"
 
-DeviceInfoFactory::DeviceInfoFactory(SerialManagerFactory* factory, QObject* parent)
+DeviceInfoDispatcher::DeviceInfoDispatcher(SerialManagerDispatcher* factory, QObject* parent)
     : QObject(parent)
     , m_factory(factory)
 {
-    connect(m_factory, &SerialManagerFactory::activeManagerChanged, this, &DeviceInfoFactory::onActiveManagerChanged);
+    connect(m_factory, &SerialManagerDispatcher::activeManagerChanged, this, &DeviceInfoDispatcher::onActiveManagerChanged);
 }
 
-void DeviceInfoFactory::registerStorage(const QString& storageId, IInfoStorage* storage)
+void DeviceInfoDispatcher::registerStorage(const QString& storageId, IInfoStorage* storage)
 {
     if (!storage || storageId.isEmpty()) {
         return;
@@ -21,7 +21,7 @@ void DeviceInfoFactory::registerStorage(const QString& storageId, IInfoStorage* 
     }
 }
 
-void DeviceInfoFactory::unregisterStorage(const QString& storageId)
+void DeviceInfoDispatcher::unregisterStorage(const QString& storageId)
 {
     if (m_storages.contains(storageId)) {
         if (m_activeStorageId == storageId) {
@@ -50,12 +50,12 @@ void DeviceInfoFactory::unregisterStorage(const QString& storageId)
     }
 }
 
-IInfoStorage* DeviceInfoFactory::getStorage(const QString& storageId)
+IInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
 {
     return m_storages.value(storageId, nullptr);
 }
 
-void DeviceInfoFactory::setActiveStorage(const QString& storageId)
+void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
 {
     if (m_storages.contains(storageId) && m_activeStorageId != storageId) {
         m_activeStorageId = storageId;
@@ -64,22 +64,23 @@ void DeviceInfoFactory::setActiveStorage(const QString& storageId)
     }
 }
 
-QStringList DeviceInfoFactory::availableStorages() const
+QStringList DeviceInfoDispatcher::availableStorages() const
 {
     return m_storages.keys();
 }
 
-IInfoStorage* DeviceInfoFactory::activeStorage() const
+IInfoStorage* DeviceInfoDispatcher::activeStorage() const
 {
     return m_activeStorage;
 }
 
-QString DeviceInfoFactory::activeStorageType() const
+QString DeviceInfoDispatcher::activeStorageType() const
 {
     return m_activeStorageId;
 }
 
-void DeviceInfoFactory::onActiveManagerChanged() {
+void DeviceInfoDispatcher::onActiveManagerChanged() {
+    Logger::logInfo(">>> onActiveManagerChanged called, setting: " + m_factory->activeManagerType().toStdString());
     setActiveStorage(m_factory->activeManagerType());
-    Logger::logInfo(QString("Active storage type changed to %1").arg(m_activeStorageId).toStdString());
+    m_activeStorage->setModelDevice(m_factory->activeManagerType());
 }

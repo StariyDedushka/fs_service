@@ -283,16 +283,30 @@ Item {
                 Button {
                     id: btnConnect
                     text: btnState ? qsTr("Отключиться") : qsTr("Подключиться")
-                    width: 100
-                    height: 40
                     property bool btnState: false
 
                     onClicked: {
-                        // loadingPopup.open()
-                        var mgr = SerialFactory.detectActiveManager()
-                        btnState = !btnState
-                        btnState ? mgr.auto_search_com_ports() : mgr.closeSerialPort()
+                        if (!btnState) {
+                            // Подключение: запускаем детектирование,
+                            // результат придёт через activeManagerChanged
+                            SerialFactory.detectActiveManager()
+                            btnState = true
+                        } else {
+                            // Отключение: активный менеджер уже известен
+                            var mgr = SerialFactory.activeManager()
+                            if (mgr) {
+                                mgr.closeSerialPort()
+                                btnState = false
+                            }
+                        }
                     }
+                    background: Rectangle {
+                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
+                        border.color: "#CCCCCC"
+                        border.width: 1
+                        radius: 15
+                    }
+                }
                     Popup {
                         id: loadingPopup
                         height: 200
@@ -319,14 +333,7 @@ Item {
 
                     }
 
-                    background: Rectangle {
-                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                        border.color: "#CCCCCC"
-                        border.width: 1
-                        radius: 15
-                    }
                 }
             }
         }
     }
-}

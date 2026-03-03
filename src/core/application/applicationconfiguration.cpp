@@ -1,8 +1,8 @@
 #include "applicationconfiguration.h"
 
 
-ApplicationConfiguration::ApplicationConfiguration()
-    : storage(*DeviceInfoStorage::instance())
+ApplicationConfiguration::ApplicationConfiguration(DeviceInfoDispatcher *storage)
+    : storage(storage)
 {   
   QFile file("FS_Service.ini");
   if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -45,19 +45,19 @@ ApplicationConfiguration::ApplicationConfiguration()
   //DBasePath = settings2->value("eDataDir.text").toString();
   DBasePath = QString::fromStdString(ini["General"]["eDataDir.text"]);
   Logger::logInfo("DBasePath " + DBasePath.toStdString());
-  storage.setDataBasePath(DBasePath);
+  // storage.setDataBasePath(DBasePath);
   qDebug()<<"DBasePath"<<DBasePath;
 
  // CsvPath = settings2->value("eXlsxDir.text").toString();
   CsvPath = QString::fromStdString(ini["General"]["eXlsxDir.text"]);
   Logger::logInfo("CsvPath " + CsvPath.toStdString());
-  storage.setCsvPath(CsvPath);
+  // storage.setCsvPath(CsvPath);
   qDebug()<<"CsvPath"<<CsvPath;
 
  // PdfPath = settings2->value("ePdfDir.text").toString();
   PdfPath = QString::fromStdString(ini["General"]["ePdfDir.text"]);
   Logger::logInfo("PdfPath " + PdfPath.toStdString());
-  storage.setPdfPath(PdfPath);
+  // storage.setPdfPath(PdfPath);
   qDebug()<<"PdfPath"<<PdfPath;
 
 

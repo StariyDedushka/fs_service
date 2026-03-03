@@ -1,11 +1,11 @@
-#include "serialmanagerfactory.h"
+#include "serialmanagerdispatcher.h"
 
-SerialManagerFactory::SerialManagerFactory(QObject* parent)
+SerialManagerDispatcher::SerialManagerDispatcher(QObject* parent)
     : QObject(parent)
 {
 }
 
-void SerialManagerFactory::registerManager(const QString& managerId, ISerialManager* manager)
+void SerialManagerDispatcher::registerManager(const QString& managerId, ISerialManager* manager)
 {
     if (!manager || managerId.isEmpty()) {
         return;
@@ -19,7 +19,7 @@ void SerialManagerFactory::registerManager(const QString& managerId, ISerialMana
     }
 }
 
-void SerialManagerFactory::unregisterManager(const QString& managerId)
+void SerialManagerDispatcher::unregisterManager(const QString& managerId)
 {
     if (m_managers.contains(managerId)) {
         // Если удаляется активный менеджер, выбираем другой
@@ -50,55 +50,44 @@ void SerialManagerFactory::unregisterManager(const QString& managerId)
     }
 }
 
-ISerialManager* SerialManagerFactory::getManager(const QString& managerId)
+ISerialManager* SerialManagerDispatcher::getManager(const QString& managerId)
 {
     return m_managers.value(managerId, nullptr);
 }
 
-// ISerialManager* SerialManagerFactory::detectActiveManager()
-// {
-//     QString detectedType = detectManagerType();
-
-//     if (!detectedType.isEmpty() && m_managers.contains(detectedType)) {
-//         setActiveManager(detectedType);
-//         return m_activeManager;
-//     }
-
-//     return nullptr;
-// }
-
-void SerialManagerFactory::setActiveManager(const QString& managerId)
+void SerialManagerDispatcher::setActiveManager(const QString& managerId)
 {
     if (m_managers.contains(managerId) && m_activeManagerId != managerId) {
         m_activeManagerId = managerId;
         m_activeManager = m_managers[managerId];
         emit activeManagerChanged();
     }
+    Logger::logInfo(QString("Current manager id is ").arg(managerId).toStdString());
 }
 
-QStringList SerialManagerFactory::availableManagers() const
+QStringList SerialManagerDispatcher::availableManagers() const
 {
     return m_managers.keys();
 }
 
-ISerialManager* SerialManagerFactory::activeManager() const
+ISerialManager* SerialManagerDispatcher::activeManager() const
 {
     return m_activeManager;
 }
 
-QString SerialManagerFactory::activeManagerType() const
+QString SerialManagerDispatcher::activeManagerType() const
 {
     return m_activeManagerId;
 }
 
-// QString SerialManagerFactory::detectManagerType() const
+// QString SerialManagerDispatcher::detectManagerType() const
 // {
 
 //     Logger::logInfo("Trying to detect an active manager...");
 //     if (!m_managers.isEmpty()) {
 //         for(int i = 0; i < m_managers.size(); i++) {
 //             QVector<ISerialManager*> mgrs = m_managers.values();
-//             connect(mgrs.at(i), &ISerialManager::deviceFound, this, &SerialManagerFactory::setActiveManager);
+//             connect(mgrs.at(i), &ISerialManager::deviceFound, this, &SerialManagerDispatcher::setActiveManager);
 //             mgrs.at(i)->auto_search_com_ports();
 //             Logger::logInfo("Setting an active manager: " + m_activeManagerId.toStdString());
 //             return m_activeManagerId;
@@ -110,7 +99,7 @@ QString SerialManagerFactory::activeManagerType() const
 // }
 // serialmanagerfactory.cpp
 
-ISerialManager* SerialManagerFactory::detectActiveManager()
+ISerialManager* SerialManagerDispatcher::detectActiveManager()
 {
     if (m_managers.isEmpty())
         return nullptr;
@@ -119,28 +108,23 @@ ISerialManager* SerialManagerFactory::detectActiveManager()
     return nullptr; // результат придёт асинхронно через activeManagerChanged()
 }
 
-void SerialManagerFactory::startDetection()
+void SerialManagerDispatcher::startDetection()
 {
-    Logger::logInfo("Trying to detect an active manager...");
-
     const QList<QString> ids = m_managers.keys();
     for (const QString& id : ids) {
         ISerialManager* mgr = m_managers[id];
 
-        // Однократный коннект — отключится сам после первого срабатывания
-        connect(mgr, &ISerialManager::deviceFound, this,
-                [this, id](const QString&) {
-                    // Отключаем сигналы поиска у всех менеджеров
-                    for (auto* m : m_managers)
-                        disconnect(m, &ISerialManager::deviceFound, this, nullptr);
+        // Устанавливаем активный менеджер до поиска — если найдёт устройство,
+        // хранилище уже будет готово
+        setActiveManager(id);
 
-                    setActiveManager(id);
-                    Logger::logInfo("Active manager set: " + id.toStdString());
-                },
-                Qt::SingleShotConnection  // Qt6.x: автоматически отключается после первого срабатывания
-                );
+        if (mgr->auto_search_com_ports()) {
+            // Устройство найдено — менеджер уже активен, выходим
+            return;
+        }
 
-        mgr->auto_search_com_ports();
+        // Не нашли — сбрасываем и пробуем следующий
+        m_activeManagerId.clear();
+        m_activeManager = nullptr;
     }
 }
-

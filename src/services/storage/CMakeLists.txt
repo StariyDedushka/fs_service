@@ -4,21 +4,11 @@ add_library(storage STATIC
     si3kstorage.cpp
     si3kstorage.h
     iinfostorage.h
-    deviceinfofactory.cpp
-    deviceinfofactory.h
+    deviceinfodispatcher.cpp
+    deviceinfodispatcher.h
     databasemanager.cpp
     databasemanager.h
 )
-
-# qt_add_qml_module(storage
-#     URI fs_service.Storage
-#     VERSION 1.0
-#     STATIC
-#     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/fs_service/Storage
-#     SOURCES
-#         deviceinfostorage.cpp
-#         deviceinfostorage.h
-# )
 
 target_include_directories(storage
     PUBLIC

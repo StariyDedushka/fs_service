@@ -11,31 +11,11 @@ class Si3kInfoStorage: public IInfoStorage
     // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(int rangeLower READ getControlRangeLower NOTIFY controlRangesChanged)
-    Q_PROPERTY(int rangeUpper READ getControlRangeUpper NOTIFY controlRangesChanged)
+    Q_PROPERTY(int rangeLower READ getControlRangeLower WRITE setControlRangeLower NOTIFY controlRangesChanged)
+    Q_PROPERTY(int rangeUpper READ getControlRangeUpper WRITE setControlRangeUpper NOTIFY controlRangesChanged)
 
-signals:
-    /**
-     * @brief timezoneChanged signals change in the timezoneShift parameter
-     */
-    void timezoneChanged();
-    /**
-     * @brief dateTimeChanged signals change in the current dateTime parameter
-     */
-    void dateTimeChanged();
-    /**
-     * @brief timeChanged signals change in the current dateTime.time parameter
-     */
-    void timeChanged();
-    /**
-     * @brief timeChanged signals change in the current dateTime.date parameter
-     */
-    void dateChanged();
-    /**
-     * @brief controlRangeChanged signals change in the current temperature control interval
-     */
-    void controlRangesChanged();
 public:
+    Si3kInfoStorage() = default;
     ~Si3kInfoStorage() = default;
 
     Q_INVOKABLE uint getTimezone() const override;
@@ -44,7 +24,7 @@ public:
     QDate getVerificationDate() override;
     QString getModelDevice() override;
     QString getFwVersion() override;
-    QString getSnDevice() override;
+    QString getSn() override;
     QDateTime getDateTime() override;
     QByteArray getDeviceInfo() override;
 
@@ -57,6 +37,8 @@ public:
     void setModelDevice(const QString& deviceModel) override;
     void setFwVersion(const QString& fw) override;
     void setSn(const QString& sn) override;
+    Q_INVOKABLE void setControlRangeLower(int limit) override;
+    Q_INVOKABLE void setControlRangeUpper(int limit) override;
     Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
     Q_INVOKABLE void setDateTime(const QString& dt) override;
     Q_INVOKABLE void setDate(const QString& date) override;
@@ -74,11 +56,6 @@ public slots:
     void setControlRange(const std::pair<int, int>& range) override;
 
 private:
-    Si3kInfoStorage() = default;
-    Si3kInfoStorage(const Si3kInfoStorage&) = delete;
-    Si3kInfoStorage& operator = (const Si3kInfoStorage) = delete;
-
-    static Si3kInfoStorage *instancePtr;
     float temperature = 0.0;
     std::pair<int, int> currentRange;
     uint utcTimezoneShift;

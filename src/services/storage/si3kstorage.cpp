@@ -1,12 +1,5 @@
 #include "si3kstorage.h"
 
-Si3kInfoStorage* Si3kInfoStorage::instancePtr = nullptr;
-
-Si3kInfoStorage* Si3kInfoStorage::instance(){
-    if(instancePtr == nullptr)
-        instancePtr = new Si3kInfoStorage();
-  return instancePtr;
-} ;
 
 QString Si3kInfoStorage::getModelDevice(){
   return ModelDevice;
@@ -29,7 +22,7 @@ QString Si3kInfoStorage::getFwVersion(){
   return fwVersion;
 };
 
-QString Si3kInfoStorage::getSnDevice(){
+QString Si3kInfoStorage::getSn(){
   return snDevice;
 };
 
@@ -132,5 +125,15 @@ void Si3kInfoStorage::setVerificationDate(const QDate& d){
 
 void Si3kInfoStorage::setControlRange(const std::pair<int, int>& range) {
     currentRange = range;
+    emit controlRangesChanged();
+}
+
+void Si3kInfoStorage::setControlRangeLower(int limit) {
+    currentRange.first = limit;
+    emit controlRangesChanged();
+}
+
+void Si3kInfoStorage::setControlRangeUpper(int limit) {
+    currentRange.second = limit;
     emit controlRangesChanged();
 }

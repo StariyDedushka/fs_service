@@ -5,10 +5,10 @@
 #include <QFile>
 #include <QTime>
 #include <QtSql/QSqlQuery>
-#include "deviceinfostorage.h"
+#include <QtSql/QSqlError>
+#include "iinfostorage.h"
 #include "logging.h"
 #include "data_structures.h"
-#include <QtSql/QSqlError>
 
 class DatabaseManager : public QObject {
     Q_OBJECT
@@ -18,12 +18,10 @@ class DatabaseManager : public QObject {
     Q_PROPERTY(double dataStart READ getDataStart WRITE setDataStart NOTIFY dataPeriodChanged)
     Q_PROPERTY(double dataEnd READ getDataEnd WRITE setDataEnd NOTIFY dataPeriodChanged)
 
-
 public:
-    DatabaseManager();
+    explicit DatabaseManager(QObject* parent = nullptr);
     ~DatabaseManager();
     QVector<Data::LogPoint> loadAllData();
-    // QVector<Data::LogPoint> loadAllData(double start, double end);
     QString getDb() { return connectionName; }
     int getEntriesCount() { return entries; }
     double getDataStart() { return dataStart; }
@@ -37,6 +35,7 @@ public slots:
     bool initDb();
     void onConnectStarted();
     Q_INVOKABLE QStringList getDbList();
+    void setActiveStorage(IInfoStorage* storage);
 
 signals:
     void errorOccured();
@@ -45,19 +44,19 @@ signals:
     void dbListChanged();
     void entriesCountChanged(int entries);
     void dataPeriodChanged();
+    void deviceChanged(const QString& device);
 
 private:
-
     void filterRecords(QVector<Data::LogPoint>& data);
     void decimateToSize(QVector<Data::LogPoint>& data);
-    void connectToDb();
-    int entries;
+
+    IInfoStorage* activeStorage = nullptr;
+    int entries = 0;
     double dataStart = 0;
     double dataEnd = 1;
-    quint64 timeStart;
-    quint64 trueTimeStart;
+    quint64 timeStart = 0;
+    quint64 trueTimeStart = 0;
     QString connectionName;
-    DeviceInfoStorage *storage;
 };
 
 #endif

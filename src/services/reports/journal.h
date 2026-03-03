@@ -13,7 +13,7 @@
 #include <QUrl>
 #include <QString>
 #include "exportdatafrombytes.h"
-#include "deviceinfostorage.h"
+#include "deviceinfodispatcher.h"
 #include "globaldefines.h"
 
 /**
@@ -28,7 +28,7 @@ class Journal : public QObject
   Q_OBJECT
 
 public:
-  Journal(const QString &location, const QString &organization, const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp);
+  Journal(DeviceInfoDispatcher *storage, const QString &location, const QString &organization, const QString &responsiblePerson, QVector<ExportDataFromBytes::Data> &exp);
 
   struct DayAverage{
     QDateTime date;
@@ -52,7 +52,7 @@ private:
      QString sensorType;
      QString serialNumber;
      QString nextCheckDate;
-     DeviceInfoStorage *storage;
+     DeviceInfoDispatcher *storage;
      QVector<ExportDataFromBytes::Data> &entries;
      QVector<DayAverage> reportData;
      void drawHeader(QTextDocument &document) const;

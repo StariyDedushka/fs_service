@@ -41,10 +41,10 @@ public:
     Q_INVOKABLE virtual uint getTimezone() const = 0;
     Q_INVOKABLE virtual int getControlRangeLower() = 0;
     Q_INVOKABLE virtual int getControlRangeUpper() = 0;
-    virtual QDate getVerificationDate();
+    virtual QDate getVerificationDate() = 0;
     virtual QString getModelDevice() = 0;
     virtual QString getFwVersion() = 0;
-    virtual QString getSnDevice() = 0;
+    virtual QString getSn() = 0;
     virtual QDateTime getDateTime() = 0;
     virtual QByteArray getDeviceInfo() = 0;
 
@@ -57,6 +57,8 @@ public:
     virtual void setModelDevice(const QString& deviceModel) = 0;
     virtual void setFwVersion(const QString& fw) = 0;
     virtual void setSn(const QString& sn) = 0;
+    Q_INVOKABLE virtual void setControlRangeLower(int limit) = 0;
+    Q_INVOKABLE virtual void setControlRangeUpper(int limit) = 0;
     Q_INVOKABLE virtual void setDateTime(const QDateTime& dt) = 0;
     Q_INVOKABLE virtual void setDateTime(const QString& dt) = 0;
     Q_INVOKABLE virtual void setDate(const QString& date) = 0;

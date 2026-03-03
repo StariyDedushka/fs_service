@@ -5,8 +5,8 @@ add_library(serial STATIC
     serialsi3kmanager.h
 
     iserialmanager.h
-    serialmanagerfactory.cpp
-    serialmanagerfactory.h
+    serialmanagerdispatcher.cpp
+    serialmanagerdispatcher.h
     exportdatafrombytes.cpp
     exportdatafrombytes.h
 )

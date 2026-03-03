@@ -22,7 +22,7 @@ QString InfoStorage1xx::getFwVersion(){
   return fwVersion;
 };
 
-QString InfoStorage1xx::getSnDevice(){
+QString InfoStorage1xx::getSn(){
   return snDevice;
 };
 
@@ -76,11 +76,11 @@ int InfoStorage1xx::getControlRangeUpper() {
   };
 
 // == == = == = == = == = setters == == = == = == = == =
-void InfoStorage1xx::setModelDevice(QString deviceModel){
+void InfoStorage1xx::setModelDevice(const QString& deviceModel){
   ModelDevice = deviceModel;
 };
 
-void InfoStorage1xx::setDeviceInfo(QByteArray Info){
+void InfoStorage1xx::setDeviceInfo(const QByteArray& Info){
   deviceInfo = Info;
 };
 
@@ -103,6 +103,10 @@ void InfoStorage1xx::setDateTime(const QString& dt){
     dateTime.setDate(resultDate);
     dateTime.setTime(resultTime);
     emit dateTimeChanged();
+};
+
+void InfoStorage1xx::setDateTime(const QDateTime& dt){
+  dateTime = dt;
 };
 
 void InfoStorage1xx::setDate(const QString& date){
@@ -139,11 +143,11 @@ void InfoStorage1xx::setDateTimeNow() {
     emit dateTimeChanged();
 }
 
-void InfoStorage1xx::setFwVersion(QString fw){
+void InfoStorage1xx::setFwVersion(const QString& fw){
   fwVersion = fw;
 };
 
-void InfoStorage1xx::setSn(QString sn){
+void InfoStorage1xx::setSn(const QString& sn){
   snDevice = sn;
 };
 
@@ -159,7 +163,7 @@ void InfoStorage1xx::setVolumeLevel(uint8_t level){
   VolumeLevel = level;
 };
 
-void InfoStorage1xx::setVerificationDate(QDate d){
+void InfoStorage1xx::setVerificationDate(const QDate& d){
   VerificationDate = d;
 };
 
@@ -171,17 +175,25 @@ void InfoStorage1xx::setRangeValue(uint8_t range){
   RangeValue = range;
 };
 
-void InfoStorage1xx::setDataBlock(QByteArray db){
+void InfoStorage1xx::setControlRange(const std::pair<int, int>& range) {
+    currentRange = range;
+    emit controlRangesChanged();
+}
+
+void InfoStorage1xx::setDataBlock(const QByteArray& db){
   DataBlock = db;
 }
 
-void InfoStorage1xx::setFromDateDB(QDateTime from){
-   FromDB = from;
-};
 
-void InfoStorage1xx::setToDateDB(QDateTime to){
-  ToDB = to;
-};
+void InfoStorage1xx::setControlRangeLower(int limit) {
+    currentRange.first = limit;
+    emit controlRangesChanged();
+}
+
+void InfoStorage1xx::setControlRangeUpper(int limit) {
+    currentRange.second = limit;
+    emit controlRangesChanged();
+}
 
 void InfoStorage1xx::setControlSettings(bool* array){
     for(uint8_t it = 1;it <= 9;++it)
@@ -189,7 +201,7 @@ void InfoStorage1xx::setControlSettings(bool* array){
 };
 
 void InfoStorage1xx::setRangeFor211(int8_t InTempLower, int8_t InTempUpper, uint8_t InHumidLower, uint8_t InHumidUpper,
-                                       int8_t OutTempLower, int8_t OutTempUpper, uint8_t OutHumidLower, uint8_t OutHumidUpper){
+                                    int8_t OutTempLower, int8_t OutTempUpper, uint8_t OutHumidLower, uint8_t OutHumidUpper){
   InTempLowerControl = InTempLower;
   InTempUpperControl = InTempUpper;
   InHumidLowerControl = InHumidLower;

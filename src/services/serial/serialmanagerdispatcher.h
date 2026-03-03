@@ -1,5 +1,5 @@
-#ifndef SERIALMANAGERFACTORY_H
-#define SERIALMANAGERFACTORY_H
+#ifndef SERIALMANAGERDISPATCHER_H
+#define SERIALMANAGERDISPATCHER_H
 
 #include <QObject>
 #include <QMap>
@@ -11,7 +11,7 @@
  * Фабрика для предоставления менеджеров через интерфейс ISerialManager.
  * Не зависит от конкретных реализаций или ApplicationContext.
  */
-class SerialManagerFactory : public QObject
+class SerialManagerDispatcher : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QStringList availableManagers READ availableManagers NOTIFY availableManagersChanged)
@@ -19,7 +19,7 @@ class SerialManagerFactory : public QObject
     Q_PROPERTY(ISerialManager* manager READ activeManager NOTIFY activeManagerChanged)
 
 public:
-    explicit SerialManagerFactory(QObject* parent = nullptr);
+    explicit SerialManagerDispatcher(QObject* parent = nullptr);
 
     /**
      * Регистрация менеджера в фабрике.

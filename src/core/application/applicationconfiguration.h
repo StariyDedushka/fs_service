@@ -11,7 +11,7 @@
 
 #include "ini.h"
 #include "logging.h"
-#include "deviceinfostorage.h"
+#include "deviceinfodispatcher.h"
 
 /**
  * @class ApplicationConfiguration
@@ -37,7 +37,7 @@ public:
    * CSV files, and database connections, storing the relevant
    * information in the program's storage for later use.
    */
-  ApplicationConfiguration();
+  ApplicationConfiguration(DeviceInfoDispatcher *storage);
 
   /**
    * @brief Destructor delete tempory file temp.ini
@@ -63,7 +63,7 @@ public:
 
 private:
   std::unique_ptr<QSettings> settings = std::make_unique<QSettings>("FS_Service.ini", QSettings::IniFormat);
-  DeviceInfoStorage &storage;
+  DeviceInfoDispatcher *storage;
   QString AdobePath;
   QString DBasePath;
   QString CsvPath;

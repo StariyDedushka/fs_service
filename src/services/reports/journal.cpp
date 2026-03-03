@@ -1,27 +1,32 @@
 #include "journal.h"
 
-Journal::Journal(const QString &location, const QString &organization, const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp)
-  : location(location), organization(organization), responsiblePerson(responsiblePerson), storage(DeviceInfoStorage::instance()),entries(exp)
+Journal::Journal(DeviceInfoDispatcher *storage, const QString &location, const QString &organization,
+                 const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp)
+    : location(location)
+    , organization(organization)
+    , responsiblePerson(responsiblePerson)
+    , storage(storage)
+    , entries(exp)
 {
   QString innerSensor = "Внутренний датчик";
   QString externalSensor = "Внешний датчик";
   calculateRangeOfEachDay();
-  product = storage->getModelDevice();
+  // product = storage->activeStorage()->getModelDevice();
 
   if(product == DEV_1XX){
       sensorType = innerSensor;
     }
   else{
-      if(storage->isInnerSensor()){
-          sensorType = innerSensor;
-        }
-      else{
-          sensorType = externalSensor;
-        }
+      // if(storage->activeStorage()->isInnerSensor()){
+      //     sensorType = innerSensor;
+      //   }
+      // else{
+      //     sensorType = externalSensor;
+      //   }
     }
 
-  serialNumber = storage->getSnDevice();
-  QDate last_Verification = storage->getVerificationDate();
+  serialNumber = storage->activeStorage()->getSn();
+  QDate last_Verification = storage->activeStorage()->getVerificationDate();
   QDate last_Verification2 =  last_Verification.addYears(2);
   nextCheckDate = last_Verification2.toString("dd.MM.yyyy");
 }
@@ -189,7 +194,7 @@ void Journal::drawHeader(QTextDocument &document) const {
   charFormat.setFontPointSize(10);
   charFormat.setFontWeight(QFont::Normal);
 
-  dataCursor.insertText("c " + storage->getFromDateDB().toString("dd.MM.yyyy") + " по " + storage->getToDateDB().toString("dd.MM.yyyy"),charFormat);
+  // dataCursor.insertText("c " + storage->activeStorage()->getFromDateDB().toString("dd.MM.yyyy") + " по " + storage->activeStorage()->getToDateDB().toString("dd.MM.yyyy"),charFormat);
 
 }
 
@@ -292,23 +297,23 @@ void Journal::calculateRangeOfEachDay() {
         }
 
       // Add entry values to the correct half-day based on the time
-      if (entry.date.time() >=  startTimeF  &&  entry.date.time()  <=  endTimeF) {
-          if(storage->isInnerSensor()){
-              tempFirstHalf.push_back(entry.values[2]);
-              humidFirstHalf.push_back(entry.values[3]);
-            }else{
-              tempFirstHalf.push_back(entry.values[0]);
-              humidFirstHalf.push_back(entry.values[1]);
-            }
-        } else if (entry.date.time() >=  startTimeS  &&  entry.date.time()  <=  endTimeS) {
-          if(storage->isInnerSensor()){
-              tempSecondHalf.push_back(entry.values[2]);
-              humidSecondHalf.push_back(entry.values[3]);
-            }else{
-              tempSecondHalf.push_back(entry.values[0]);
-              humidSecondHalf.push_back(entry.values[1]);
-            }
-        }
+    //   if (entry.date.time() >=  startTimeF  &&  entry.date.time()  <=  endTimeF) {
+    //       if(storage->activeStorage()->isInnerSensor()){
+    //           tempFirstHalf.push_back(entry.values[2]);
+    //           humidFirstHalf.push_back(entry.values[3]);
+    //         }else{
+    //           tempFirstHalf.push_back(entry.values[0]);
+    //           humidFirstHalf.push_back(entry.values[1]);
+    //         }
+    //     } else if (entry.date.time() >=  startTimeS  &&  entry.date.time()  <=  endTimeS) {
+    //       if(storage->activeStorage()->isInnerSensor()){
+    //           tempSecondHalf.push_back(entry.values[2]);
+    //           humidSecondHalf.push_back(entry.values[3]);
+    //         }else{
+    //           tempSecondHalf.push_back(entry.values[0]);
+    //           humidSecondHalf.push_back(entry.values[1]);
+    //         }
+    //     }
     }
 
   // Handle the last day (if it hasn't been processed inside the loop)

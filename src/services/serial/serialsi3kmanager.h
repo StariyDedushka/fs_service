@@ -25,7 +25,7 @@
 #include "globaldefines.h"
 #include "data_structures.h"
 #include "iserialmanager.h"
-#include "deviceinfostorage.h"
+#include "iinfostorage.h"
 
 class SerialSi3kManager : public ISerialManager
 {
@@ -34,7 +34,7 @@ class SerialSi3kManager : public ISerialManager
 
 public:
 
-  SerialSi3kManager();
+  SerialSi3kManager(IInfoStorage* storage);
 
   ~SerialSi3kManager();
 
@@ -103,7 +103,6 @@ public:
   uint32_t processBarValue = 0;
 
   // Array to manage control settings for the device.
-  bool controllSettings[9] { false };
   std::array<std::pair<int, int>, 4> tempRanges { std::make_pair(2, 8), std::make_pair(8, 15), std::make_pair(15, 25), std::make_pair(25, 30)};
   void terminateConnection();
 
@@ -117,10 +116,6 @@ public slots:
   // Setters:
   void setHighBaudRate(); // Sets the baud rate to a high value(230000baud) on both sides.
 
-  // Getters:
-  void getAllData() override; // Retrieves all available data from the device.
-  void getBlockSize();
-
   // Other public slots:
   void writeDateTime() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
@@ -128,13 +123,11 @@ public slots:
   void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);
   bool askSerialPort() override; // Device confirm.
+  void updateData() override;
 
 private slots:
-  void getBlock() override; // Retrieves a block of data.
   void readSerialNumber() override; // Reads the serial number of the device.
 
-  // void writeData(const QByteArray &data); // Writes data to the device.
-  void updateData() override;
   void statusUpdate(const bool &status); // Updates the connection status.
   void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
@@ -143,8 +136,7 @@ private slots:
 
 signals:
     void dataReady();
-    void logDataReady(QVector<Data::LogPoint> data, std::pair<QDateTime, QDateTime> startEnd);
-    void blockDataReady();
+    void logDataReady(QVector<Data::LogPoint> data);
     void verificationDateRecorded();
     void logsReadFinished();
     void timezoneReadFinished();
@@ -183,7 +175,7 @@ private:
 
   QSerialPort *serial;
   QByteArray responseBuffer; // Holds received data.
-  DeviceInfoStorage &storage;
+  IInfoStorage *storage;
   QTimer interPacketTimer;
   QTimer globalTimeoutTimer;
   QTimer readDelayTimer; // polls incoming data buffer to lower CPU load

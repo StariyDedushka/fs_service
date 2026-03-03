@@ -13,7 +13,7 @@
 #include "logging.h"
 #include "globaldefines.h"
 // #include "serialportmanager.h"
-#include "deviceinfostorage.h"
+#include "deviceinfodispatcher.h"
 
 
 class ExportCSV: public QObject
@@ -23,7 +23,7 @@ class ExportCSV: public QObject
 
 
 public:
-  ExportCSV();
+  ExportCSV(DeviceInfoDispatcher *storage);
 
   /**
    * @brief Getters for retrieving stored variables.
@@ -62,7 +62,7 @@ public slots:
 
 private:
   QString defaultFileAddr = "DB.csv";
-  DeviceInfoStorage &storage;
+  DeviceInfoDispatcher *storage;
   QDateTime FromDb;
   QDateTime ToDb;
   bool includeTableOfContents  = false;

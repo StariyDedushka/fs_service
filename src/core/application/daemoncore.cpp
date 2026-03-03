@@ -1,6 +1,6 @@
 #include "daemoncore.h"
 
-DaemonCore::DaemonCore(SerialManagerFactory *factory, QObject *parent)
+DaemonCore::DaemonCore(SerialManagerDispatcher *factory, QObject *parent)
     : QObject(parent)
     , factory(factory)
 {

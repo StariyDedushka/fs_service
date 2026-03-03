@@ -3,11 +3,11 @@
 #include <QDebug>//for debug
 
 
-Serial1xxManager::Serial1xxManager()
+Serial1xxManager::Serial1xxManager(IInfoStorage* storage)
     : serial(new QSerialPort(this))
-    , storage(*DeviceInfoStorage::instance())
+    , storage(storage)
 {
-    // initComPort();
+    initComPort();
     connect(serial, &QSerialPort::readyRead, this, &Serial1xxManager::handleReadyRead);
 };
 
@@ -56,7 +56,7 @@ int Serial1xxManager::readTimezone() {
 
     QByteArray timezoneBytes;
     for(int i = 0; i <= 5; i++) {
-        writeData(createCommand(7, 0, storage.getTimezone() + i));
+        writeData(createCommand(7, 0, storage->getTimezone() + i));
         waitForAnswer();
         timezoneBytes.append(receivedData);
         Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData).toStdString());
@@ -136,16 +136,16 @@ bool Serial1xxManager::askSerialPort()
       waitForAnswer();
 
       QString deviceName;
-      storage.setDeviceInfo(receivedData);
-      QByteArray deviceInfo = storage.getDeviceInfo();
+      // storage->setDeviceInfo(receivedData);
+      // QByteArray deviceInfo = storage->getDeviceInfo();
 
       // SI3K will answer with 2 bytes during the handshake,
       // 1xx and 2xx will answer with 3 bytes
       for(uint8_t it = 0; it < receivedData.size(); ++it){
-          deviceName += deviceInfo[it];
+          deviceName += receivedData[it];
         }
 
-      storage.setModelDevice(deviceName);
+      storage->setModelDevice(deviceName);
 
       if(deviceName != DEV_1XX && deviceName != DEV_2XX){
 
@@ -261,7 +261,7 @@ void Serial1xxManager::readFwVersion(){
           for(const char& it:std::as_const(receivedData)){
               fwVersion += QString::number(it);
             }
-          storage.setFwVersion(fwVersion);
+          storage->setFwVersion(fwVersion);
           repeatTimes = 0;
         }
       else{
@@ -283,13 +283,13 @@ void Serial1xxManager::readFwVersion(){
 //s.n included in answer from device(question "who are you?")
 void Serial1xxManager::readSerialNumber(){
   if(serial->isOpen()){
-      QByteArray deviceInfo =  storage.getDeviceInfo();
+      QByteArray deviceInfo =  storage->getDeviceInfo();
       if(deviceInfo.size()  ==  32){
           QString str;
           for(int it = 10; it < 16; ++it){
               str += QString::number(deviceInfo[it]);
             }
-          storage.setSn(str);
+          storage->setSn(str);
           qDebug()<<"s.n "<<str;
         }
     }
@@ -351,7 +351,7 @@ void Serial1xxManager::readDateTimeFromDevice(){
           dataTime.setTime(QTime(receivedData[0],receivedData[1],0));
           dataTime.setDate(QDate(2000 + receivedData[4],receivedData[3],receivedData[2]));
           qDebug()<<"dataTime"<<dataTime.toString("dd.MM.yyyy hh:mm");
-          storage.setDateTime(dataTime);
+          storage->setDateTime(dataTime);
           repeatTimes = 0;
         }
       else{
@@ -375,7 +375,7 @@ void Serial1xxManager::writeDateTime(){
       receivedData.clear();
       serial->waitForReadyRead(500);//timeout
 
-      QDateTime dataTime = storage.getDateTime();
+      QDateTime dataTime = storage->getDateTime();
       QString hour = QString::number(dataTime.time().hour());
       QString minuts = QString::number(dataTime.time().minute());
 
@@ -453,8 +453,8 @@ void Serial1xxManager::getTempHumid(){
       if(receivedData.size() == 8){
           uint16_t temp = (static_cast<uint16_t>(static_cast<uint8_t>(receivedData[0]) << 8)) | static_cast<uint8_t>(receivedData[1]);
           uint16_t humid = (static_cast<uint16_t>(static_cast<uint8_t>(receivedData[4]) << 8)) | static_cast<uint8_t>(receivedData[5]);
-          storage.setTemperature(temp*0.1);
-          storage.setHumid(humid*0.1);
+          storage->setTemperature(temp*0.1);
+          // storage->setHumid(humid*0.1);
           qDebug()<<"temp: "<<temp*0.1<<"humid"<<humid*0.1;
           Logger::logInfo("temp: " + QString::number(temp*0.1).toStdString() + ", humid: " + QString::number(humid*0.1).toStdString());
           repeatTimes = 0;
@@ -529,7 +529,7 @@ void Serial1xxManager::controlSettings(){
   uint8_t count = 0;
   uint8_t res = receivedData[1];
 
-  storage.setRangeValue(receivedData[1]);
+  // storage->setRangeValue(receivedData[1]);
 
   for(int it = 1;it <= 128;it <<= 1){
       ++count;
@@ -540,7 +540,7 @@ void Serial1xxManager::controlSettings(){
           controllSettings[count] = false;
         }
     }
-  storage.setControlSettings(controllSettings);
+  // storage->setControlSettings(controllSettings);
   qDebug()<<"controllSettings"<<controllSettings;
 };
 
@@ -573,106 +573,106 @@ void Serial1xxManager::createButtonsMaskByte(){
             }
         }
     }
-  storage.setRangeValue(count_true);
+  // storage->setRangeValue(count_true);
 };
 
 //write to device new controll periods
 void Serial1xxManager::writeControlSettings(){
-  if(storage.getModelDevice() == DEV_1XX){
-      createButtonsMaskByte();
-      writeToFlashByte(0x19,storage.getRangeValue());
-      delay(300);
-    }
-  if(storage.getModelDevice() == DEV_2XX){
-      auto ranges = storage.getRangeFor211();
-      writeToFlashByte(0x44,std::get<0>(ranges));
-      qDebug()<<"iTempL "<<std::get<0>(ranges);
-      delay(400);
-      writeToFlashByte(0x45,std::get<1>(ranges));
-      qDebug()<<"iTempH "<<std::get<1>(ranges);
-      delay(400);
-      writeToFlashByte(0x46,std::get<4>(ranges));
-      qDebug()<<"eTempL "<<std::get<4>(ranges);
-      delay(400);
-      writeToFlashByte(0x47,std::get<5>(ranges));
-      qDebug()<<"eTempH "<<std::get<5>(ranges);
-      delay(400);
-      writeToFlashByte(0x48,std::get<2>(ranges));
-      qDebug()<<"iHumidL "<<std::get<2>(ranges);
-      delay(400);
-      writeToFlashByte(0x49,std::get<3>(ranges));
-      qDebug()<<"iHumidH "<<std::get<3>(ranges);
-      delay(400);
-      writeToFlashByte(0x4A,std::get<6>(ranges));
-      qDebug()<<"eHumidL "<<std::get<6>(ranges);
-      delay(400);
-      writeToFlashByte(0x4B,std::get<7>(ranges));
-      qDebug()<<"eHumidH "<<std::get<7>(ranges);
-      delay(400);
-    }
+  // if(storage->getModelDevice() == DEV_1XX){
+  //     createButtonsMaskByte();
+  //     // writeToFlashByte(0x19,storage->getRangeValue());
+  //     delay(300);
+  //   }
+  // if(storage->getModelDevice() == DEV_2XX){
+  //     // auto ranges = storage->getRangeFor211();
+  //     writeToFlashByte(0x44,std::get<0>(ranges));
+  //     qDebug()<<"iTempL "<<std::get<0>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x45,std::get<1>(ranges));
+  //     qDebug()<<"iTempH "<<std::get<1>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x46,std::get<4>(ranges));
+  //     qDebug()<<"eTempL "<<std::get<4>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x47,std::get<5>(ranges));
+  //     qDebug()<<"eTempH "<<std::get<5>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x48,std::get<2>(ranges));
+  //     qDebug()<<"iHumidL "<<std::get<2>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x49,std::get<3>(ranges));
+  //     qDebug()<<"iHumidH "<<std::get<3>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x4A,std::get<6>(ranges));
+  //     qDebug()<<"eHumidL "<<std::get<6>(ranges);
+  //     delay(400);
+  //     writeToFlashByte(0x4B,std::get<7>(ranges));
+  //     qDebug()<<"eHumidH "<<std::get<7>(ranges);
+  //     delay(400);
+  //   }
 };
 
 //get volume level from device
 void Serial1xxManager::getVolumeLevel(){
   delay(500);
   readFlashAddr(0x0A,0x01,0x4D,5);
-  storage.setVolumeLevel(receivedData[0]);
+  // storage->setVolumeLevel(receivedData[0]);
 };
 
 //set volume level on device
 void Serial1xxManager::setVolumeLevel(uint8_t level){
-  storage.setVolumeLevel(level);
+  // storage->setVolumeLevel(level);
   writeToFlashByte(0x4D,level);
   delay(300);
 };
 
 //receive verification date from device(BCD format) YY YY MM DD
 void Serial1xxManager::getVerificationDate(){
-  QString year;
-  QString mounth;
-  QString day;
+  // QString year;
+  // QString mounth;
+  // QString day;
 
-  QByteArray deviceInfo = storage.getDeviceInfo();
+  // // QByteArray deviceInfo = storage->getDeviceInfo();
 
-  year = QString::number(BcdToByte(deviceInfo[28]));
-  year += QString::number(BcdToByte(deviceInfo[29]));
-  mounth = QString::number(BcdToByte(deviceInfo[30]));
-  day = QString::number(BcdToByte(deviceInfo[31]));
+  // year = QString::number(BcdToByte(deviceInfo[28]));
+  // year += QString::number(BcdToByte(deviceInfo[29]));
+  // mounth = QString::number(BcdToByte(deviceInfo[30]));
+  // day = QString::number(BcdToByte(deviceInfo[31]));
 
-  QDate VerificationDate;
-  VerificationDate.setDate(year.toInt(), mounth.toInt(),day.toInt());
-  if(!VerificationDate.isValid()||VerificationDate.isNull()){
-      qDebug()<<"no valid ver date, getted "<<deviceInfo;
-      Logger::logError("no valid ver date, getted " + deviceInfo.toStdString());
-      // askSerialPort(); without repeat request, healfing in future
-    }
-  storage.setVerificationDate(VerificationDate);
-  qDebug()<<"VerificationDate "<<VerificationDate.toString("dd.MM.yyyy");
-  Logger::logInfo("VerificationDate " + VerificationDate.toString("dd.MM.yyyy").toStdString());
+  // QDate VerificationDate;
+  // VerificationDate.setDate(year.toInt(), mounth.toInt(),day.toInt());
+  // if(!VerificationDate.isValid()||VerificationDate.isNull()){
+  //     qDebug()<<"no valid ver date, getted "<<deviceInfo;
+  //     Logger::logError("no valid ver date, getted " + deviceInfo.toStdString());
+  //     // askSerialPort(); without repeat request, healfing in future
+  //   }
+  // storage->setVerificationDate(VerificationDate);
+  // qDebug()<<"VerificationDate "<<VerificationDate.toString("dd.MM.yyyy");
+  // Logger::logInfo("VerificationDate " + VerificationDate.toString("dd.MM.yyyy").toStdString());
 };
 
 //write new current verification date to device
 void Serial1xxManager::setVerificationDate(){
-  delay(300);
-  QDate VerificationDate = storage.getVerificationDate();
+  // delay(300);
+  // QDate VerificationDate = storage->getVerificationDate();
 
-  uint8_t date[4];
-  date[0] = static_cast<uint8_t>(VerificationDate.year()/100);
-  date[1] = static_cast<uint8_t>((VerificationDate.year()%100)&0xFF);
-  date[2] = static_cast<uint8_t>((VerificationDate.month()%100)&0xFF);
-  date[3] = static_cast<uint8_t>((VerificationDate.day()%100)&0xFF);
+  // uint8_t date[4];
+  // date[0] = static_cast<uint8_t>(VerificationDate.year()/100);
+  // date[1] = static_cast<uint8_t>((VerificationDate.year()%100)&0xFF);
+  // date[2] = static_cast<uint8_t>((VerificationDate.month()%100)&0xFF);
+  // date[3] = static_cast<uint8_t>((VerificationDate.day()%100)&0xFF);
 
-  for(uint8_t it = 0;it<4;++it){
-      writeToFlashByte((0x12 + it),ByteToBcd(date[it]));
-      delay(500);
-    }
-  //erase cmd 33 on device
-  // writeData(createCommand(0x21,0x00,0x00));
-  //delay(500);
-  storage.setVerificationDate(VerificationDate);
-  qDebug()<<"new verification date setted";
-  Logger::logWarning("new verification date setted");
-  emit verificationDateRecorded();
+  // for(uint8_t it = 0;it<4;++it){
+  //     writeToFlashByte((0x12 + it),ByteToBcd(date[it]));
+  //     delay(500);
+  //   }
+  // //erase cmd 33 on device
+  // // writeData(createCommand(0x21,0x00,0x00));
+  // //delay(500);
+  // storage->setVerificationDate(VerificationDate);
+  // qDebug()<<"new verification date setted";
+  // Logger::logWarning("new verification date setted");
+  // emit verificationDateRecorded();
 };
 
 //convert bcd to byte value, 0x20(hex) = 20(dec)
@@ -715,7 +715,7 @@ void Serial1xxManager::setHighBaudRate(){
 //send to device cmd for set baudrate 9600
 void Serial1xxManager::resetSpeed(){
   if(serial->isOpen()){
-      if(storage.getModelDevice() == DEV_1XX){
+      if(storage->getModelDevice() == DEV_1XX){
       writeData(createCommand(0x3C,0x00,0x60));
       delay(500);
         }
@@ -735,11 +735,11 @@ void Serial1xxManager::saveSettings(){
 
 //one byte contain value setted control range on device
 void Serial1xxManager::getControlRange(){
-  if(storage.getModelDevice() == DEV_1XX){
+  if(storage->getModelDevice() == DEV_1XX){
       readFlashAddr(0x0A,0x04,0x18,8);
       controlSettings();
     }
-  if(storage.getModelDevice() == DEV_2XX){
+  if(storage->getModelDevice() == DEV_2XX){
       readFlashAddr(0x0A,0x08,0x44,12);
       controlSettings211();
     }
@@ -751,71 +751,71 @@ void Serial1xxManager::setControlRange(){
 };
 
 void Serial1xxManager::getBlock(){
-  if(serial->isOpen()&&storage.getBlockSizeValue() != 0){
-      int32_t bytes = storage.getBlockSizeValue();
-      delay(1000);
-      if(bytes>1000){
-          setHighBaudRate();
-        }
-      delay(1000);
-      readFlashAddr(0x38,0x00,0x00,bytes);
+  // if(serial->isOpen()&&storage->getBlockSizeValue() != 0){
+  //     int32_t bytes = storage->getBlockSizeValue();
+  //     delay(1000);
+  //     if(bytes>1000){
+  //         setHighBaudRate();
+  //       }
+  //     delay(1000);
+  //     readFlashAddr(0x38,0x00,0x00,bytes);
 
-      storage.setDataBlock(receivedData);
-      QString devName = storage.getModelDevice();
-      uint8_t from = 21;
-      uint16_t DaysAfter2015 = exportBits(receivedData,from,16,0);
-      uint16_t Minutes = exportBits(receivedData,from,11,0);
-      QDate start(2015,1,1);
-      QDate dateFrom =  start.addDays(DaysAfter2015);
-      QTime time(0,0,0);
-      QTime timeFrom =  time.addSecs(Minutes*60);
-      QDateTime fromDateTime;
-      fromDateTime.setDate(dateFrom);
-      fromDateTime.setTime(timeFrom);
-      storage.setFromDateDB(fromDateTime);
-      for(int it = receivedData.size()-6;it>0;it-= 6){
-          QByteArray temp;
-          temp.push_back(receivedData[it]);
-          uint8_t flags = receivedData[it]>>4;
-          bool flag1 = flags & 0x01;
-          bool flag2 = flags & 0x02;
-          bool flag3 = flags & 0x04;
-          bool flag4 = flags & 0x08;
-          if(flag2&&!flag1&&!flag3&&!flag4&&devName == DEV_1XX){
-              uint8_t startBit = 5;
-              uint16_t ranges = exportBits(receivedData,startBit,16,it);
-              uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
-              uint16_t Minutes = exportBits(receivedData,startBit,11,it);
+  //     storage->setDataBlock(receivedData);
+  //     QString devName = storage->getModelDevice();
+  //     uint8_t from = 21;
+  //     uint16_t DaysAfter2015 = exportBits(receivedData,from,16,0);
+  //     uint16_t Minutes = exportBits(receivedData,from,11,0);
+  //     QDate start(2015,1,1);
+  //     QDate dateFrom =  start.addDays(DaysAfter2015);
+  //     QTime time(0,0,0);
+  //     QTime timeFrom =  time.addSecs(Minutes*60);
+  //     QDateTime fromDateTime;
+  //     fromDateTime.setDate(dateFrom);
+  //     fromDateTime.setTime(timeFrom);
+  //     storage->setFromDateDB(fromDateTime);
+  //     for(int it = receivedData.size()-6;it>0;it-= 6){
+  //         QByteArray temp;
+  //         temp.push_back(receivedData[it]);
+  //         uint8_t flags = receivedData[it]>>4;
+  //         bool flag1 = flags & 0x01;
+  //         bool flag2 = flags & 0x02;
+  //         bool flag3 = flags & 0x04;
+  //         bool flag4 = flags & 0x08;
+  //         if(flag2&&!flag1&&!flag3&&!flag4&&devName == DEV_1XX){
+  //             uint8_t startBit = 5;
+  //             uint16_t ranges = exportBits(receivedData,startBit,16,it);
+  //             uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
+  //             uint16_t Minutes = exportBits(receivedData,startBit,11,it);
 
-              QDateTime ToDb;
-              ToDb.setDate(start.addDays(DaysAfter2015));
-              ToDb.setTime(time.addSecs(Minutes*60));
-              storage.setToDateDB(ToDb);
-              qDebug()<<"we find end date!block number "<<it;
-              break;
-            }else if(static_cast<unsigned char>(receivedData[it]) == 0x20||static_cast<unsigned char>(receivedData[it]) == 0x30){
-              uint8_t startBit = 5;
-              uint16_t ranges = exportBits(receivedData,startBit,16,it);
-              uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
-              uint16_t Minutes = exportBits(receivedData,startBit,11,it);
-              QByteArray temp;
-              temp.push_back(receivedData[it]);
+  //             QDateTime ToDb;
+  //             ToDb.setDate(start.addDays(DaysAfter2015));
+  //             ToDb.setTime(time.addSecs(Minutes*60));
+  //             storage->setToDateDB(ToDb);
+  //             qDebug()<<"we find end date!block number "<<it;
+  //             break;
+  //           }else if(static_cast<unsigned char>(receivedData[it]) == 0x20||static_cast<unsigned char>(receivedData[it]) == 0x30){
+  //             uint8_t startBit = 5;
+  //             uint16_t ranges = exportBits(receivedData,startBit,16,it);
+  //             uint16_t DaysAfter2015 = exportBits(receivedData,startBit,16,it);
+  //             uint16_t Minutes = exportBits(receivedData,startBit,11,it);
+  //             QByteArray temp;
+  //             temp.push_back(receivedData[it]);
 
-              qDebug()<<"byte array: "<<temp.toHex().toUpper();
+  //             qDebug()<<"byte array: "<<temp.toHex().toUpper();
 
-              QDateTime ToDb;
-              ToDb.setDate(start.addDays(DaysAfter2015));
-              ToDb.setTime(time.addSecs(Minutes*60));
-              storage.setToDateDB(ToDb);
-              qDebug()<<"we find end date for 211!block number "<<it;
-              break;
-            }else{
-              storage.setToDateDB(fromDateTime);
-            }
-        }
-      resetSpeed();
-      emit blockDataReady();
-    }
+  //             QDateTime ToDb;
+  //             ToDb.setDate(start.addDays(DaysAfter2015));
+  //             ToDb.setTime(time.addSecs(Minutes*60));
+  //             storage->setToDateDB(ToDb);
+  //             qDebug()<<"we find end date for 211!block number "<<it;
+  //             break;
+  //           }else{
+  //             storage->setToDateDB(fromDateTime);
+  //           }
+  //       }
+  //     resetSpeed();
+  //     emit blockDataReady();
+  //   }
 };
 
 void Serial1xxManager::getAllData(){
@@ -853,7 +853,7 @@ void Serial1xxManager::getBlockSize(){
       uint8_t byte4 = receivedData[3];
       uint32_t result = (byte1<<0)|(byte2<<8)|(byte3<<16)|(byte4<<24);
 
-      storage.setBlockSizeValue(result);
+      // storage->setBlockSizeValue(result);
     }
 };
 
@@ -866,6 +866,6 @@ void Serial1xxManager::controlSettings211(){
   int8_t outTempUpper = receivedData[3];
   uint8_t outHumidLower = receivedData[6];
   uint8_t outHumidUpper = receivedData[7];
-  storage.setRangeFor211(inTempLower,inTempUpper,inHumidLower,inHumidUpper,outTempLower,outTempUpper,outHumidLower,outHumidUpper);
+  // storage->setRangeFor211(inTempLower,inTempUpper,inHumidLower,inHumidUpper,outTempLower,outTempUpper,outHumidLower,outHumidUpper);
 };
 
