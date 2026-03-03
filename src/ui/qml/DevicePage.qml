@@ -291,6 +291,7 @@ Item {
                             // результат придёт через activeManagerChanged
                             SerialFactory.detectActiveManager()
                             btnState = true
+                            loadingPopup.open()
                         } else {
                             // Отключение: активный менеджер уже известен
                             var mgr = SerialFactory.activeManager()
@@ -315,6 +316,39 @@ Item {
                         focus: true
                         anchors.centerIn: root
                         closePolicy: Popup.NoAutoClose
+                        property int counter: counter < 5 ? counter : 0
+                        property bool loading: false
+                        onOpened: timeout.start()
+                        Timer {
+                            id: timeout
+                            onTriggered: loadingPopup.close()
+                            interval: 5000
+                        }
+                        Connections {
+                            target: SerialFactory.activeManager()
+
+                            function onLogsReadFinished() {
+                                counter++;
+                                timeout.restart();
+                            }
+                            function onTimezoneReadFinished() {
+                                counter++;
+                                timeout.restart();
+                            }
+                            function onSnReadFinished() {
+                                counter++;
+                                timeout.restart();
+                            }
+                            function onInspectionsReadFinished() {
+                                counter++;
+                                timeout.restart();
+                            }
+                            function onControlRangeReadFinished() {
+                                counter++;
+                                timeout.restart();
+                            }
+                        }
+
 
                         Column {
                             id: layout
@@ -324,6 +358,7 @@ Item {
                                 id: progress
                                 width: parent.width - 50
                                 height: 30
+                                value: 1.0 / 5 * loadingPopup.counter
                             }
 
                             Text {

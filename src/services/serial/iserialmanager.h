@@ -32,6 +32,14 @@ private slots:
 signals:
     void deviceFound(const QString& name);
     void deviceDisconnected(const QString& name);
+    void snReadFinished(const QString& sn); // serial number reading finished
+    void fwVersionReadFinished(const QString& fwVersion); // firmware version reading finished
+    void verificationDateRecorded();
+    void logsReadFinished();
+    void timezoneReadFinished();
+    void inspectionsReadFinished();
+    void controlRangeReadFinished(std::pair<int, int> range);
+    void readingFinished();
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.

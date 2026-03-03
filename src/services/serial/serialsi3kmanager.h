@@ -137,17 +137,9 @@ private slots:
 signals:
     void dataReady();
     void logDataReady(QVector<Data::LogPoint> data);
-    void verificationDateRecorded();
-    void logsReadFinished();
-    void timezoneReadFinished();
-    void inspectionsReadFinished();
-    void controlRangeReadFinished(std::pair<int, int> range);
-    void readingFinished();
     void logsReadStarted();
     void deviceFound(const QString& name);
     void deviceDisconnected(const QString& name);
-    void snReadFinished(const QString& sn); // serial number reading finished
-    void fwVersionReadFinished(const QString& fwVersion); // firmware version reading finished
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.

@@ -112,6 +112,7 @@ void SerialSi3kManager::readTimezone() {
     }
     Logger::logInfo(QString("Set timezone in storage: %1").arg(timezoneBytes.toUInt()).toStdString());
     storage->setTimezone(timezoneBytes.toUInt());
+    emit timezoneReadFinished();
 }
 
 int SerialSi3kManager::readInspectionsSize() {
