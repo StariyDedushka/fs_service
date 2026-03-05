@@ -73,8 +73,8 @@ void SerialSi3kManager::writeControlRange() {
 void SerialSi3kManager::writeMeasureIntervalTime() {
     sendCommand(createCommand(8, storage->getMeasureInterval(), EEPROM_INTERVAL_SHIFT));
     Logger::logInfo(QString("Wrote measurement interval value to EEPROM: %1")
-                    .arg(storage->getMeasureInterval())
-                    .toStdString());
+                            .arg(storage->getMeasureInterval())
+                            .toStdString());
 }
 
 void SerialSi3kManager::writeAcceptableViolationTime() {
@@ -375,7 +375,6 @@ bool SerialSi3kManager::auto_search_com_ports() {
                 QCoreApplication::sendPostedEvents();
                 if (!dataDownloaded) {
                     dataDownloaded = true;
-                    updateData();
                 }
                 return true;
             }
@@ -624,6 +623,7 @@ QByteArray SerialSi3kManager::sendCommandAndWait(const QByteArray& command,
     responseBuffer.clear();
     waitingForResponse = false;
 
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents); // для обработки сигналов
     return result;
 }
 

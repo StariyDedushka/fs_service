@@ -252,7 +252,11 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
         activeStorage->setModelDevice(model);
         emit deviceChanged(model);
     }
-    Logger::logInfo(QString("Set device info:\nsn: %1\nfirmware: %2\nmodel: %3").arg(sn).arg(fwVersion).arg(model).toStdString());
+    Logger::logInfo(QString("Set device info:\nsn: %1\nfirmware: %2\nmodel: %3")
+                            .arg(sn)
+                            .arg(fwVersion)
+                            .arg(model)
+                            .toStdString());
 
     QSqlQuery timeCheck(db);
     timeCheck.prepare("SELECT timestamp FROM log_values ORDER BY timestamp");

@@ -128,3 +128,23 @@ void SerialManagerDispatcher::startDetection()
         m_activeManager = nullptr;
     }
 }
+
+void SerialManagerDispatcher::downloadData(int attemptsDone) {
+    const int maxAttempts = 3;
+    if(attempt >= maxAttempts) {
+        Logger::logWarning("Attempted to download data 3 times, quitting");
+        attempt = 0;
+        if(m_activeManager)
+            m_activeManager->closeSerialPort();
+        return;
+    }
+
+    if(m_activeManager) {
+        m_activeManager->updateData();
+        attempt = 0;
+    } else {
+        attempt++;
+        startDetection();
+        downloadData();
+    }
+}

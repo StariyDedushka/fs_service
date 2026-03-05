@@ -129,7 +129,7 @@ Item {
                     }
                     Rectangle {
                         id: rangesLower
-                        color: "red"
+                        color: "#EEEEEE"
                         implicitWidth: 120
                         implicitHeight: 40
                         radius: 15
@@ -292,7 +292,7 @@ Item {
                             // Подключение: запускаем детектирование,
                             // результат придёт через activeManagerChanged
                             loadingPopup.open()
-                            SerialFactory.detectActiveManager()
+                            SerialFactory.downloadData()
                             btnState = true
                         } else {
                             // Отключение: активный менеджер уже известен
@@ -318,39 +318,61 @@ Item {
                         focus: true
                         anchors.centerIn: root
                         closePolicy: Popup.NoAutoClose
-                        property int counter: counter < 5 ? counter : 0
+                        property int counter: 0
                         property bool loading: false
                         onOpened: timeout.start()
+                        Connections {
+                               target: SerialFactory
+                               function onActiveManagerChanged() {
+                                   var mgr = SerialFactory.activeManager()
+                                   if (mgr) {
+                                       managerConnections.target = mgr
+                                   }
+                               }
+                           }
+                        onCounterChanged: {
+                            console.log("Counter changed to " + counter)
+                            switch(counter) {
+                            case 1:
+                                popupText.text = qsTr("Читаем контрольный диапазон...");
+                                break;
+                            case 2:
+                                popupText.text = qsTr("Читаем серийный номер...");
+                                break;
+                            case 3:
+                                popupText.text = qsTr("Читаем версию прошивки...");
+                                break;
+                            case 4:
+                                popupText.text = qsTr("Читаем данные инспекций...");
+                                break;
+                            case 5:
+                                popupText.text = qsTr("Читаем логи...");
+                                break;
+                            case 6:
+                                popupText.text = qsTr("Чтение завершено!")
+                                timeout.interval = 1500
+                                timeout.start()
+                                break;
+
+                            }
+                        }
+
+                        Connections {
+                               id: managerConnections
+                               target: null  // устанавливается динамически
+                               function onLogsReadFinished()         { loadingPopup.counter++; console.log("logs read finished") } // последний сигнал в списке чтения, не сбрасываем таймер
+                               function onTimezoneReadFinished()     { loadingPopup.counter++; timeout.restart(); console.log("timezone read finished") }
+                               function onSnReadFinished()           { loadingPopup.counter++; timeout.restart(); console.log("sn read finished") }
+                               function onInspectionsReadFinished()  { loadingPopup.counter++; timeout.restart(); console.log("inspections read finished") }
+                               function onControlRangeReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read finished") }
+                               function onFwVersionReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("fw read finished") }
+                           }
+
                         Timer {
                             id: timeout
                             onTriggered: loadingPopup.close()
-                            interval: 5000
+                            interval: 10000
                         }
-                        Connections {
-                            target: SerialFactory.activeManager()
-
-                            function onLogsReadFinished() {
-                                counter++;
-                                timeout.restart();
-                            }
-                            function onTimezoneReadFinished() {
-                                counter++;
-                                timeout.restart();
-                            }
-                            function onSnReadFinished() {
-                                counter++;
-                                timeout.restart();
-                            }
-                            function onInspectionsReadFinished() {
-                                counter++;
-                                timeout.restart();
-                            }
-                            function onControlRangeReadFinished() {
-                                counter++;
-                                timeout.restart();
-                            }
-                        }
-
 
                         Column {
                             id: layout
@@ -358,13 +380,15 @@ Item {
 
                             ProgressBar {
                                 id: progress
-                                width: parent.width - 50
+                                width: 200
                                 height: 30
-                                value: 1.0 / 5 * loadingPopup.counter
+                                value: 1.0 / 6.0 * loadingPopup.counter
+                                onValueChanged: { console.log("Progress bar value is " + value) }
                             }
 
                             Text {
-                                text: qsTr("Идёт получение данных с устройства...")
+                                id: popupText
+                                text: qsTr("Читаем часовой пояс...")
                             }
                         }
 
