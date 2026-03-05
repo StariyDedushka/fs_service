@@ -39,14 +39,15 @@ signals:
     void controlRangesChanged();
 public:
     Q_INVOKABLE virtual uint getTimezone() const = 0;
-    Q_INVOKABLE virtual int getControlRangeLower() = 0;
-    Q_INVOKABLE virtual int getControlRangeUpper() = 0;
-    virtual QDate getVerificationDate() = 0;
-    virtual QString getModelDevice() = 0;
-    virtual QString getFwVersion() = 0;
-    virtual QString getSn() = 0;
-    virtual QDateTime getDateTime() = 0;
-    virtual QByteArray getDeviceInfo() = 0;
+    Q_INVOKABLE virtual int getControlRangeLower(const QString& field) const = 0;
+    Q_INVOKABLE virtual int getControlRangeUpper(const QString& field) const = 0;
+    virtual QDate getVerificationDate() const = 0;
+    virtual QString getModelDevice() const = 0;
+    virtual QString getFwVersion() const = 0;
+    virtual QString getSn() const = 0;
+    virtual QDateTime getDateTime() const = 0;
+    virtual QByteArray getDeviceInfo() const = 0;
+    virtual int getMeasureInterval() const = 0;
 
     /**
      * @brief Setters for assigning values to variables.
@@ -57,8 +58,8 @@ public:
     virtual void setModelDevice(const QString& deviceModel) = 0;
     virtual void setFwVersion(const QString& fw) = 0;
     virtual void setSn(const QString& sn) = 0;
-    Q_INVOKABLE virtual void setControlRangeLower(int limit) = 0;
-    Q_INVOKABLE virtual void setControlRangeUpper(int limit) = 0;
+    Q_INVOKABLE virtual void setControlRangeLower(const QString& field, int limit) = 0;
+    Q_INVOKABLE virtual void setControlRangeUpper(const QString& field, int limit) = 0;
     Q_INVOKABLE virtual void setDateTime(const QDateTime& dt) = 0;
     Q_INVOKABLE virtual void setDateTime(const QString& dt) = 0;
     Q_INVOKABLE virtual void setDate(const QString& date) = 0;
@@ -73,7 +74,7 @@ public:
 
 
 public slots:
-    virtual void setControlRange(const std::pair<int, int>& range) = 0;
+    virtual void setControlRange(const QString& field, const std::pair<int, int>& range) = 0;
 
 };
 

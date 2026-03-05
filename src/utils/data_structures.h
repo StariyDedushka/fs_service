@@ -5,7 +5,8 @@
 namespace Data {
      struct LogPoint {
         quint64 timestamp;
-        float  tempC;
+        float tempC;
+        float humidity;
         quint8 amount;
         bool outofbounds;
     };

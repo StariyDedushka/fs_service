@@ -284,21 +284,23 @@ Item {
                     id: btnConnect
                     text: btnState ? qsTr("Отключиться") : qsTr("Подключиться")
                     property bool btnState: false
+                    height: 40
+                    width: 120
 
                     onClicked: {
                         if (!btnState) {
                             // Подключение: запускаем детектирование,
                             // результат придёт через activeManagerChanged
+                            loadingPopup.open()
                             SerialFactory.detectActiveManager()
                             btnState = true
-                            loadingPopup.open()
                         } else {
                             // Отключение: активный менеджер уже известен
                             var mgr = SerialFactory.activeManager()
                             if (mgr) {
                                 mgr.closeSerialPort()
-                                btnState = false
                             }
+                            btnState = false
                         }
                     }
                     background: Rectangle {

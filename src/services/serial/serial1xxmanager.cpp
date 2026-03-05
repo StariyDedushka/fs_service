@@ -26,6 +26,13 @@ void Serial1xxManager::waitForAnswer() {
     loop.exec();
 }
 
+void Serial1xxManager::writeAcceptableViolationTime() {
+}
+
+void Serial1xxManager::writeMeasureIntervalTime() {
+
+}
+
 int Serial1xxManager::askLogSize() {
     receivedData.clear();
     if(serial->isOpen()) {
@@ -745,7 +752,7 @@ void Serial1xxManager::getControlRange(){
     }
 };
 
-void Serial1xxManager::setControlRange(){
+void Serial1xxManager::writeControlRange(){
   writeControlSettings();
   saveSettings();
 };

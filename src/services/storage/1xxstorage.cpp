@@ -1,79 +1,10 @@
 #include "1xxstorage.h"
 
 
-QString InfoStorage1xx::getModelDevice(){
-  return ModelDevice;
-};
-
-QByteArray InfoStorage1xx::getDeviceInfo(){
-  return deviceInfo;
-};
-
-
-QDateTime InfoStorage1xx::getDateTime(){
-  return dateTime;
-};
-
-uint InfoStorage1xx::getTimezone() const {
-    return utcTimezoneShift;
-}
-
-QString InfoStorage1xx::getFwVersion(){
-  return fwVersion;
-};
-
-QString InfoStorage1xx::getSn(){
-  return snDevice;
-};
-
-float InfoStorage1xx::getTemperature(){
-  return temperature;
-};
-
-float InfoStorage1xx::getHumid(){
-  return humids;
-};
-
-uint8_t InfoStorage1xx::getVolumeLevel(){
-  return VolumeLevel;
-};
-
-QDate InfoStorage1xx::getVerificationDate(){
-  return VerificationDate;
-};
-
-uint32_t InfoStorage1xx::getBlockSizeValue(){
-  return BlockSizeValue;
-};
-
-uint8_t InfoStorage1xx::getRangeValue(){
-  return RangeValue;
-};
-
-QByteArray InfoStorage1xx::getDataBlock(){
-  return DataBlock;
-};
-
-bool* InfoStorage1xx::getControlSettings(){
-  return controlSettings;
-};
-
-int InfoStorage1xx::getControlRangeLower() {
-    return currentRange.first;
-}
-
-int InfoStorage1xx::getControlRangeUpper() {
-    return currentRange.second;
-}
-
   std::tuple<int8_t, int8_t, uint8_t, uint8_t,int8_t, int8_t, uint8_t, uint8_t> InfoStorage1xx::getRangeFor211(){
   return std::make_tuple(InTempLowerControl,InTempUpperControl,InHumidLowerControl,InHumidUpperControl,
                          OutTempLowerControl,OutTempUpperControl,OutHumidLowerControl,OutHumidUpperControl);
 };
-
-  bool  InfoStorage1xx::isInnerSensor(){
-    return isInSensor;
-  };
 
 // == == = == = == = == = setters == == = == = == = == =
 void InfoStorage1xx::setModelDevice(const QString& deviceModel){
@@ -175,8 +106,8 @@ void InfoStorage1xx::setRangeValue(uint8_t range){
   RangeValue = range;
 };
 
-void InfoStorage1xx::setControlRange(const std::pair<int, int>& range) {
-    currentRange = range;
+void InfoStorage1xx::setControlRange(const QString& field, const std::pair<int, int>& range) {
+    currentRanges[field] = range;
     emit controlRangesChanged();
 }
 
@@ -185,13 +116,13 @@ void InfoStorage1xx::setDataBlock(const QByteArray& db){
 }
 
 
-void InfoStorage1xx::setControlRangeLower(int limit) {
-    currentRange.first = limit;
+void InfoStorage1xx::setControlRangeLower(const QString& field, int limit) {
+    currentRanges[field].first = limit;
     emit controlRangesChanged();
 }
 
-void InfoStorage1xx::setControlRangeUpper(int limit) {
-    currentRange.second = limit;
+void InfoStorage1xx::setControlRangeUpper(const QString& field, int limit) {
+    currentRanges[field].second = limit;
     emit controlRangesChanged();
 }
 

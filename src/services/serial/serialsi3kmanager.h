@@ -78,10 +78,6 @@ public:
    */
   void readTempRanges();
 
-  /**
-   * @brief writeTempRanges writes a temperature range selected in the UI
-   */
-  void writeTempRanges();
 
   /**
    * @brief send a command and wait for bytes written and response from device
@@ -124,6 +120,9 @@ public slots:
   void setPort(const uint8_t &Nport);
   bool askSerialPort() override; // Device confirm.
   void updateData() override;
+  void writeControlRange() override;
+  void writeAcceptableViolationTime() override;
+  void writeMeasureIntervalTime() override;
 
 private slots:
   void readSerialNumber() override; // Reads the serial number of the device.

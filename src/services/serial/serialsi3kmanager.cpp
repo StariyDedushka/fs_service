@@ -62,14 +62,22 @@ void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
     // Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
-// needs fixing
-void SerialSi3kManager::writeTempRanges() {
-    std::pair<int, int> range(storage->getControlRangeLower(), storage->getControlRangeUpper());
-    QByteArray rangeBytes(range.first, range.second);
-    for(int i = 0; i < 12; i++) {
-        sendCommand(createCommand(8, rangeBytes[i ^ 1], EEPROM_RANGES_SHIFT + i)); // UNFINISHED
 
-    }
+void SerialSi3kManager::writeControlRange() {
+    std::array<int, 2> range { storage->getControlRangeLower("temp"), storage->getControlRangeUpper("temp") };
+    const auto* rangeBytes = reinterpret_cast<const uint8_t*>(range.data());
+    for(int i = 0; i < 12; i++)
+        sendCommand(createCommand(8, rangeBytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
+}
+
+void SerialSi3kManager::writeMeasureIntervalTime() {
+    sendCommand(createCommand(8, storage->getMeasureInterval(), EEPROM_INTERVAL_SHIFT));
+    Logger::logInfo(QString("Wrote measurement interval value to EEPROM: %1")
+                    .arg(storage->getMeasureInterval())
+                    .toStdString());
+}
+
+void SerialSi3kManager::writeAcceptableViolationTime() {
 
 }
 
@@ -99,8 +107,8 @@ void SerialSi3kManager::readTempRanges() {
         if (i == 2) upperLimit = value / 10;
     }
 
-    storage->setControlRange({lowerLimit, upperLimit});
-    emit controlRangeReadFinished({lowerLimit, upperLimit});
+    storage->setControlRange("temp", {lowerLimit, upperLimit});
+    emit controlRangeReadFinished("temp", {lowerLimit, upperLimit});
     Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
 }
 
@@ -152,21 +160,15 @@ void SerialSi3kManager::readInspections() {
 void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
     QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
-    // int l = getLogSize().value();
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
     }
-    // if(l != logBuffer.size())
-    //     Logger::logWarning(QString("Received log size value is not equal to actual received log data size\n"
-    //                                "Size received: %1, size promised: %2")
-    //                                 .arg(logBuffer.size())
-    //                                 .arg(l).toStdString());
 
-    dumpLogs(decodeWithAutoAlign(logBuffer, 0));
+    dumpLogs(decodeLogOffset(logBuffer, 1));
     dumpLogsBinary(logBuffer);
 
-    emit logDataReady(decodeWithAutoAlign(logBuffer, 0));
+    emit logDataReady(decodeLogOffset(logBuffer, 1));
     emit logsReadFinished();
 }
 
@@ -222,7 +224,7 @@ Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
     Data::LogPoint p;
     p.tempC = tempDeci / 10.0f;
     p.amount = amount;
-    if(p.tempC > storage->getControlRangeLower() && p.tempC < storage->getControlRangeUpper())
+    if(p.tempC > storage->getControlRangeLower("temp") && p.tempC < storage->getControlRangeUpper("temp"))
         p.outofbounds = false;
     else
         p.outofbounds = true;
@@ -235,7 +237,6 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
     auto start = readLogStartEndTime().first;
     if (byteOffset < 0 || byteOffset > 1) return out;
     const int m = ((raw.size() - byteOffset) / 2);
-    out.reserve(m);
 
     // В памяти контроллера хранится количество дубликатов точек в виде числа 0..15.
     // В данном случае дублируем точки в датасете если количество не нулевое
@@ -245,10 +246,11 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
         quint8 b0 = quint8(raw[byteOffset + 2*i]);
         quint8 b1 = quint8(raw[byteOffset + 2*i + 1]);
         Data::LogPoint record = decodeRecord(b0, b1);
-        for(int j = 0; j < record.amount; j++) {
+        int total = qMax(1, (int)record.amount);
+        for(int j = 0; j < total; j++) {
             record.timestamp = start.toSecsSinceEpoch() + 60 * k;
             out.push_back(record);
-            k++;
+            ++k;
         }
     }
     return out;

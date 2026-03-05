@@ -35,8 +35,8 @@ QVariantMap DataBridge::getChartData()
 QVariantMap DataBridge::getControlRanges() {
     QVariantMap result;
     if(storage->activeStorage()) {
-        result["lower"] = storage->activeStorage()->getControlRangeLower();
-        result["upper"] = storage->activeStorage()->getControlRangeUpper();
+        result["lower"] = storage->activeStorage()->getControlRangeLower("temp");
+        result["upper"] = storage->activeStorage()->getControlRangeUpper("temp");
     } else {
         Logger::logError("Storage is not defined!");
         return QVariantMap();

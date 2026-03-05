@@ -64,7 +64,9 @@ public slots:
   void setHighBaudRate(); // Sets the baud rate to a high value(230000baud) on both sides.
   void setVerificationDate();
   void setVolumeLevel(uint8_t level);
-  void setControlRange();
+  void writeControlRange() override;
+    void writeAcceptableViolationTime() override; // write max time before a violation of ranges is registered
+    void writeMeasureIntervalTime() override; // writes time between measurements
 
   // Getters:
   void getTempHumid(); // Retrieves temperature and humidity data from device.
@@ -73,12 +75,12 @@ public slots:
   void getControlRange();
   void getAllData(); // Retrieves all available data from the device.
   void getBlockSize();
+    void readDateTimeFromDevice() override; // Reads date and time from the device.
 
   // Other public slots:
   void handleReadyRead(); // Handles incoming data when the serial port is ready to read.
   void writeControlSettings(); // Writes control settings to the device.
   void writeDateTime() override; // Writes date and time to the device.
-  void readDateTimeFromDevice() override; // Reads date and time from the device.
   void readFwVersion() override;
   void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);

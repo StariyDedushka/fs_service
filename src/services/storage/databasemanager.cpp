@@ -59,45 +59,203 @@ QStringList DatabaseManager::getDbList() {
 bool DatabaseManager::initDb() {
     Logger::logInfo("DB init started");
     QSqlDatabase db = QSqlDatabase::database(connectionName);
-    QSqlQuery temperatureTable(db);
+    QSqlQuery log_valuesTable(db);
     QSqlQuery deviceTable(db);
-    temperatureTable.prepare("CREATE TABLE IF NOT EXISTS temperature("
-                             "timestamp INTEGER NOT NULL PRIMARY KEY, "
-                             "temperature REAL NOT NULL, "
-                             "outofbounds INTEGER)");
-    deviceTable.prepare("CREATE TABLE IF NOT EXISTS device("
-                        "id INTEGER NOT NULL PRIMARY KEY, "
-                        "rangeFrom INTEGER NOT NULL, "
-                        "rangeTo INTEGER NOT NULL, "
-                        "devicename TEXT NOT NULL)");
-    if (!temperatureTable.exec()) {
-        Logger::logError("Couldn't create table: " + temperatureTable.lastError().text().toStdString());
+    QString model = activeStorage->getModelDevice();
+    Logger::logInfo(QString("Received device model from storage before creating a database: %1").arg(model).toStdString());
+    if(model == "si3k") {
+        Logger::logInfo("Creating si3k log_values table");
+        log_valuesTable.prepare("CREATE TABLE IF NOT EXISTS log_values("
+                             "timestamp INTEGER NOT NULL PRIMARY KEY, " // measured value timestamp
+                             "temperature REAL NOT NULL, "              // log_values value
+                             "outofbounds INTEGER)");                   // is log_values outside of control range? bool
+
+        deviceTable.prepare("CREATE TABLE IF NOT EXISTS device("
+                            "id INTEGER NOT NULL PRIMARY KEY, "
+                            "fwversion INTEGER NOT NULL, "          // firmware version
+                            "sn INTEGER NOT NULL, "                 // serial number
+                            "tempRangeFrom INTEGER NOT NULL, "      // temp control range minimum
+                            "tempRangeTo INTEGER NOT NULL, "        // temp control range maximum
+                            "interval INTEGER NOT NULL, "        // temp control range maximum
+                            "devicename TEXT NOT NULL)");           // device model
+    } else if(model == "1xx") {
+        log_valuesTable.prepare("CREATE TABLE IF NOT EXISTS log_values("
+                            "timestamp INTEGER NOT NULL PRIMARY KEY, " // measured value timestamp
+                            "temperature REAL NOT NULL, "              // log_values value
+                            "hum REAL NOT NULL, "                 // hum value
+                            "outofbounds INTEGER)");                   // are log_values outside of control range? bool
+
+        deviceTable.prepare("CREATE TABLE IF NOT EXISTS device("
+                            "id INTEGER NOT NULL PRIMARY KEY, "
+                            "fwversion INTEGER NOT NULL, "          // firmware version
+                            "devicename TEXT NOT NULL, "           // device model
+                            "sn INTEGER NOT NULL, "                 // serial number
+                            "interval INTEGER NOT NULL, "           // interval between measurements
+                            "tempRangeFrom INTEGER NOT NULL, "      // temp control range minimum
+                            "tempRangeTo INTEGER NOT NULL, "        // temp control range maximum
+                            "humRangeFrom REAL NOT NULL, "          // humidity control range minimum
+                            "humRangeTo REAL NOT NULL)");            // humidity control range maximum
+    }
+    if (!log_valuesTable.exec()) {
+        Logger::logError("Couldn't create log_values table: " + log_valuesTable.lastError().text().toStdString());
         return false;
     }
     if (!deviceTable.exec()) {
-        Logger::logError("Couldn't create table: " + deviceTable.lastError().text().toStdString());
+        Logger::logError("Couldn't create device info table: " + deviceTable.lastError().text().toStdString());
         return false;
     }
     return true;
 }
 
-QVector<Data::LogPoint> DatabaseManager::loadAllData() {
+QVector<Data::LogPoint> DatabaseManager::loadDataSi3k(long trueTimeStart, int entries, int timeStep) {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
+
+    QSqlQuery device(db);
+    device.prepare("SELECT tempRangeFrom, tempRangeTo FROM device");
+    if (!device.exec()) {
+        Logger::logError("Failed to load device info log_values");
+        return {};
+    }
+    device.next();
+    int tempRangeFrom = device.value(0).toInt();
+    int tempRangeTo = device.value(1).toInt();
+    Logger::logInfo(QString("Device info loaded: ranges:\nfrom: %1; to: %2")
+                            .arg(tempRangeFrom)
+                            .arg(tempRangeTo)
+                            .toStdString());
+
+    if (activeStorage)
+        activeStorage->setControlRange("temp", {tempRangeFrom, tempRangeTo});
+
     QSqlQuery query(db);
-    query.prepare("SELECT temperature, timestamp, outofbounds FROM temperature ORDER BY timestamp");
+    query.prepare("SELECT temperature, timestamp, outofbounds FROM log_values ORDER BY timestamp");
+    if (!query.exec()) {
+        Logger::logError("Failed to load data: " + query.lastError().text().toStdString());
+        return {};
+    }
+    Logger::logInfo(QString("entries: %1, timeStep: %2, dataStart: %3, dataEnd: %4")
+                        .arg(entries).arg(timeStep).arg(dataStart).arg(dataEnd).toStdString());
+    int i = 0;
+    QVector<Data::LogPoint> out;
+    long timeEnd = 0;
+    while (query.next()) {
+        Data::LogPoint point;
+        point.tempC = query.value(0).toFloat();
+        point.timestamp = query.value(1).toULongLong();
+        point.outofbounds = query.value(2).toBool();
+        if (i++ == 0) {
+            quint64 totalDuration = (quint64)entries * timeStep * 60;
+            timeStart = trueTimeStart + totalDuration * dataStart;
+            timeEnd   = trueTimeStart + totalDuration * dataEnd;
+            Logger::logInfo(QString("timeStart: %1, timeEnd: %2")
+                                .arg(QDateTime::fromSecsSinceEpoch(timeStart).toString("dd.MM.yyyy hh:mm:ss"))
+                                .arg(QDateTime::fromSecsSinceEpoch(timeEnd).toString("dd.MM.yyyy hh:mm:ss"))
+                                .toStdString());
+            Logger::logInfo("Time start point read from db: "
+                            + QDateTime::fromSecsSinceEpoch(timeStart)
+                                  .toString("dd.MM.yyyy hh:mm").toStdString());
+            Logger::logInfo("Time end point read from db: "
+                            + QDateTime::fromSecsSinceEpoch(timeEnd)
+                                  .toString("dd.MM.yyyy hh:mm").toStdString());
+        }
+        // Logger::logInfo(QString("Loaded point timestamp: %1")
+        //                 .arg(QDateTime::fromSecsSinceEpoch(point.timestamp)
+        //                 .toString("dd.MM.yyyy hh:mm")).toStdString());
+        if (point.timestamp >= timeStart && point.timestamp <= timeEnd)
+            out.append(point);
+    }
+    return out;
+}
+
+QVector<Data::LogPoint> DatabaseManager::loadData1xx(long trueTimeStart, int entries, int timeStep) {
+    QSqlDatabase db = QSqlDatabase::database(connectionName);
+
+    QSqlQuery device(db);
+    device.prepare("SELECT tempRangeFrom, tempRangeTo, humRangeFrom, humRangeTo FROM device");
+    if (!device.exec()) {
+       Logger::logError("Failed to load device info log_values");
+        return {};
+    }
+    device.next();
+    int tempRangeFrom = device.value(0).toInt();
+    int tempRangeTo = device.value(1).toInt();
+    int humRangeFrom = device.value(2).toInt();
+    int humRangeTo = device.value(3).toInt();
+
+    Logger::logInfo(QString("Device info loaded: ranges:\nfrom: %1; to: %2")
+                            .arg(tempRangeFrom)
+                            .arg(tempRangeTo)
+                            .toStdString());
+
+    if (activeStorage) {
+        activeStorage->setControlRange("temp", {tempRangeFrom, tempRangeTo});
+        activeStorage->setControlRange("hum", {humRangeFrom, humRangeTo});
+    }
+
+    QSqlQuery query(db);
+    query.prepare("SELECT temperature, humidity, timestamp, outofbounds FROM log_values ORDER BY timestamp");
     if (!query.exec()) {
         Logger::logError("Failed to load data: " + query.lastError().text().toStdString());
         return {};
     }
 
-    QSqlQuery check(db);
-    check.exec("SELECT COUNT(*) FROM temperature");
-    if (check.next())
-        Logger::logInfo("Records in DB:" + QString::number(check.value(0).toInt()).toStdString());
-    entries = check.value(0).toInt();
+    int i = 0;
+    long timeEnd = 0;
+    QVector<Data::LogPoint> out;
+    while (query.next()) {
+        Data::LogPoint point;
+        point.tempC = query.value(0).toFloat();
+        point.humidity = query.value(1).toFloat();
+        point.timestamp = query.value(2).toULongLong();
+        point.outofbounds = query.value(3).toBool();
+        if (i++ == 0) {
+            quint64 totalDuration = (quint64)entries * timeStep * 60;
+            timeStart = trueTimeStart + totalDuration * dataStart;
+            timeEnd   = trueTimeStart + totalDuration * dataEnd;
+            Logger::logInfo("Time start point read from db: "
+                            + QDateTime::fromSecsSinceEpoch(timeStart)
+                                  .toString("dd.MM.yyyy hh:mm").toStdString());
+            Logger::logInfo("Time end point read from db: "
+                            + QDateTime::fromSecsSinceEpoch(timeEnd)
+                                  .toString("dd.MM.yyyy hh:mm").toStdString());
+        }
+        if (point.timestamp >= timeStart && point.timestamp <= timeEnd)
+            out.append(point);
+    }
+    return out;
+}
+
+QVector<Data::LogPoint> DatabaseManager::loadData2xx(long trueTimeStart, int entries, int timeStep) {
+    return {};
+}
+
+QVector<Data::LogPoint> DatabaseManager::loadAllData() {
+    QSqlDatabase db = QSqlDatabase::database(connectionName);
+    QSqlQuery query(db);
+    QString model;
+
+    QSqlQuery paramsCheck(db);
+    paramsCheck.prepare("SELECT devicename, sn, fwversion FROM device");
+    if (!paramsCheck.exec()) {
+        Logger::logError("Failed to load device model: " + query.lastError().text().toStdString());
+        return {};
+    }
+
+    paramsCheck.next();
+    model = paramsCheck.value(0).toString();
+    QString sn = paramsCheck.value(1).toString();
+    QString fwVersion = paramsCheck.value(2).toString();
+
+    if(activeStorage) {
+        activeStorage->setSn(sn);
+        activeStorage->setFwVersion(fwVersion);
+        activeStorage->setModelDevice(model);
+        emit deviceChanged(model);
+    }
+    Logger::logInfo(QString("Set device info:\nsn: %1\nfirmware: %2\nmodel: %3").arg(sn).arg(fwVersion).arg(model).toStdString());
 
     QSqlQuery timeCheck(db);
-    timeCheck.prepare("SELECT timestamp FROM temperature ORDER BY timestamp");
+    timeCheck.prepare("SELECT timestamp FROM log_values ORDER BY timestamp");
     if (!timeCheck.exec()) {
         Logger::logError("Failed to load time control point: " + query.lastError().text().toStdString());
         return {};
@@ -105,51 +263,35 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     timeCheck.next();
     trueTimeStart = timeCheck.value(0).toULongLong();
 
-    QSqlQuery device(db);
-    device.prepare("SELECT rangeFrom, rangeTo, devicename FROM device");
-    if (!device.exec()) {
-        Logger::logError("Failed to load device info values");
+    QSqlQuery intervalCheck(db);
+    intervalCheck.prepare("SELECT interval FROM device");
+    if (!intervalCheck.exec()) {
+        Logger::logError("Failed to load db interval: " + query.lastError().text().toStdString());
         return {};
     }
-    device.next();
-    int rangeFrom = device.value(0).toInt();
-    int rangeTo = device.value(1).toInt();
-    QString name = device.value(2).toString();
-    Logger::logInfo(QString("Device info loaded: ranges:\nfrom: %1; to: %2\nname: %3")
-                        .arg(rangeFrom)
-                        .arg(rangeTo)
-                        .arg(name)
-                        .toStdString());
+    intervalCheck.next();
+    int timeStep = intervalCheck.value(0).toInt();
 
-    emit deviceChanged(name);
-    if (activeStorage) {
-        activeStorage->setControlRange({rangeFrom, rangeTo});
-        activeStorage->setModelDevice(name);
-    } else {
-        Logger::logError("No active storage selected! Aborting read from DB");
-        return {};
-    }
+    QSqlQuery sizeCheck(db);
+    sizeCheck.exec("SELECT COUNT(*) FROM log_values");
+    if (sizeCheck.next())
+        Logger::logInfo("Records in DB:" + QString::number(sizeCheck.value(0).toInt()).toStdString());
+    entries = sizeCheck.value(0).toInt();
 
     QVector<Data::LogPoint> out;
-    int i = 0;
-    quint64 timeEnd = 0;
-    while (query.next()) {
-        Data::LogPoint point;
-        point.tempC = query.value(0).toFloat();
-        point.timestamp = query.value(1).toULongLong();
-        point.outofbounds = query.value(2).toBool();
-        if (i++ == 0) {
-            timeStart = trueTimeStart + entries * dataStart * 60;
-            timeEnd = trueTimeStart + entries * 60 * dataEnd;
-            Logger::logInfo("Time start point converted from string: "
-                            + QDateTime::fromSecsSinceEpoch(timeStart)
-                                  .toString("dd.MM.yyyy hh:mm").toStdString());
-        }
-        if (point.timestamp > timeStart && point.timestamp < timeEnd)
-            out.append(point);
+    if(model == "si3k") {
+        out = loadDataSi3k(trueTimeStart, entries, timeStep);
+    } else if(model == "1xx") {
+        out = loadData1xx(trueTimeStart, entries, timeStep);
+    } else if(model == "2xx") {
+        out = loadData2xx(trueTimeStart, entries, timeStep);
+    } else {
+        Logger::logError("No valid active device model selected! Aborting read from DB");
+        return {};
     }
+
     decimateToSize(out);
-    Logger::logInfo("Loaded " + std::to_string(out.size()) + " records");
+    Logger::logInfo("loadAllData returning: " + std::to_string(out.size()) + " records");
     return out;
 }
 
@@ -158,7 +300,95 @@ void DatabaseManager::setActiveStorage(IInfoStorage* storage) {
     Logger::logInfo("Set new active storage for DB");
 }
 
+void DatabaseManager::saveDataSi3k(const QVector<Data::LogPoint>& data) {
+    QSqlDatabase db = QSqlDatabase::database(connectionName);
+    QSqlQuery rangesQuery(db);
+    rangesQuery.prepare("INSERT INTO device (tempRangeFrom, tempRangeTo, devicename, sn, fwVersion, interval) VALUES (?, ?, ?, ?, ?, ?)");
+    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temp"));
+    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temp"));
+    rangesQuery.bindValue(2, activeStorage->getModelDevice());
+    rangesQuery.bindValue(3, activeStorage->getSn());
+    rangesQuery.bindValue(4, activeStorage->getFwVersion());
+    rangesQuery.bindValue(5, activeStorage->getMeasureInterval());
+    Logger::logInfo(QString("Inserting device info: ranges:\ntemp lower %1, temp upper: %2"
+                            "\nserial: %3\nfirmware:%4\ndevice name: %5\ninterval: %6")
+                            .arg(activeStorage->getControlRangeLower("temp"))
+                            .arg(activeStorage->getControlRangeUpper("temp"))
+                            .arg(activeStorage->getSn())
+                            .arg(activeStorage->getFwVersion())
+                            .arg(activeStorage->getModelDevice())
+                            .arg(activeStorage->getMeasureInterval())
+                            .toStdString());
+    if (!rangesQuery.exec()) {
+        Logger::logError("Failed to insert device info: " + rangesQuery.lastError().text().toStdString());
+        db.rollback();
+        return;
+    }
+
+    QSqlQuery query(db);
+    query.prepare("INSERT INTO log_values (temperature, timestamp, outofbounds) VALUES (?, ?, ?)");
+    for (const auto& point : data) {
+        query.bindValue(0, point.tempC);
+        query.bindValue(1, point.timestamp);
+        query.bindValue(2, point.outofbounds);
+        if (!query.exec()) {
+            Logger::logError("Failed to insert: " + query.lastError().text().toStdString());
+            db.rollback();
+            return;
+        }
+    }
+
+}
+
+void DatabaseManager::saveData1xx(const QVector<Data::LogPoint>& data) {
+    QSqlDatabase db = QSqlDatabase::database(connectionName);
+    QSqlQuery rangesQuery(db);
+    rangesQuery.prepare("INSERT INTO device (tempRangeFrom, tempRangeTo, humRangeFrom, humRangeTo, sn, devicename, interval) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)");
+    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temp"));
+    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temp"));
+    rangesQuery.bindValue(2, activeStorage->getControlRangeLower("hum"));
+    rangesQuery.bindValue(3, activeStorage->getControlRangeUpper("hum"));
+    rangesQuery.bindValue(4, activeStorage->getSn());
+    rangesQuery.bindValue(5, activeStorage->getModelDevice());
+    rangesQuery.bindValue(6, activeStorage->getMeasureInterval());
+    Logger::logInfo(QString("Inserting device info: ranges:\ntemperature lower %1, temperature upper: %2"
+                            "\nhumidity lower: %3, humidity upper: %4\ndevice name: %5\ninterval: %6")
+                        .arg(activeStorage->getControlRangeLower("temp"))
+                        .arg(activeStorage->getControlRangeUpper("temp"))
+                        .arg(activeStorage->getControlRangeLower("hum"))
+                        .arg(activeStorage->getControlRangeUpper("hum"))
+                        .arg(activeStorage->getModelDevice())
+                        .arg(activeStorage->getMeasureInterval())
+                        .toStdString());
+    if (!rangesQuery.exec()) {
+        Logger::logError("Failed to insert device info: " + rangesQuery.lastError().text().toStdString());
+        db.rollback();
+        return;
+    }
+
+    QSqlQuery query(db);
+    query.prepare("INSERT INTO log_values (temperature, humidity, timestamp, outofbounds) VALUES (?, ?, ?, ?)");
+    for (const auto& point : data) {
+        query.bindValue(0, point.tempC);
+        query.bindValue(1, point.humidity);
+        query.bindValue(2, point.timestamp);
+        query.bindValue(3, point.outofbounds);
+        if (!query.exec()) {
+            Logger::logError("Failed to insert: " + query.lastError().text().toStdString());
+            db.rollback();
+            return;
+        }
+    }
+
+}
+
+void DatabaseManager::saveData2xx(const QVector<Data::LogPoint>& data) {
+
+}
+
 void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
+    QString model = activeStorage->getModelDevice();
     if (!activeStorage) {
         Logger::logError("No active storage in saveData, aborting");
         return;
@@ -174,55 +404,51 @@ void DatabaseManager::saveData(QVector<Data::LogPoint> data) {
     }
     filterRecords(data);
     db.transaction();
-
-    QSqlQuery rangesQuery(db);
-    rangesQuery.prepare("INSERT INTO device (rangeFrom, rangeTo, devicename) VALUES (?, ?, ?)");
-    rangesQuery.bindValue(0, activeStorage->getControlRangeLower());
-    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper());
-    rangesQuery.bindValue(2, activeStorage->getModelDevice());
-    Logger::logInfo(QString("Inserting device info: ranges:\nlower %1, upper: %2\ndevice name: %3")
-                        .arg(activeStorage->getControlRangeLower())
-                        .arg(activeStorage->getControlRangeUpper())
-                        .arg(activeStorage->getModelDevice())
-                        .toStdString());
-    if (!rangesQuery.exec()) {
-        Logger::logError("Failed to insert device info: " + rangesQuery.lastError().text().toStdString());
-        db.rollback();
+    if(model == "si3k")
+        saveDataSi3k(data);
+    else if(model == "1xx")
+        saveData1xx(data);
+    else if(model == "2xx")
+         saveData2xx(data);
+    else {
+        Logger::logError("Couldn't save to database as active device model is not defined or incorrect");
         return;
     }
 
-    QSqlQuery query(db);
-    query.prepare("INSERT INTO temperature (temperature, timestamp, outofbounds) VALUES (?, ?, ?)");
-    for (const auto& point : data) {
-        query.bindValue(0, point.tempC);
-        query.bindValue(1, point.timestamp);
-        query.bindValue(2, point.outofbounds);
-        if (!query.exec()) {
-            Logger::logError("Failed to insert: " + query.lastError().text().toStdString());
-            db.rollback();
-            return;
-        }
-    }
     db.commit();
 }
 
+void DatabaseManager::setFirstEntryTimestamp(long time) {
+    trueTimeStart = time;
+}
+
 void DatabaseManager::filterRecords(QVector<Data::LogPoint>& data) {
-    if (data.isEmpty()) return;
-    const float threshold = 40.0f;
-    data.erase(std::remove_if(data.begin(), data.end(),
-                              [threshold](const Data::LogPoint& point) {
-                                  return qAbs(point.tempC) > threshold;
-                              }), data.end());
+    if (data.size() < 5) return;
+
+    const float threshold = 10.0f;
+
+    for (int i = data.size() - 3; i >= 2; --i) {
+        float vals[5] = {
+            data[i-2].tempC, data[i-1].tempC, data[i].tempC,
+            data[i+1].tempC, data[i+2].tempC
+        };
+        std::sort(std::begin(vals), std::end(vals));
+
+        if (qAbs(data[i].tempC - vals[2]) > threshold)
+            data.removeAt(i);
+    }
+
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }
 
 void DatabaseManager::decimateToSize(QVector<Data::LogPoint>& data) {
-    const int targetSize = 300;
-    int decimationRate = data.size() / targetSize;
+    const float targetSize = 300.0;
+    int decimationRate = qRound(data.size() / targetSize);
     if (decimationRate == 0)
         return;
     for (int i = data.size() - 1; i >= 0; i--) {
         if (i % decimationRate != 0)
             data.remove(i);
     }
+    Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
 }

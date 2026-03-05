@@ -20,6 +20,9 @@ public slots:
     virtual void closeSerialPort() = 0; // Closes the current serial port connection.
 
     virtual void writeDateTime() = 0; // Writes date and time to the device.
+    virtual void writeControlRange() = 0; // writes control ranges to device
+    virtual void writeAcceptableViolationTime() = 0; // write max time before a violation of ranges is registered
+    virtual void writeMeasureIntervalTime() = 0; // writes time between measurements
     virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
     virtual void readFwVersion() = 0; // read firmware version of the device
     virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
@@ -38,7 +41,7 @@ signals:
     void logsReadFinished();
     void timezoneReadFinished();
     void inspectionsReadFinished();
-    void controlRangeReadFinished(std::pair<int, int> range);
+    void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
     void readingFinished();
 
 protected:

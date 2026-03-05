@@ -36,6 +36,7 @@ public slots:
     void onConnectStarted();
     Q_INVOKABLE QStringList getDbList();
     void setActiveStorage(IInfoStorage* storage);
+    void setFirstEntryTimestamp(long time);
 
 signals:
     void errorOccured();
@@ -47,12 +48,30 @@ signals:
     void deviceChanged(const QString& device);
 
 private:
+    /**
+     * @brief filters record by median
+     * @param input data to filter
+     * @details uses median of 5 entries around an entry to check and delete anomalous entries
+     */
     void filterRecords(QVector<Data::LogPoint>& data);
+    /**
+     * @brief decimate dataset
+     * @param input data
+     * @details decimates the dataset to an approximated target value by deleting entries
+     */
     void decimateToSize(QVector<Data::LogPoint>& data);
+    QVector<Data::LogPoint> loadDataSi3k(long trueTimeStart, int entries, int timeStep);
+    QVector<Data::LogPoint> loadData1xx(long trueTimeStart, int entries, int timeStep);
+    QVector<Data::LogPoint> loadData2xx(long trueTimeStart, int entries, int timeStep);
+
+    void saveDataSi3k(const QVector<Data::LogPoint>& data);
+    void saveData1xx(const QVector<Data::LogPoint>& data);
+    void saveData2xx(const QVector<Data::LogPoint>& data);
+
 
     IInfoStorage* activeStorage = nullptr;
     int entries = 0;
-    double dataStart = 0;
+    double dataStart = 0; //
     double dataEnd = 1;
     quint64 timeStart = 0;
     quint64 trueTimeStart = 0;

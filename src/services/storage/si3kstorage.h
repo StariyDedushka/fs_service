@@ -11,22 +11,21 @@ class Si3kInfoStorage: public IInfoStorage
     // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(int rangeLower READ getControlRangeLower WRITE setControlRangeLower NOTIFY controlRangesChanged)
-    Q_PROPERTY(int rangeUpper READ getControlRangeUpper WRITE setControlRangeUpper NOTIFY controlRangesChanged)
 
 public:
     Si3kInfoStorage() = default;
     ~Si3kInfoStorage() = default;
 
-    Q_INVOKABLE uint getTimezone() const override;
-    Q_INVOKABLE int getControlRangeLower() override;
-    Q_INVOKABLE int getControlRangeUpper() override;
-    QDate getVerificationDate() override;
-    QString getModelDevice() override;
-    QString getFwVersion() override;
-    QString getSn() override;
-    QDateTime getDateTime() override;
-    QByteArray getDeviceInfo() override;
+    Q_INVOKABLE uint getTimezone() const override { return utcTimezoneShift; }
+    Q_INVOKABLE int getControlRangeLower(const QString& field) const override { return currentRanges[field].first; }
+    Q_INVOKABLE int getControlRangeUpper(const QString& field) const override { return currentRanges[field].second; }
+    QDate getVerificationDate() const override { return VerificationDate; }
+    QString getModelDevice() const override { return ModelDevice; }
+    QString getFwVersion() const override { return /*fwVersion*/"1.0.0"; }
+    QString getSn() const override { return snDevice; }
+    QDateTime getDateTime() const override { return dateTime; }
+    QByteArray getDeviceInfo() const override { return deviceInfo; }
+    int getMeasureInterval() const override { return measureTimeInterval; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -37,8 +36,8 @@ public:
     void setModelDevice(const QString& deviceModel) override;
     void setFwVersion(const QString& fw) override;
     void setSn(const QString& sn) override;
-    Q_INVOKABLE void setControlRangeLower(int limit) override;
-    Q_INVOKABLE void setControlRangeUpper(int limit) override;
+    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit) override;
+    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit) override;
     Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
     Q_INVOKABLE void setDateTime(const QString& dt) override;
     Q_INVOKABLE void setDate(const QString& date) override;
@@ -53,13 +52,14 @@ public:
 
 
 public slots:
-    void setControlRange(const std::pair<int, int>& range) override;
+    void setControlRange(const QString& field, const std::pair<int, int>& range) override;
 
 private:
     float temperature = 0.0;
-    std::pair<int, int> currentRange;
+    QMap<QString, std::pair<int, int>> currentRanges;
     uint utcTimezoneShift;
 
+    int measureTimeInterval = 1;
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

@@ -1,46 +1,6 @@
 #include "si3kstorage.h"
 
 
-QString Si3kInfoStorage::getModelDevice(){
-  return ModelDevice;
-};
-
-QByteArray Si3kInfoStorage::getDeviceInfo(){
-  return deviceInfo;
-};
-
-
-QDateTime Si3kInfoStorage::getDateTime(){
-  return dateTime;
-};
-
-uint Si3kInfoStorage::getTimezone() const {
-    return utcTimezoneShift;
-}
-
-QString Si3kInfoStorage::getFwVersion(){
-  return fwVersion;
-};
-
-QString Si3kInfoStorage::getSn(){
-  return snDevice;
-};
-
-
-QDate Si3kInfoStorage::getVerificationDate(){
-  return VerificationDate;
-};
-
-
-int Si3kInfoStorage::getControlRangeLower() {
-    return currentRange.first;
-}
-
-int Si3kInfoStorage::getControlRangeUpper() {
-    return currentRange.second;
-}
-
-
 void Si3kInfoStorage::setModelDevice(const QString& deviceModel){
   ModelDevice = deviceModel;
 };
@@ -123,17 +83,18 @@ void Si3kInfoStorage::setVerificationDate(const QDate& d){
 };
 
 
-void Si3kInfoStorage::setControlRange(const std::pair<int, int>& range) {
-    currentRange = range;
+void Si3kInfoStorage::setControlRange(const QString& field, const std::pair<int, int>& range) {
+    currentRanges[field] = range;
     emit controlRangesChanged();
 }
 
-void Si3kInfoStorage::setControlRangeLower(int limit) {
-    currentRange.first = limit;
+void Si3kInfoStorage::setControlRangeLower(const QString& field, int limit) {
+    currentRanges[field].first = limit;
     emit controlRangesChanged();
 }
 
-void Si3kInfoStorage::setControlRangeUpper(int limit) {
-    currentRange.second = limit;
+void Si3kInfoStorage::setControlRangeUpper(const QString& field, int limit) {
+    currentRanges[field].second = limit;
     emit controlRangesChanged();
 }
+

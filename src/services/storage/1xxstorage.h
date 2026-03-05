@@ -10,8 +10,6 @@ class InfoStorage1xx: public IInfoStorage
     // QML_SINGLETON
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(int rangeLower READ getControlRangeLower WRITE setControlRangeLower NOTIFY controlRangesChanged)
-    Q_PROPERTY(int rangeUpper READ getControlRangeUpper WRITE setControlRangeUpper NOTIFY controlRangesChanged)
 
 
 public:
@@ -22,15 +20,16 @@ public:
      *
      */
 public:
-    Q_INVOKABLE uint getTimezone() const override;
-    Q_INVOKABLE int getControlRangeLower() override;
-    Q_INVOKABLE int getControlRangeUpper() override;
-    QDate getVerificationDate() override;
-    QString getModelDevice() override;
-    QString getFwVersion() override;
-    QString getSn() override;   // get device serial number
-    QDateTime getDateTime() override;
-    QByteArray getDeviceInfo() override;
+    Q_INVOKABLE uint getTimezone() const override { return utcTimezoneShift; }
+    Q_INVOKABLE int getControlRangeLower(const QString& field) const override { return currentRanges[field].first; }
+    Q_INVOKABLE int getControlRangeUpper(const QString& field) const override { return currentRanges[field].second; }
+    QDate getVerificationDate() const override { return VerificationDate; }
+    QString getModelDevice() const override { return ModelDevice; }
+    QString getFwVersion() const override { return fwVersion; }
+    QString getSn() const override { return snDevice; }
+    QDateTime getDateTime() const override { return dateTime; }
+    QByteArray getDeviceInfo() const override { return deviceInfo; }
+    int getMeasureInterval() const override { return measureTimeInterval; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -41,8 +40,8 @@ public:
     void setModelDevice(const QString& deviceModel) override;
     void setFwVersion(const QString& fw) override;
     void setSn(const QString& sn) override;
-    Q_INVOKABLE void setControlRangeLower(int limit) override;
-    Q_INVOKABLE void setControlRangeUpper(int limit) override;
+    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit) override;
+    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit) override;
     Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
     Q_INVOKABLE void setDateTime(const QString& dt) override;
     Q_INVOKABLE void setDate(const QString& date) override;
@@ -57,15 +56,15 @@ public:
 
 
 public slots:
-    virtual void setControlRange(const std::pair<int, int>& range) override;
-    bool isInnerSensor();
-    float getTemperature();
-    float getHumid();
-    uint8_t getVolumeLevel();
-    uint8_t getRangeValue();
-    uint32_t getBlockSizeValue();
-    QByteArray getDataBlock();
-    bool* getControlSettings();
+    virtual void setControlRange(const QString& field, const std::pair<int, int>& range) override;
+    bool isInnerSensor() const { return isInSensor; }
+    float getTemperature() const { return temperature; }
+    float getHumid() const { return humids; }
+    uint8_t getVolumeLevel() const { return VolumeLevel; }
+    uint8_t getRangeValue() const { return RangeValue; }
+    uint32_t getBlockSizeValue() const { return BlockSizeValue; }
+    QByteArray getDataBlock() const { return DataBlock; }
+    bool* getControlSettings() { return controlSettings; }
 
     /**
      * @brief getRangeFor211
@@ -81,12 +80,6 @@ public slots:
     void setHumid(float h);
     void setVolumeLevel(uint8_t level);
     void setBlockSizeValue(uint32_t size);
-    // void setVerificationDate(QDate d);
-    // void setModelDevice(const QString& deviceModel);
-    // void setFwVersion(const QString& fw);
-    // void setSn(QString sn);
-    // void setFromDateDB(QDateTime from);
-    // void setToDateDB(QDateTime to);
     void setDeviceInfo(const QByteArray& Info);
     void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
@@ -125,9 +118,10 @@ private:
     uint8_t OutHumidUpperControl;
     uint8_t VolumeLevel;
     uint8_t RangeValue;
-    std::pair<int, int> currentRange;
+    QMap<QString, std::pair<int, int>> currentRanges;
     uint32_t BlockSizeValue;
     uint utcTimezoneShift;
+    int measureTimeInterval = 1;
 
     QDate VerificationDate;
     QString ModelDevice;
