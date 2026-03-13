@@ -62,7 +62,7 @@ void SerialManagerDispatcher::setActiveManager(const QString& managerId)
         m_activeManager = m_managers[managerId];
         emit activeManagerChanged();
     }
-    Logger::logInfo(QString("Current manager id is ").arg(managerId).toStdString());
+    Logger::logInfo(QString("Current manager id is %1").arg(managerId).toStdString());
 }
 
 QStringList SerialManagerDispatcher::availableManagers() const
@@ -79,25 +79,6 @@ QString SerialManagerDispatcher::activeManagerType() const
 {
     return m_activeManagerId;
 }
-
-// QString SerialManagerDispatcher::detectManagerType() const
-// {
-
-//     Logger::logInfo("Trying to detect an active manager...");
-//     if (!m_managers.isEmpty()) {
-//         for(int i = 0; i < m_managers.size(); i++) {
-//             QVector<ISerialManager*> mgrs = m_managers.values();
-//             connect(mgrs.at(i), &ISerialManager::deviceFound, this, &SerialManagerDispatcher::setActiveManager);
-//             mgrs.at(i)->auto_search_com_ports();
-//             Logger::logInfo("Setting an active manager: " + m_activeManagerId.toStdString());
-//             return m_activeManagerId;
-//         }
-//     }
-
-
-//     return QString();
-// }
-// serialmanagerfactory.cpp
 
 ISerialManager* SerialManagerDispatcher::detectActiveManager()
 {
@@ -129,22 +110,64 @@ void SerialManagerDispatcher::startDetection()
     }
 }
 
-void SerialManagerDispatcher::downloadData(int attemptsDone) {
-    const int maxAttempts = 3;
-    if(attempt >= maxAttempts) {
-        Logger::logWarning("Attempted to download data 3 times, quitting");
-        attempt = 0;
-        if(m_activeManager)
-            m_activeManager->closeSerialPort();
-        return;
-    }
+void SerialManagerDispatcher::downloadData() {
+        if (!m_activeManager) {
+            // Ищем устройство в потоке менеджеров
+            for (const QString& id : m_managers.keys()) {
+                ISerialManager* mgr = m_managers[id];
+                setActiveManager(id);
+                bool found = false;
+                QMetaObject::invokeMethod(mgr, [mgr, id, this, &found]() {
+                    found = mgr->auto_search_com_ports();
+                }, Qt::BlockingQueuedConnection);
+                if (found) break;
+                m_activeManagerId.clear();
+                m_activeManager = nullptr;
+            }
+        }
 
+        if (m_activeManager) {
+            QMetaObject::invokeMethod(m_activeManager, &ISerialManager::updateData,
+                                      Qt::QueuedConnection);
+        }
+}
+
+void SerialManagerDispatcher::connectToDevice() {
+    if (m_activeManager) return;
+
+    m_pendingIds = m_managers.keys();
+    tryNextManager();
+}
+
+void SerialManagerDispatcher::tryNextManager() {
+    if (m_pendingIds.isEmpty()) return;
+    const QString id = m_pendingIds.takeFirst();
+    ISerialManager* mgr = m_managers[id];
+
+    // Сначала коннекты — потом setActiveManager, чтобы не было гонки
+    connect(mgr, &ISerialManager::deviceFound, this, [this, mgr]() {
+        disconnect(mgr, &ISerialManager::failedToConnect, this, nullptr);
+    }, Qt::SingleShotConnection);
+
+    connect(mgr, &ISerialManager::failedToConnect, this, [this, mgr]() {
+        qDebug() << "DISPATCHER lambda called";
+        disconnect(mgr, &ISerialManager::deviceFound, this, nullptr);
+        m_activeManagerId.clear();
+        m_activeManager = nullptr;
+        tryNextManager();
+    }, Qt::SingleShotConnection);
+
+    setActiveManager(id); // после коннектов
+
+    qDebug() << "invoking auto_search_com_ports on" << mgr;
+    QMetaObject::invokeMethod(mgr, &ISerialManager::auto_search_com_ports,
+                              Qt::QueuedConnection);
+}
+
+void SerialManagerDispatcher::closeActivePort() {
     if(m_activeManager) {
-        m_activeManager->updateData();
-        attempt = 0;
-    } else {
-        attempt++;
-        startDetection();
-        downloadData();
+        m_activeManager->closeSerialPort();
+        m_activeManagerId.clear();
+        m_activeManager = nullptr;
     }
 }

@@ -26,6 +26,7 @@ class SerialManagerDispatcher;
 class DatabaseManager;
 class DataBridge;
 class DaemonCore;
+class SerialSignalProxy;
 
 
 class ApplicationContext : public QObject {
@@ -76,14 +77,16 @@ private:
     std::unique_ptr<ExportCSV> csvExporterPtr;
     std::unique_ptr<Serial1xxManager> serial1xxPtr;
     std::unique_ptr<SerialSi3kManager> serialSi3kPtr;
-    std::unique_ptr<SerialManagerDispatcher> serialFactory;
+    std::unique_ptr<SerialManagerDispatcher> serialDispatcher;
     std::unique_ptr<DatabaseManager> dbPtr;
     std::unique_ptr<DataBridge> jsBridge;
     std::unique_ptr<DaemonCore> daemonPtr;
     std::unique_ptr<DeviceInfoDispatcher> infoDispatcher;
+    std::unique_ptr<SerialSignalProxy> serialProxy;
 
     QWebChannel webCh;
     QQmlApplicationEngine *m_engine;
+    QThread *serialThread;
     bool daemonMode = false;
 };
 

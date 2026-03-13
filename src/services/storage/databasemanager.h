@@ -8,6 +8,7 @@
 #include <QtSql/QSqlError>
 #include "iinfostorage.h"
 #include "logging.h"
+#include "deviceinfodispatcher.h"
 #include "data_structures.h"
 
 class DatabaseManager : public QObject {
@@ -36,6 +37,7 @@ public slots:
     void onConnectStarted();
     Q_INVOKABLE QStringList getDbList();
     void setActiveStorage(IInfoStorage* storage);
+    void setDispatcher(DeviceInfoDispatcher *newDispatcher);
     void setFirstEntryTimestamp(long time);
 
 signals:
@@ -46,6 +48,7 @@ signals:
     void entriesCountChanged(int entries);
     void dataPeriodChanged();
     void deviceChanged(const QString& device);
+    void snChanged(const QString& sn);
 
 private:
     /**
@@ -70,6 +73,7 @@ private:
 
 
     IInfoStorage* activeStorage = nullptr;
+    DeviceInfoDispatcher *dispatcher = nullptr;
     int entries = 0;
     double dataStart = 0; //
     double dataEnd = 1;

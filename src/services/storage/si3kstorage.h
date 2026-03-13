@@ -20,9 +20,9 @@ public:
     Q_INVOKABLE int getControlRangeLower(const QString& field) const override { return currentRanges[field].first; }
     Q_INVOKABLE int getControlRangeUpper(const QString& field) const override { return currentRanges[field].second; }
     QDate getVerificationDate() const override { return VerificationDate; }
-    QString getModelDevice() const override { return ModelDevice; }
-    QString getFwVersion() const override { return /*fwVersion*/"1.0.0"; }
-    QString getSn() const override { return snDevice; }
+    Q_INVOKABLE QString getModelDevice() const override { return ModelDevice; }
+    Q_INVOKABLE QString getFwVersion() const override { return fwVersion; }
+    Q_INVOKABLE QString getSn() const override { return snDevice; }
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }

@@ -27,24 +27,35 @@ QVariantMap DataBridge::getChartData()
         Logger::logError("DB is not defined!");
         return QVariantMap();
     }
-    emit dataUpdated(result);
+    // emit dataUpdated(result);
     return result;
 
 }
 
 QVariantMap DataBridge::getControlRanges() {
+    if (!storage) return {};
+    IInfoStorage* active = storage->activeStorage();
+    if (!active) return {};
+
+    int lower = active->getControlRangeLower("temp");
+    int upper = active->getControlRangeUpper("temp");
+
+    // in case that data is not loaded
+    if (lower == 0 && upper == 0) return {};
+
     QVariantMap result;
-    if(storage->activeStorage()) {
-        result["lower"] = storage->activeStorage()->getControlRangeLower("temp");
-        result["upper"] = storage->activeStorage()->getControlRangeUpper("temp");
-    } else {
-        Logger::logError("Storage is not defined!");
-        return QVariantMap();
-    }
+    result["lower"] = lower;
+    result["upper"] = upper;
     emit controlRangesUpdated(result);
     return result;
 }
 
-void DataBridge::onDbChanged() {
-    getChartData();
+void DataBridge::onDbChanged()
+{
+    QVariantMap data = getChartData();
+    emit dataUpdated(data);
+
+    QVariantMap ranges = getControlRanges();
+    if (!ranges.isEmpty())
+        emit controlRangesUpdated(ranges);
 }

@@ -45,7 +45,7 @@ void DeviceInfoDispatcher::unregisterStorage(const QString& storageId)
 
         // Если больше нет менеджеров
         if (m_storages.isEmpty()) {
-            emit activeStorageChanged();
+            emit activeStorageChanged(m_activeStorage);
         }
     }
 }
@@ -57,11 +57,34 @@ IInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
 
 void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
 {
-    if (m_storages.contains(storageId) && m_activeStorageId != storageId) {
-        m_activeStorageId = storageId;
-        m_activeStorage = m_storages[storageId];
-        emit activeStorageChanged();
+    if (!m_storages.contains(storageId) || m_activeStorageId == storageId) {
+        Logger::logInfo(QString("Dispatcher tried setting a storage that is already set. Type: %1")
+                                .arg(storageId)
+                                .toStdString());
+        return;
     }
+
+    // Отключаем старое хранилище
+    if (m_activeStorage)
+        disconnect(m_activeStorage, nullptr, this, nullptr);
+
+    m_activeStorageId = storageId;
+    m_activeStorage = m_storages[storageId];
+
+    // Пробрасываем сигналы нового хранилища
+    connect(m_activeStorage, &IInfoStorage::snChanged,
+            this, &DeviceInfoDispatcher::snChanged);
+    connect(m_activeStorage, &IInfoStorage::timezoneChanged,
+            this, &DeviceInfoDispatcher::timezoneChanged);
+    connect(m_activeStorage, &IInfoStorage::controlRangesChanged,
+            this, &DeviceInfoDispatcher::controlRangesChanged);
+    connect(m_activeStorage, &IInfoStorage::dateTimeChanged,
+            this, &DeviceInfoDispatcher::dateTimeChanged);
+    connect(m_activeStorage, &IInfoStorage::fwVersionChanged,
+            this, &DeviceInfoDispatcher::fwVersionChanged);
+
+    Logger::logInfo(QString("Storage dispatcher set a new storage: %1").arg(storageId).toStdString());
+    emit activeStorageChanged(m_activeStorage);
 }
 
 QStringList DeviceInfoDispatcher::availableStorages() const

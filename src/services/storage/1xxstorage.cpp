@@ -80,6 +80,7 @@ void InfoStorage1xx::setFwVersion(const QString& fw){
 
 void InfoStorage1xx::setSn(const QString& sn){
   snDevice = sn;
+    emit snChanged();
 };
 
 void InfoStorage1xx::setTemperature(float t){

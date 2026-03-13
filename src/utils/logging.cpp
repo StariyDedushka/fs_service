@@ -12,7 +12,7 @@ std::shared_ptr<spdlog::logger> Logger::getLogger() {
         QDir dir(logDirPath);
         if (!dir.exists()) {
             if (!dir.mkpath(".")) {
-                qDebug() << "Не удалось директорию для логирования!";
+                qDebug() << "Не удалось создать директорию для логирования!";
                 throw std::runtime_error("Failed to create log directory");
             }
         }

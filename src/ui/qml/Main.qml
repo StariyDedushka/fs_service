@@ -42,6 +42,11 @@ Window {
                 btnTextContent: qsTr("Помощь")
                 onClicked: loadPage(3)
             }
+
+            CustomTabButton {
+                btnTextContent: qsTr("Устройство")
+                onClicked: loadPage(4)
+            }
         }
 
         // StackView для переключения страниц
@@ -53,28 +58,30 @@ Window {
             anchors.bottom: parent.bottom
 
             currentIndex: 0
-            // Страница 1: Главная
 
-            DevicePage {
-                id: devicePage
+         // Страница 1: Главная
+            MainPage {
+                id: mainPage
             }
-
 
         // Страница 2: Журналы и графики
             ChartsPage {
                 id: chartsPage
             }
 
-
         // Страница 3: Отчеты
             ReportsPage {
                 id: reportsPage
             }
 
-
         // Страница 4: Помощь
             HelpPage {
                 id: helpPage
+            }
+
+        // Page 5: device parameters
+            DevicePage {
+                id: devicePage
             }
 
     }
@@ -94,6 +101,9 @@ Window {
                 break;
             case 3:
                 stack.currentIndex = 3
+                break;
+            case 4:
+                stack.currentIndex = 4
                 break;
         }
     }

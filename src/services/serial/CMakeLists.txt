@@ -4,6 +4,9 @@ add_library(serial STATIC
     serialsi3kmanager.cpp
     serialsi3kmanager.h
 
+    serialsignalproxy.cpp
+    serialsignalproxy.h
+
     iserialmanager.h
     serialmanagerdispatcher.cpp
     serialmanagerdispatcher.h

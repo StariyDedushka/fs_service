@@ -27,8 +27,34 @@ public slots:
 signals:
     void storageRegistered(const QString& storageId);
     void storageUnregistered(const QString& storageId);
-    void activeStorageChanged();
+    void activeStorageChanged(IInfoStorage* storage);
     void availableStoragesChanged();
+    void fwVersionChanged();
+    /**
+     * @brief signals change in the timezoneShift parameter
+     */
+    void timezoneChanged();
+    /**
+     * @brief signals change in the current dateTime parameter
+     */
+    void dateTimeChanged();
+    /**
+     * @brief signals change in the current dateTime.time parameter
+     */
+    void timeChanged();
+    /**
+     * @brief signals change in the current dateTime.date parameter
+     */
+    void dateChanged();
+    /**
+     * @brief signals change in the current temperature control interval
+     */
+    void controlRangesChanged();
+
+    /**
+     * @brief signals change in the current serial number value
+     */
+    void snChanged();
 
 private:
 

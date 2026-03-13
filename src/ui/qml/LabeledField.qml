@@ -9,6 +9,7 @@ Row {
     property alias fieldMaxLength: editField.maximumLength
     property alias fieldValidator: editField.validator
     readonly property alias contents: editField.text
+    property alias changeable: editable
     signal edited()
 
     Text {

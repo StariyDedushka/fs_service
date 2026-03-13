@@ -9,14 +9,17 @@ qt_add_qml_module(ui
         qml/CustomTabButton.qml
         qml/Main.qml
         qml/SideBar.qml
-        qml/DevicePage.qml
+        qml/MainPage.qml
         qml/ReportsPage.qml
         qml/ChartsPage.qml
         qml/HelpPage.qml
+        qml/DevicePage.qml
         qml/LabeledField.qml
         qml/LabeledCheckbox.qml
         qml/CustomComboBox.qml
         qml/CustomRangeSlider.qml
+        qml/SnapSlider.qml
+        qml/DisplayField.qml
 )
 
 qt_add_resources(ui "chart_resources"

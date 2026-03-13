@@ -85,6 +85,5 @@ Item {
         onXChanged: {
             if (rightDrag.active)
                 root.toValue = x / (root.width - width)
-        }
-    }
+        } }
 }

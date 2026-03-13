@@ -193,22 +193,24 @@ void Serial1xxManager::initComPort() {
 
 
 bool Serial1xxManager::auto_search_com_ports() {
-
-  const QList<QSerialPortInfo> serialPortInfos = QSerialPortInfo::availablePorts();
-
-  for (const QSerialPortInfo &p : serialPortInfos) {
-      serial->setPortName(p.portName());
-      if (serial->open(QIODevice::ReadWrite)) {
-          if(askSerialPort()){
-              emit deviceFound("1xx");
-              updateData();
-              return true;
-            };
+    for (const QSerialPortInfo &p : QSerialPortInfo::availablePorts()) {
+        serial->setPortName(p.portName());
+        if (serial->open(QIODevice::ReadWrite)) {
+            if (askSerialPort()) {
+                emit deviceFound("1xx");
+                QCoreApplication::sendPostedEvents();
+                if (!dataDownloaded) {
+                    dataDownloaded = true;
+                }
+                return true;
+            }
         }
     }
-  Logger::logWarning("No devices in the system gave a valid answer");
+    emit failedToConnect();
+    Logger::logWarning("No devices in the system responded with a valid answer during COM search"
+                       " or no valid ports were found");
     serial->close();
-  return false;
+    return false;
 };
 
 //connect button on manual connection section

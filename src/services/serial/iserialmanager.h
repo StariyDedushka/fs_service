@@ -28,6 +28,7 @@ public slots:
     virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
     virtual bool askSerialPort() = 0; // Device confirm.
     virtual void updateData() = 0;
+    virtual void writeAllSettings() = 0;
 
 private slots:
     virtual void readSerialNumber() = 0; // Reads the serial number of the device.
@@ -43,6 +44,7 @@ signals:
     void inspectionsReadFinished();
     void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
     void readingFinished();
+    void failedToConnect();
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.

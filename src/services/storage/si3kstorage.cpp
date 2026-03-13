@@ -66,11 +66,14 @@ void Si3kInfoStorage::setDateTimeNow() {
 }
 
 void Si3kInfoStorage::setFwVersion(const QString& fw){
-  fwVersion = fw;
+    fwVersion = fw;
+    emit fwVersionChanged();
 };
 
 void Si3kInfoStorage::setSn(const QString& sn){
+    Logger::logInfo(QString("Settings serial number in si3k storage: %1").arg(sn).toStdString());
   snDevice = sn;
+    emit snChanged();
 };
 
 void Si3kInfoStorage::setTemperature(float t){

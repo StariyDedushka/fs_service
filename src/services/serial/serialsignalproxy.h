@@ -1,0 +1,51 @@
+#ifndef SERIALPROXY_H
+#define SERIALPROXY_H
+
+#include "iserialmanager.h"
+#include "logging.h"
+
+// serialsignalproxy.h
+class SerialSignalProxy : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+public:
+    explicit SerialSignalProxy(QObject* parent = nullptr) : QObject(parent) {}
+     void connectTo(ISerialManager* manager) {
+         if (m_current)
+            disconnect(m_current, nullptr, this, nullptr);
+        m_current = manager;
+        if (!manager) return;
+        qDebug() << "connectTo called, manager thread:" << manager->thread()
+                 << "this thread:" << this->thread(); // <-- добавь
+        connect(manager, &ISerialManager::timezoneReadFinished,
+                this, &SerialSignalProxy::timezoneReadFinished);
+        connect(manager, &ISerialManager::snReadFinished,
+                this, &SerialSignalProxy::snReadFinished);
+        connect(manager, &ISerialManager::fwVersionReadFinished,
+                this, &SerialSignalProxy::fwVersionReadFinished);
+        connect(manager, &ISerialManager::inspectionsReadFinished,
+                this, &SerialSignalProxy::inspectionsReadFinished);
+        connect(manager, &ISerialManager::controlRangeReadFinished,
+                this, &SerialSignalProxy::controlRangeReadFinished);
+        connect(manager, &ISerialManager::logsReadFinished,
+                this, &SerialSignalProxy::logsReadFinished);
+        connect(manager, &ISerialManager::failedToConnect,
+                this, &SerialSignalProxy::failedToConnect);
+        qDebug() << "failedToConnect connection type:"
+              << (manager->thread() != this->thread() ? "Queued" : "Direct");
+    }
+
+signals:
+    void timezoneReadFinished();
+    void snReadFinished(const QString& sn);
+    void fwVersionReadFinished(const QString& fwVersion);
+    void inspectionsReadFinished();
+    void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
+    void logsReadFinished();
+    void failedToConnect();
+
+private:
+    ISerialManager* m_current = nullptr;
+};
+
+#endif

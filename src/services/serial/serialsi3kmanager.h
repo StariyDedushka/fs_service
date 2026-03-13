@@ -30,7 +30,6 @@
 class SerialSi3kManager : public ISerialManager
 {
   Q_OBJECT
-  QML_ELEMENT
 
 public:
 
@@ -87,6 +86,7 @@ public:
    * @return
    */
   QByteArray sendCommandAndWait(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
+  Q_INVOKABLE void writeAllSettings() override;
   /**
    * @brief send a command and wait for bytes written
    * @param cmd is the command header to send
@@ -131,7 +131,6 @@ private slots:
   void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void handlePortError(QSerialPort::SerialPortError error);
-  void onDataReceived();
 
 signals:
     void dataReady();
@@ -139,6 +138,7 @@ signals:
     void logsReadStarted();
     void deviceFound(const QString& name);
     void deviceDisconnected(const QString& name);
+    void failedToConnect();
 
 private:
   uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
@@ -147,7 +147,6 @@ private:
   std::pair<QDateTime, QDateTime> readLogStartEndTime();
   void resetSpeed() override; // Resets the speed settings.
   bool isConnected; // Indicates the connection status of the serial port.
-  void cancelWait();
   void dumpLogs(const QVector<Data::LogPoint>& data);
   void dumpLogsBinary(const QByteArray& data);
   std::optional<quint32> getLogSize();

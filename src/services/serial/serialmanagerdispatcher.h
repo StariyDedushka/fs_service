@@ -21,7 +21,8 @@ class SerialManagerDispatcher : public QObject
 public:
     explicit SerialManagerDispatcher(QObject* parent = nullptr);
 
-    Q_INVOKABLE void downloadData(int attempts = 0);
+    Q_INVOKABLE void downloadData();
+    Q_INVOKABLE void closeActivePort();
     /**
      * Регистрация менеджера в фабрике.
      * Вызывается из ApplicationContext при создании менеджеров.
@@ -66,6 +67,8 @@ public:
      */
     Q_INVOKABLE QString activeManagerType() const;
 
+    Q_INVOKABLE void connectToDevice();
+
 
 signals:
     void managerRegistered(const QString& managerId);
@@ -80,10 +83,12 @@ private:
      */
     // QString detectManagerType() const;
     void startDetection();
+    void tryNextManager();
 
     QMap<QString, ISerialManager*> m_managers;
     QString m_activeManagerId;
     ISerialManager* m_activeManager = nullptr;
+    QStringList m_pendingIds;
     int attempt = 0;
 };
 

@@ -124,8 +124,9 @@ QVector<Data::LogPoint> DatabaseManager::loadDataSi3k(long trueTimeStart, int en
                             .arg(tempRangeTo)
                             .toStdString());
 
-    if (activeStorage)
+    if (activeStorage) {
         activeStorage->setControlRange("temp", {tempRangeFrom, tempRangeTo});
+    }
 
     QSqlQuery query(db);
     query.prepare("SELECT temperature, timestamp, outofbounds FROM log_values ORDER BY timestamp");
@@ -229,6 +230,12 @@ QVector<Data::LogPoint> DatabaseManager::loadData2xx(long trueTimeStart, int ent
     return {};
 }
 
+void DatabaseManager::setDispatcher(DeviceInfoDispatcher *newDispatcher) {
+    if(dispatcher == newDispatcher)
+        return;
+    dispatcher = newDispatcher;
+}
+
 QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery query(db);
@@ -246,11 +253,9 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     QString sn = paramsCheck.value(1).toString();
     QString fwVersion = paramsCheck.value(2).toString();
 
-    if(activeStorage) {
-        activeStorage->setSn(sn);
-        activeStorage->setFwVersion(fwVersion);
-        activeStorage->setModelDevice(model);
-        emit deviceChanged(model);
+    if(dispatcher) {
+        dispatcher->setActiveStorage(model);
+        // activeStorage = dispatcher->getStorage(model);
     }
     Logger::logInfo(QString("Set device info:\nsn: %1\nfirmware: %2\nmodel: %3")
                             .arg(sn)
@@ -295,6 +300,11 @@ QVector<Data::LogPoint> DatabaseManager::loadAllData() {
     }
 
     decimateToSize(out);
+    if(activeStorage) {
+        activeStorage->setSn(sn);
+        activeStorage->setFwVersion(fwVersion);
+        activeStorage->setModelDevice(model);
+    }
     Logger::logInfo("loadAllData returning: " + std::to_string(out.size()) + " records");
     return out;
 }

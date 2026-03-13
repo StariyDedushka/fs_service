@@ -16,27 +16,6 @@ class IInfoStorage: public QObject
 {
     Q_OBJECT
 
-signals:
-    /**
-     * @brief signals change in the timezoneShift parameter
-     */
-    void timezoneChanged();
-    /**
-     * @brief signals change in the current dateTime parameter
-     */
-    void dateTimeChanged();
-    /**
-     * @brief signals change in the current dateTime.time parameter
-     */
-    void timeChanged();
-    /**
-     * @brief signals change in the current dateTime.date parameter
-     */
-    void dateChanged();
-    /**
-     * @brief signals change in the current temperature control interval
-     */
-    void controlRangesChanged();
 public:
     Q_INVOKABLE virtual uint getTimezone() const = 0;
     Q_INVOKABLE virtual int getControlRangeLower(const QString& field) const = 0;
@@ -76,6 +55,34 @@ public:
 public slots:
     virtual void setControlRange(const QString& field, const std::pair<int, int>& range) = 0;
 
+signals:
+    /**
+     * @brief signals change in the timezoneShift parameter
+     */
+    void timezoneChanged();
+    /**
+     * @brief signals change in the current dateTime parameter
+     */
+    void dateTimeChanged();
+    /**
+     * @brief signals change in the current dateTime.time parameter
+     */
+    void timeChanged();
+    /**
+     * @brief signals change in the current dateTime.date parameter
+     */
+    void dateChanged();
+    /**
+     * @brief signals change in the current temperature control interval
+     */
+    void controlRangesChanged();
+
+    /**
+     * @brief signals change in the current serial number value
+     */
+    void snChanged();
+    void intervalChanged();
+    void fwVersionChanged();
 };
 
 #endif

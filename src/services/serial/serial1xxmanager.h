@@ -85,6 +85,7 @@ public slots:
   void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);
   void updateData() override;
+  Q_INVOKABLE void writeAllSettings() override;
 
 private slots:
   void getBlock(); // Retrieves a block of data.
@@ -121,6 +122,7 @@ private:
   void initComPort() override;
   QSerialPort *serial;
   QByteArray receivedData; // Holds received data.
+  bool dataDownloaded;
   QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
   IInfoStorage *storage;
 };
