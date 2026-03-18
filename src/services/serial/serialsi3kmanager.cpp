@@ -346,8 +346,10 @@ bool SerialSi3kManager::auto_search_com_ports() {
         serial->setPortName(p.portName());
         if (serial->open(QIODevice::ReadWrite)) {
             if (askSerialPort()) {
+                qDebug() << "emitting deviceFound, thread:" << QThread::currentThread();
                 emit deviceFound("si3k");
                 QCoreApplication::sendPostedEvents();
+                QCoreApplication::processEvents();
                 if (!dataDownloaded) {
                     dataDownloaded = true;
                 }
@@ -355,7 +357,6 @@ bool SerialSi3kManager::auto_search_com_ports() {
             }
         }
     }
-   qDebug() << "emitting failedToConnect, thread:" << QThread::currentThread();
     emit failedToConnect();
     Logger::logWarning("No devices in the system responded with a valid answer during COM search"
                        " or no valid ports were found");

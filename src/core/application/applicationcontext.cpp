@@ -91,11 +91,9 @@ void ApplicationContext::initConnections() {
             si3kInfoPtr.get(), &IInfoStorage::setSn);
     connect(dbPtr.get(), &DatabaseManager::snChanged,
             info1xxPtr.get(), &IInfoStorage::setSn);
-    // connect(si3kInfoPtr.get(), &IInfoStorage::controlRangesChanged,
-    //         jsBridge.get(), &DataBridge::getControlRanges);
-    // connect(info1xxPtr.get(), &IInfoStorage::controlRangesChanged,
-    //         jsBridge.get(), &DataBridge::getControlRanges);
 
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
+            serialProxy.get(), &SerialSignalProxy::deviceFound);
     // Данные с устройства → база данных
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
             dbPtr.get(), &DatabaseManager::saveData);
@@ -114,6 +112,8 @@ void ApplicationContext::initConnections() {
                 infoDispatcher->setActiveStorage(serialDispatcher->activeManagerType());
                 serialProxy->connectTo(serialDispatcher->activeManager());
             });
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
+            serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
     connect(dbPtr.get(), &DatabaseManager::deviceChanged,
             infoDispatcher.get(), &DeviceInfoDispatcher::setActiveStorage);
 

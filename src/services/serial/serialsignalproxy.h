@@ -35,6 +35,12 @@ public:
               << (manager->thread() != this->thread() ? "Queued" : "Direct");
     }
 
+ public slots:
+    void onDeviceFoundProxy(const QString& id) {
+        qDebug() << "SerialSignalProxy::onDeviceFoundProxy called:" << id;
+        emit deviceFound(id);
+    }
+
 signals:
     void timezoneReadFinished();
     void snReadFinished(const QString& sn);
@@ -43,6 +49,7 @@ signals:
     void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
     void logsReadFinished();
     void failedToConnect();
+    void deviceFound(const QString& id);
 
 private:
     ISerialManager* m_current = nullptr;

@@ -6,6 +6,23 @@ import fs_service.Storage 1.0
 
 Item {
     id: root
+    property bool dataReceived: false
+    property bool connected: false
+    Connections {
+        target: SerialProxy
+        function onLogsReadFinished() {
+            dataReceived = true;
+        }
+        function onFailedToConnect() {
+            dataReceived = false;
+            connected = false;
+        }
+        function onDeviceFound(id) {
+            connected = true;
+        }
+    }
+
+
     Rectangle {
         anchors.fill: parent
         color: "#bbbbbb"
@@ -122,11 +139,25 @@ Item {
             // Таблица 1
             TableView {
                 id: tableLeft
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.margins: 10
+                y: root.dataReceived ? parent.y + 40 : 0
+                x: parent.x + 50
+                opacity: root.dataReceived ? 1 : 0
                 height: 400
                 width: 400
+                Behavior on y {
+                    NumberAnimation {
+                        duration: 450
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+
 
                 model: TableModelIntervals {
                     id: tableLeftModel
@@ -160,11 +191,24 @@ Item {
             // Таблица 2
             TableView {
                 id: tableRight
-                anchors.left: tableLeft.right
-                anchors.top: parent.top
-                anchors.margins: 10
-                width: 200
+                y: root.dataReceived ? parent.y + 40 : 0
+                x: tableLeft.x + tableLeft.width + 30
+                opacity: root.dataReceived ? 1 : 0
                 height: 400
+                width: 150
+                Behavior on y {
+                    NumberAnimation {
+                        duration: 450
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
 
                 model: TableModelViolations {
                     id: tableRightModel
@@ -196,16 +240,28 @@ Item {
             Row {
                 id: saveLoadRow
                 width: tableLeft.width
-                anchors.horizontalCenter: tableLeft.horizontalCenter
-                anchors.top: tableLeft.bottom
-                anchors.topMargin: 40
+                x: root.connected ? parent.width / 2 - (btnLoad.width + btnSave.width) / 2 : 0
+                y: parent.height - 30 - btnLoad.height
                 spacing: 20
+                opacity: root.connected ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+                Behavior on x {
+                    NumberAnimation {
+                        duration: 400
+                        easing.type: Easing.InOutQuad
+                    }
+                }
 
                 Button {
                     id: btnLoad
                     text: btnState ? qsTr("Загрузка...") : qsTr("Загрузить")
-                    width: 100
-                    height: 40
+                    width: 150
+                    height: 50
                     property bool btnState: false
 
                     background: Rectangle {
@@ -216,6 +272,7 @@ Item {
                     }
                     onClicked: {
                         if (!btnState) {
+                            root.dataReceived = false
                             btnState = true
                             loadingPopup.open()
                             SerialFactory.downloadData()
@@ -237,8 +294,8 @@ Item {
                 Button {
                     id: btnSave
                     text: qsTr("Сохранить")
-                    width: 100
-                    height: 40
+                    width: 150
+                    height: 50
 
                     background: Rectangle {
                         color: parent.down ? "#CCCCCC" : "#FFFFFF"
@@ -246,28 +303,58 @@ Item {
                         border.width: 1
                         radius: 15
                     }
+                }
+
+
+
+
+                    Timer {
+                        id: timeout
+                        interval: 3000
+                        onTriggered: loadingPopup.close()
+                    }
+
                 }
 
                 Button {
                     id: btnConnect
-                    text: btnState ? qsTr("Отключиться") : qsTr("Подключиться")
+                    text: qsTr("Подключиться")
+                    x: parent.width / 2 - width / 2
+                    y: parent.height - height - 30
                     property bool btnState: false
-                    height: 40
-                    width: 120
+                    height: down ? 50 : 60
+                    width: down ? 130 : 140
+                    enabled: !btnState
+                    opacity: btnState ? 0 : 1
+
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 120
+                            easing.type: Easing.InOutQuad
+                        }
+                    }
+
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: 120
+                            easing.type: Easing.InOutQuad
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 200
+                            easing.type: Easing.InOutQuad
+                        }
+                    }
 
                     onClicked: {
-                        if (!btnState) {
-                            SerialFactory.connectToDevice()
-                            btnState = true
-                        } else {
-                            SerialFactory.closeActivePort()
-                            btnState = false
-                        }
+                        SerialFactory.connectToDevice()
                     }
                     Connections {
                         target: SerialProxy
-                        function onFailedToConnect() {
-                            btnConnect.btnState = false
+                        function onDeviceFound(id) {
+                            btnConnect.btnState = true
                         }
                     }
 
@@ -278,10 +365,10 @@ Item {
                         radius: 15
                     }
                 }
-            }
+
                 Popup {
                     id: loadingPopup
-                    height: 200
+                    height: 150
                     width: 300
                     modal: true
                     focus: true
@@ -290,6 +377,8 @@ Item {
                     property int counter: 0
 
                     onOpened: timeout.start()
+
+                    onClosed: { counter = 0 }
 
                     Connections {
                         target: SerialProxy
@@ -309,7 +398,7 @@ Item {
                         case 3: popupText.text = qsTr("Читаем версию прошивки...");      break
                         case 4: popupText.text = qsTr("Читаем данные инспекций...");     break
                         case 5:
-                            popupText.text = qsTr("Читаем логи...");
+                            popupText.text = qsTr("Читаем логи...")
                             timeout.interval = 10000
                             timeout.start()
                             break
@@ -321,32 +410,59 @@ Item {
                         }
                         console.log("counter value: " + loadingPopup.counter)
                     }
-                    Column {
+
+                    Rectangle {
+                        id: popupContent
+                        color: "#DDDDDD"
                         anchors.centerIn: parent
+                        width: parent.width; height: parent.height
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: parent.height
+                            spacing: 15
+                            transform: Translate {
+                                y: progress.value === 1 ? 20 : 40
+                                Behavior on y {
+                                    NumberAnimation {
+                                        duration: 300
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                            }
 
-                        ProgressBar {
-                            id: progress
-                            width: 200
-                            height: 30
-                            value: loadingPopup.counter / 6.0
+                            ProgressBar {
+                                id: progress
+                                implicitWidth: parent.width - 20
+                                height: 30
+                                x: 10
+                                opacity: value === 1.0 ? 0 : 1
+                                value: loadingPopup.counter / 6.0
+                                Behavior on value {
+                                    NumberAnimation {
+                                        duration: 250
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 150
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+                            }
+
+                            Text {
+                                id: popupText
+                                font.pixelSize: 18
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("Читаем часовой пояс...")
+                            }
                         }
 
-                        Text {
-                            id: popupText
-                            text: qsTr("Читаем часовой пояс...")
-                        }
                     }
-                }
-
-
-
-                    Timer {
-                        id: timeout
-                        interval: 3000
-                        onTriggered: loadingPopup.close()
-                    }
-
-                }
 
                 }
             }
+        }
+    }

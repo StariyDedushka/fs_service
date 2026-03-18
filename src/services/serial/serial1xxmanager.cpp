@@ -33,6 +33,10 @@ void Serial1xxManager::writeMeasureIntervalTime() {
 
 }
 
+void Serial1xxManager::writeAllSettings() {
+
+}
+
 int Serial1xxManager::askLogSize() {
     receivedData.clear();
     if(serial->isOpen()) {
@@ -202,6 +206,7 @@ bool Serial1xxManager::auto_search_com_ports() {
                 if (!dataDownloaded) {
                     dataDownloaded = true;
                 }
+                emit connected();
                 return true;
             }
         }
