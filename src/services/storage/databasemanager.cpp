@@ -125,7 +125,7 @@ QVector<Data::LogPoint> DatabaseManager::loadDataSi3k(long trueTimeStart, int en
                             .toStdString());
 
     if (activeStorage) {
-        activeStorage->setControlRange("temp", {tempRangeFrom, tempRangeTo});
+        activeStorage->setControlRange("temperature", tempRangeFrom, tempRangeTo);
     }
 
     QSqlQuery query(db);
@@ -189,8 +189,8 @@ QVector<Data::LogPoint> DatabaseManager::loadData1xx(long trueTimeStart, int ent
                             .toStdString());
 
     if (activeStorage) {
-        activeStorage->setControlRange("temp", {tempRangeFrom, tempRangeTo});
-        activeStorage->setControlRange("hum", {humRangeFrom, humRangeTo});
+        activeStorage->setControlRange("temperature", tempRangeFrom, tempRangeTo);
+        activeStorage->setControlRange("humidity", humRangeFrom, humRangeTo);
     }
 
     QSqlQuery query(db);
@@ -318,16 +318,16 @@ void DatabaseManager::saveDataSi3k(const QVector<Data::LogPoint>& data) {
     QSqlDatabase db = QSqlDatabase::database(connectionName);
     QSqlQuery rangesQuery(db);
     rangesQuery.prepare("INSERT INTO device (tempRangeFrom, tempRangeTo, devicename, sn, fwVersion, interval) VALUES (?, ?, ?, ?, ?, ?)");
-    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temp"));
-    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temp"));
+    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temperature"));
+    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temperature"));
     rangesQuery.bindValue(2, activeStorage->getModelDevice());
     rangesQuery.bindValue(3, activeStorage->getSn());
     rangesQuery.bindValue(4, activeStorage->getFwVersion());
     rangesQuery.bindValue(5, activeStorage->getMeasureInterval());
     Logger::logInfo(QString("Inserting device info: ranges:\ntemp lower %1, temp upper: %2"
                             "\nserial: %3\nfirmware:%4\ndevice name: %5\ninterval: %6")
-                            .arg(activeStorage->getControlRangeLower("temp"))
-                            .arg(activeStorage->getControlRangeUpper("temp"))
+                            .arg(activeStorage->getControlRangeLower("temperature"))
+                            .arg(activeStorage->getControlRangeUpper("temperature"))
                             .arg(activeStorage->getSn())
                             .arg(activeStorage->getFwVersion())
                             .arg(activeStorage->getModelDevice())
@@ -359,19 +359,19 @@ void DatabaseManager::saveData1xx(const QVector<Data::LogPoint>& data) {
     QSqlQuery rangesQuery(db);
     rangesQuery.prepare("INSERT INTO device (tempRangeFrom, tempRangeTo, humRangeFrom, humRangeTo, sn, devicename, interval) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?)");
-    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temp"));
-    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temp"));
-    rangesQuery.bindValue(2, activeStorage->getControlRangeLower("hum"));
-    rangesQuery.bindValue(3, activeStorage->getControlRangeUpper("hum"));
+    rangesQuery.bindValue(0, activeStorage->getControlRangeLower("temperature"));
+    rangesQuery.bindValue(1, activeStorage->getControlRangeUpper("temperature"));
+    rangesQuery.bindValue(2, activeStorage->getControlRangeLower("humidity"));
+    rangesQuery.bindValue(3, activeStorage->getControlRangeUpper("humidity"));
     rangesQuery.bindValue(4, activeStorage->getSn());
     rangesQuery.bindValue(5, activeStorage->getModelDevice());
     rangesQuery.bindValue(6, activeStorage->getMeasureInterval());
     Logger::logInfo(QString("Inserting device info: ranges:\ntemperature lower %1, temperature upper: %2"
                             "\nhumidity lower: %3, humidity upper: %4\ndevice name: %5\ninterval: %6")
-                        .arg(activeStorage->getControlRangeLower("temp"))
-                        .arg(activeStorage->getControlRangeUpper("temp"))
-                        .arg(activeStorage->getControlRangeLower("hum"))
-                        .arg(activeStorage->getControlRangeUpper("hum"))
+                        .arg(activeStorage->getControlRangeLower("temperature"))
+                        .arg(activeStorage->getControlRangeUpper("temperature"))
+                        .arg(activeStorage->getControlRangeLower("humidity"))
+                        .arg(activeStorage->getControlRangeUpper("humidity"))
                         .arg(activeStorage->getModelDevice())
                         .arg(activeStorage->getMeasureInterval())
                         .toStdString());

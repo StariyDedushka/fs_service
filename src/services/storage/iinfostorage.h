@@ -27,6 +27,7 @@ public:
     virtual QDateTime getDateTime() const = 0;
     virtual QByteArray getDeviceInfo() const = 0;
     virtual int getMeasureInterval() const = 0;
+    virtual int getStartDelay() const = 0;
 
     /**
      * @brief Setters for assigning values to variables.
@@ -44,6 +45,8 @@ public:
     Q_INVOKABLE virtual void setDate(const QString& date) = 0;
     Q_INVOKABLE virtual void setTime(const QString& time) = 0;
     Q_INVOKABLE virtual void setDateTimeNow() = 0;
+    Q_INVOKABLE virtual void setMeasureInterval(int minutes) = 0;
+    Q_INVOKABLE virtual void setStartDelay(int minutes) = 0;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -53,7 +56,7 @@ public:
 
 
 public slots:
-    virtual void setControlRange(const QString& field, const std::pair<int, int>& range) = 0;
+    Q_INVOKABLE virtual void setControlRange(const QString& field, int min, int max) = 0;
 
 signals:
     /**

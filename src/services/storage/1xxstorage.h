@@ -30,6 +30,7 @@ public:
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
+    int getStartDelay() const override { return measureStartDelay; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -47,6 +48,8 @@ public:
     Q_INVOKABLE void setDate(const QString& date) override;
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -56,7 +59,7 @@ public:
 
 
 public slots:
-    virtual void setControlRange(const QString& field, const std::pair<int, int>& range) override;
+    Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
     bool isInnerSensor() const { return isInSensor; }
     float getTemperature() const { return temperature; }
     float getHumid() const { return humids; }
@@ -122,6 +125,7 @@ private:
     uint32_t BlockSizeValue;
     uint utcTimezoneShift;
     int measureTimeInterval = 1;
+    int measureStartDelay = 15;
 
     QDate VerificationDate;
     QString ModelDevice;

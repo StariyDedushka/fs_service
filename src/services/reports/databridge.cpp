@@ -37,8 +37,8 @@ QVariantMap DataBridge::getControlRanges() {
     IInfoStorage* active = storage->activeStorage();
     if (!active) return {};
 
-    int lower = active->getControlRangeLower("temp");
-    int upper = active->getControlRangeUpper("temp");
+    int lower = active->getControlRangeLower("temperature");
+    int upper = active->getControlRangeUpper("temperature");
 
     // in case that data is not loaded
     if (lower == 0 && upper == 0) return {};

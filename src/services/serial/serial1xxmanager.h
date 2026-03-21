@@ -67,6 +67,8 @@ public slots:
   void writeControlRange() override;
     void writeAcceptableViolationTime() override; // write max time before a violation of ranges is registered
     void writeMeasureIntervalTime() override; // writes time between measurements
+  void writeStartDelay() override;
+  void readStartDelay() override;
 
   // Getters:
   void getTempHumid(); // Retrieves temperature and humidity data from device.

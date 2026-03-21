@@ -21,19 +21,33 @@ SerialSi3kManager::~SerialSi3kManager()
 };
 
 void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
-    // Logger::logError(QString::number(static_cast<int>(error)).toStdString());
+    Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
 
 void SerialSi3kManager::writeControlRange() {
-    std::array<int, 2> range { storage->getControlRangeLower("temp"), storage->getControlRangeUpper("temp") };
-    const auto* rangeBytes = reinterpret_cast<const uint8_t*>(range.data());
-    for(int i = 0; i < 12; i++)
-        sendCommand(createCommand(8, rangeBytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
+    std::array<int16_t, 2> range {
+        static_cast<int16_t>(storage->getControlRangeLower("temperature")),
+        static_cast<int16_t>(storage->getControlRangeUpper("temperature"))
+    };
+
+    const auto* bytes = reinterpret_cast<const uint8_t*>(range.data());
+
+    for (int i = 0; i < 4; i++)
+        sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
+}
+
+void SerialSi3kManager::writeStartDelay() {
+    sendCommand(createCommand(8, storage->getStartDelay() & 0xFF, EEPROM_DELAY_SHIFT));
+    Logger::logInfo(QString("Wrote measurement start delay to EEPROM: %1").arg(storage->getStartDelay()).toStdString());
+}
+
+void SerialSi3kManager::readStartDelay() {
+
 }
 
 void SerialSi3kManager::writeMeasureIntervalTime() {
-    sendCommand(createCommand(8, storage->getMeasureInterval(), EEPROM_INTERVAL_SHIFT));
+    sendCommand(createCommand(8, storage->getMeasureInterval() & 0xFF, EEPROM_INTERVAL_SHIFT));
     Logger::logInfo(QString("Wrote measurement interval value to EEPROM: %1")
                             .arg(storage->getMeasureInterval())
                             .toStdString());
@@ -69,8 +83,8 @@ void SerialSi3kManager::readTempRanges() {
         if (i == 2) upperLimit = value / 10;
     }
 
-    storage->setControlRange("temp", {lowerLimit, upperLimit});
-    emit controlRangeReadFinished("temp", {lowerLimit, upperLimit});
+    storage->setControlRange("temperature", lowerLimit, upperLimit);
+    emit controlRangeReadFinished("temperature", lowerLimit, upperLimit);
     Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
 }
 
@@ -186,7 +200,7 @@ Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
     Data::LogPoint p;
     p.tempC = tempDeci / 10.0f;
     p.amount = amount;
-    if(p.tempC > storage->getControlRangeLower("temp") && p.tempC < storage->getControlRangeUpper("temp"))
+    if(p.tempC > storage->getControlRangeLower("temperature") && p.tempC < storage->getControlRangeUpper("temperature"))
         p.outofbounds = false;
     else
         p.outofbounds = true;
@@ -274,6 +288,7 @@ void SerialSi3kManager::writeAllSettings() {
         writeDateTime();
         writeControlRange();
         writeMeasureIntervalTime();
+        writeStartDelay();
         return;
     } else {
         Logger::logWarning("Couldn't write settings to SI-3K: no storage defined");

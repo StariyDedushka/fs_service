@@ -17,6 +17,12 @@ Serial1xxManager::~Serial1xxManager()
     delete serial;
 };
 
+void Serial1xxManager::writeStartDelay() {
+}
+
+void Serial1xxManager::readStartDelay() {
+
+}
 
 
 void Serial1xxManager::waitForAnswer() {

@@ -20,6 +20,14 @@ void InfoStorage1xx::setTimezone(int shift) {
     emit timezoneChanged();
 }
 
+void InfoStorage1xx::setMeasureInterval(int minutes) {
+    measureTimeInterval = minutes;
+}
+
+void InfoStorage1xx::setStartDelay(int minutes) {
+    measureStartDelay = minutes;
+}
+
 void InfoStorage1xx::setDateTime(const QString& dt){
     QDate resultDate;
     QTime resultTime;
@@ -107,11 +115,6 @@ void InfoStorage1xx::setRangeValue(uint8_t range){
   RangeValue = range;
 };
 
-void InfoStorage1xx::setControlRange(const QString& field, const std::pair<int, int>& range) {
-    currentRanges[field] = range;
-    emit controlRangesChanged();
-}
-
 void InfoStorage1xx::setDataBlock(const QByteArray& db){
   DataBlock = db;
 }
@@ -124,6 +127,12 @@ void InfoStorage1xx::setControlRangeLower(const QString& field, int limit) {
 
 void InfoStorage1xx::setControlRangeUpper(const QString& field, int limit) {
     currentRanges[field].second = limit;
+    emit controlRangesChanged();
+}
+
+void InfoStorage1xx::setControlRange(const QString& field, int min, int max) {
+    currentRanges[field].first = min;
+    currentRanges[field].second = max;
     emit controlRangesChanged();
 }
 

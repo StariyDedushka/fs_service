@@ -15,6 +15,16 @@ void Si3kInfoStorage::setDateTime(const QDateTime& dt){
   dateTime = dt;
 };
 
+void Si3kInfoStorage::setMeasureInterval(int minutes) {
+    measureTimeInterval = minutes;
+    Logger::logInfo(QString("Set measure interval in storage: %1").arg(minutes).toStdString());
+}
+
+void Si3kInfoStorage::setStartDelay(int minutes) {
+    measureStartDelay = minutes;
+    Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes).toStdString());
+}
+
 void Si3kInfoStorage::setDateTime(const QString& dt){
     QDate resultDate;
     QTime resultTime;
@@ -86,11 +96,6 @@ void Si3kInfoStorage::setVerificationDate(const QDate& d){
 };
 
 
-void Si3kInfoStorage::setControlRange(const QString& field, const std::pair<int, int>& range) {
-    currentRanges[field] = range;
-    emit controlRangesChanged();
-}
-
 void Si3kInfoStorage::setControlRangeLower(const QString& field, int limit) {
     currentRanges[field].first = limit;
     emit controlRangesChanged();
@@ -98,6 +103,12 @@ void Si3kInfoStorage::setControlRangeLower(const QString& field, int limit) {
 
 void Si3kInfoStorage::setControlRangeUpper(const QString& field, int limit) {
     currentRanges[field].second = limit;
+    emit controlRangesChanged();
+}
+
+void Si3kInfoStorage::setControlRange(const QString& field, int min, int max) {
+    currentRanges[field].first = min;
+    currentRanges[field].second = max;
     emit controlRangesChanged();
 }
 

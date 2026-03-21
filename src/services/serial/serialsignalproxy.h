@@ -31,6 +31,10 @@ public:
                 this, &SerialSignalProxy::logsReadFinished);
         connect(manager, &ISerialManager::failedToConnect,
                 this, &SerialSignalProxy::failedToConnect);
+        connect(manager, &ISerialManager::startDelayReadFinished,
+                this, &SerialSignalProxy::startDelayReadFinished);
+        connect(manager, &ISerialManager::intervalReadFinished,
+                this, &SerialSignalProxy::intervalReadFinished);
         qDebug() << "failedToConnect connection type:"
               << (manager->thread() != this->thread() ? "Queued" : "Direct");
     }
@@ -46,10 +50,12 @@ signals:
     void snReadFinished(const QString& sn);
     void fwVersionReadFinished(const QString& fwVersion);
     void inspectionsReadFinished();
-    void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
+    void controlRangeReadFinished(const QString& field, int min, int max);
     void logsReadFinished();
     void failedToConnect();
     void deviceFound(const QString& id);
+    void startDelayReadFinished(int minutes);
+    void intervalReadFinished(int minutes);
 
 private:
     ISerialManager* m_current = nullptr;

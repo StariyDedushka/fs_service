@@ -102,8 +102,8 @@ Item {
                         Connections {
                             target: DeviceInfo
                             function onControlRangesChanged() {
-                                lowerLimit.text = DeviceInfo.activeStorage().getControlRangeLower("temp")
-                                upperLimit.text = DeviceInfo.activeStorage().getControlRangeUpper("temp")
+                                lowerLimit.text = DeviceInfo.activeStorage().getControlRangeLower("temperature")
+                                upperLimit.text = DeviceInfo.activeStorage().getControlRangeUpper("temperature")
                         }
                         }
 
@@ -257,19 +257,13 @@ Item {
                     }
                 }
 
-                Button {
+                BouncyButton {
                     id: btnLoad
                     text: btnState ? qsTr("Загрузка...") : qsTr("Загрузить")
                     width: 150
                     height: 50
                     property bool btnState: false
 
-                    background: Rectangle {
-                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                        border.color: "#CCCCCC"
-                        border.width: 1
-                        radius: 15
-                    }
                     onClicked: {
                         if (!btnState) {
                             root.dataReceived = false
@@ -291,18 +285,12 @@ Item {
                         }
                     }
                 }
-                Button {
+                BouncyButton {
                     id: btnSave
                     text: qsTr("Сохранить")
                     width: 150
                     height: 50
 
-                    background: Rectangle {
-                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                        border.color: "#CCCCCC"
-                        border.width: 1
-                        radius: 15
-                    }
                 }
 
 
@@ -316,30 +304,16 @@ Item {
 
                 }
 
-                Button {
+                BouncyButton {
                     id: btnConnect
                     text: qsTr("Подключиться")
                     x: parent.width / 2 - width / 2
                     y: parent.height - height - 30
                     property bool btnState: false
-                    height: down ? 50 : 60
-                    width: down ? 130 : 140
+                    height: 60
+                    width: 140
                     enabled: !btnState
                     opacity: btnState ? 0 : 1
-
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: 120
-                            easing.type: Easing.InOutQuad
-                        }
-                    }
-
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: 120
-                            easing.type: Easing.InOutQuad
-                        }
-                    }
 
                     Behavior on opacity {
                         NumberAnimation {
@@ -356,13 +330,6 @@ Item {
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
                         }
-                    }
-
-                    background: Rectangle {
-                        color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                        border.color: "#CCCCCC"
-                        border.width: 1
-                        radius: 15
                     }
                 }
 
