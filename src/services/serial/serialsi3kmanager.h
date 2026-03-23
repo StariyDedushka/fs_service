@@ -115,8 +115,8 @@ public slots:
   // Other public slots:
   void writeDateTime() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
-  void readFwVersion() override;
-  void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
+  void readFwVersion() override;    // reads firmware version from the device
+  void saveSettings() override; // Saves current settings on device
   void setPort(const uint8_t &Nport);
   bool askSerialPort() override; // Device confirm.
   void updateData() override;
@@ -131,6 +131,8 @@ private slots:
   void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
   void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void handlePortError(QSerialPort::SerialPortError error);
+  void readMeasureInterval();
+  void readDelay();
 
 signals:
     void dataReady();

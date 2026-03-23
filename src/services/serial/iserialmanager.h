@@ -45,6 +45,8 @@ signals:
     void controlRangeReadFinished(const QString& field, std::pair<int, int> range);
     void readingFinished();
     void failedToConnect();
+    void measureIntervalReadFinished();
+    void startDelayReadFinished();
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.

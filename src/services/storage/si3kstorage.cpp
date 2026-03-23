@@ -15,6 +15,14 @@ void Si3kInfoStorage::setDateTime(const QDateTime& dt){
   dateTime = dt;
 };
 
+void Si3kInfoStorage::setMeasureInterval(int interval) {
+    measureTimeInterval = interval;
+}
+
+void Si3kInfoStorage::setStartDelay(int interval) {
+    startDelay = interval;
+}
+
 void Si3kInfoStorage::setDateTime(const QString& dt){
     QDate resultDate;
     QTime resultTime;

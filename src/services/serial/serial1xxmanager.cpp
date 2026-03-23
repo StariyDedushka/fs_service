@@ -33,6 +33,10 @@ void Serial1xxManager::writeMeasureIntervalTime() {
 
 }
 
+void Serial1xxManager::writeAllSettings() {
+
+}
+
 int Serial1xxManager::askLogSize() {
     receivedData.clear();
     if(serial->isOpen()) {

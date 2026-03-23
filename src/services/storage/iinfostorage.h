@@ -27,6 +27,7 @@ public:
     virtual QDateTime getDateTime() const = 0;
     virtual QByteArray getDeviceInfo() const = 0;
     virtual int getMeasureInterval() const = 0;
+    virtual int getStartDelay() const = 0;
 
     /**
      * @brief Setters for assigning values to variables.
@@ -37,6 +38,8 @@ public:
     virtual void setModelDevice(const QString& deviceModel) = 0;
     virtual void setFwVersion(const QString& fw) = 0;
     virtual void setSn(const QString& sn) = 0;
+    virtual void setMeasureInterval(int interval) = 0;
+    virtual void setStartDelay(int delay) = 0;
     Q_INVOKABLE virtual void setControlRangeLower(const QString& field, int limit) = 0;
     Q_INVOKABLE virtual void setControlRangeUpper(const QString& field, int limit) = 0;
     Q_INVOKABLE virtual void setDateTime(const QDateTime& dt) = 0;

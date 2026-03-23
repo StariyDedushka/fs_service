@@ -26,6 +26,7 @@ public:
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
+    int getStartDelay() const override { return startDelay; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -43,6 +44,8 @@ public:
     Q_INVOKABLE void setDate(const QString& date) override;
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
+    Q_INVOKABLE void setMeasureInterval(int interval) override;
+    Q_INVOKABLE void setStartDelay(int delay) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -60,6 +63,7 @@ private:
     uint utcTimezoneShift;
 
     int measureTimeInterval = 1;
+    int startDelay = 15;
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

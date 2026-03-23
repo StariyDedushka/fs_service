@@ -43,6 +43,20 @@ void SerialSi3kManager::writeAcceptableViolationTime() {
 
 }
 
+void SerialSi3kManager::readMeasureInterval() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
+    storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
+    emit measureIntervalReadFinished();
+
+}
+
+void SerialSi3kManager::readDelay() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
+    storage->setStartDelay(static_cast<uint8_t>(response[0]));
+    emit startDelayReadFinished();
+
+}
+
 void SerialSi3kManager::readTempRanges() {
     constexpr int RANGE_COUNT = 6;
     constexpr int BYTES_PER_RANGE = 2;
@@ -414,25 +428,28 @@ void SerialSi3kManager::readSerialNumber(){
     Logger::logInfo(QString("Serial number read: %1").arg(sn).toStdString());
 }
 
-QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2){
+QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2) {
     QByteArray cmd_arr;
-    cmd_arr.resize(7);
+    cmd_arr.resize(9);
     cmd_arr[0] = 0xF0;
-    cmd_arr[1] = 0xEA;
-    cmd_arr[2] = 0xE5;
-    cmd_arr[3] = cmd;
-    cmd_arr[4] = data_1;
-    cmd_arr[5] = data_2;
-    cmd_arr[6] = cmd + data_1 + data_2;
-    // Logger::logInfo("Created command: " + QString::number(cmd).toStdString());
+    cmd_arr[1] = 0x00;
+    cmd_arr[2] = 0x00;
+    cmd_arr[3] = 0xEA;
+    cmd_arr[4] = 0xE5;
+    cmd_arr[5] = cmd;
+    cmd_arr[6] = data_1;
+    cmd_arr[7] = data_2;
+    cmd_arr[8] = (cmd + data_1 + data_2) & 0xFF;
     return cmd_arr;
-};
+}
 
 void SerialSi3kManager::updateData(){
     if (!serial->isOpen()) {
         Logger::logError("updateData: port is not open");
         return;
     }
+    readMeasureInterval();
+    readDelay();
     readTimezone();
     readTempRanges();
     readSerialNumber();

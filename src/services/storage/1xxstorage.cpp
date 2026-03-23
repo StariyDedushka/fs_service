@@ -20,6 +20,14 @@ void InfoStorage1xx::setTimezone(int shift) {
     emit timezoneChanged();
 }
 
+void InfoStorage1xx::setMeasureInterval(int interval) {
+    measureTimeInterval = interval;
+}
+
+void InfoStorage1xx::setStartDelay(int delay) {
+    startDelay = delay;
+}
+
 void InfoStorage1xx::setDateTime(const QString& dt){
     QDate resultDate;
     QTime resultTime;

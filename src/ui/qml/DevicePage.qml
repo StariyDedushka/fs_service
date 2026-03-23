@@ -54,6 +54,33 @@ Item {
                 }
         }
         }
+        DisplayField {
+            id: delayField
+            labelText: "Задержка перед измерением, мин."
+            height: 40
+            width: 200
+            contentsText: ""
+            Connections {
+                target: DeviceInfo
+                function onTimezoneChanged() {
+                    delayField.contentsText = DeviceInfo.activeStorage().getStartDelay()
+                }
+        }
+        }
+
+        DisplayField {
+            id: intervalField
+            labelText: "Интервал измерений, мин."
+            height: 40
+            width: 200
+            contentsText: ""
+            Connections {
+                target: DeviceInfo
+                function onTimezoneChanged() {
+                    intervalField.contentsText = DeviceInfo.activeStorage().getMeasureInterval()
+                }
+        }
+        }
 
         Column {
             spacing: 20
