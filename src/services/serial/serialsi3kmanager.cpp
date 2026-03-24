@@ -21,7 +21,7 @@ SerialSi3kManager::~SerialSi3kManager()
 };
 
 void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
-    Logger::logError(QString::number(static_cast<int>(error)).toStdString());
+    // Logger::logError(QString::number(static_cast<int>(error)).toStdString());
 }
 
 

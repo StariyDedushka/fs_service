@@ -8,7 +8,6 @@ function makeConstantArray(length, value) {
 function initWebChannel() {
     console.log('initWebChannel called, qt defined: ' + (typeof qt !== 'undefined'));
     if (typeof QWebChannel === 'undefined') {
-        console.log('QWebChannel not ready, retrying...');
         setTimeout(initWebChannel, 100);
         return;
     }
@@ -20,33 +19,36 @@ function initWebChannel() {
             return;
         }
 
-        let chartData = null;
-        let rangesData = null;
-
-        function tryCreateChart() {
-            if (chartData && rangesData) {
-                createChart(chartData, rangesData);
-            }
-        }
-
-        dataBridge.getChartData(function(data) {
-            console.log('Chart data received, points: ' + data.labels.length);
-            chartData = data;
-            tryCreateChart();
-        });
-
-        dataBridge.getControlRanges(function(ranges) {
-            console.log('Ranges received: ' + JSON.stringify(ranges));
-            rangesData = ranges;
-            tryCreateChart();
-        });
-
         dataBridge.dataUpdated.connect(function(data) {
-            updateChart(data);
+            if (!chart) {
+                // График ещё не создан — пробуем создать с актуальными данными
+                dataBridge.getControlRanges(function(ranges) {
+                    const r = (ranges && ranges.lower !== undefined)
+                        ? ranges
+                        : { lower: 0, upper: 0 };
+                    createChart(data, r);
+                });
+            } else {
+                updateChart(data);
+            }
         });
 
         dataBridge.controlRangesUpdated.connect(function(ranges) {
             updateControlRanges(ranges);
+        });
+
+        // Пробуем загрузить данные, которые уже есть (если страница открыта после чтения)
+        dataBridge.getChartData(function(data) {
+            if (!data || !data.labels || data.labels.length === 0) {
+                console.log('No chart data yet, waiting for dataUpdated signal');
+                return;
+            }
+            dataBridge.getControlRanges(function(ranges) {
+                const r = (ranges && ranges.lower !== undefined)
+                    ? ranges
+                    : { lower: 0, upper: 0 };
+                createChart(data, r);
+            });
         });
     });
 }
@@ -66,8 +68,12 @@ function createChart(data, ranges) {
 
     controlRanges = ranges;
     const length = data.labels.length;
-
     const ctx = canvas.getContext('2d');
+
+    if (chart) {
+        chart.destroy();
+    }
+
     chart = new Chart(ctx, {
         type: 'line',
         data: {
@@ -139,7 +145,7 @@ function createChart(data, ranges) {
         }
     });
 
-    console.log('Chart created successfully');
+    console.log('Chart created, points: ' + length);
 }
 
 function updateChart(data) {
@@ -155,6 +161,7 @@ function updateChart(data) {
 }
 
 function updateControlRanges(ranges) {
+    if (!ranges || ranges.lower === undefined) return;
     controlRanges = ranges;
     if (!chart) return;
 

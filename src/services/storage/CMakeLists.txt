@@ -6,8 +6,8 @@ add_library(storage STATIC
     iinfostorage.h
     deviceinfodispatcher.cpp
     deviceinfodispatcher.h
-    databasemanager.cpp
-    databasemanager.h
+    # databasemanager.cpp
+    # databasemanager.h
 )
 
 target_include_directories(storage

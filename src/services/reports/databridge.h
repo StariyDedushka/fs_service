@@ -6,7 +6,6 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <QtSql/QSqlQuery>
-#include "databasemanager.h"
 #include <QDateTime>
 #include "data_structures.h"
 #include "deviceinfodispatcher.h"
@@ -17,19 +16,22 @@ class DataBridge : public QObject
     QML_ELEMENT
 
 public:
-    explicit DataBridge(QObject *parent = nullptr, DatabaseManager* db = nullptr, DeviceInfoDispatcher* storage = nullptr);
+    explicit DataBridge(QObject *parent = nullptr);
 
 public slots:
     QVariantMap getChartData();
     QVariantMap getControlRanges();
-    void onDbChanged();
+    void onLogDataReady(const QVector<Data::LogPoint>& data);
+    void onControlRangeReady(const QString& field, int lower, int upper);
 signals:
     void dataUpdated(const QVariantMap &data);
     void controlRangesUpdated(const QVariantMap &data);
 
 private:
-    DatabaseManager* db;
-    DeviceInfoDispatcher *storage;
+    QVariantMap m_lastChartData;
+    QVariantMap m_lastRanges;
+
+    static QVariantMap buildChartData(const QVector<Data::LogPoint>& data);
 };
 
 #endif

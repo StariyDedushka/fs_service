@@ -106,18 +106,18 @@ Item {
             anchors.margins: 20
             spacing: 20
 
-            CustomComboBox {
-                id: dbCombobox
-                dataModel: appContext.dbManager.getDbList()
-                rectWidth: controlArea.width - 40
-                onIsDownChanged: {
-                    isDown ? model = appContext.dbManager.getDbList() : 0
-                }
+            // CustomComboBox {
+            //     id: dbCombobox
+            //     dataModel: appContext.dbManager.getDbList()
+            //     rectWidth: controlArea.width - 40
+            //     onIsDownChanged: {
+            //         isDown ? model = appContext.dbManager.getDbList() : 0
+            //     }
 
-                onActivated: {
-                    appContext.dbManager.connectToDb(currentText)
-                }
-            }
+            //     onActivated: {
+            //         appContext.dbManager.connectToDb(currentText)
+            //     }
+            // }
 
             LabeledCheckbox {
                 id: check1
