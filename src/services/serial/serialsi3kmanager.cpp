@@ -37,40 +37,20 @@ void SerialSi3kManager::writeControlRange() {
         sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
 }
 
-void SerialSi3kManager::writeStartDelay() {
-    quint32 delay = storage->getStartDelay();
-    quint32 shift = EEPROM_DELAY_SHIFT;
-
-    Logger::logInfo(QString("=== writeStartDelay called ===").toStdString());
-    Logger::logInfo(QString("delay = %1 (0x%2), shift = %3 (0x%4)")
-                        .arg(delay)
-                        .arg(delay, 0, 16)
-                        .arg(shift)
-                        .arg(shift, 0, 16)
-                        .toStdString());
-
-    QByteArray command = createCommand(8, delay, shift);
-
-    // Подробный вывод команды
-    Logger::logInfo(QString("Command bytes (%1 bytes):").arg(command.size()).toStdString());
-    for(int i = 0; i < command.size(); i++) {
-        Logger::logInfo(QString("  [%1] = 0x%2 (%3)")
-                            .arg(i)
-                            .arg((quint8)command[i], 2, 16, QChar('0'))
-                            .arg((quint8)command[i])
-                            .toStdString());
-    }
-
-    Logger::logInfo(QString("Command hex: %1").arg(QString(command.toHex(' '))).toStdString());
-
-    sendCommand(command);
-    Logger::logInfo(QString("Wrote measurement start delay to EEPROM: %1").arg(delay).toStdString());
-}
 
 void SerialSi3kManager::readMeasureInterval() {
     QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
     storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
 
+}
+
+void SerialSi3kManager::writeStartDelay() {
+    Logger::logInfo("=== writeStartDelay ENTERED ===");
+    Logger::logInfo(QString("Stack: called from writeAllSettings or elsewhere").toStdString());
+    quint32 delay = storage->getStartDelay();
+    uint8_t delayByte = delay & 0xFF;
+    sendCommand(createCommand(8, delayByte, EEPROM_DELAY_SHIFT));
+    Logger::logInfo("=== writeStartDelay SENT ===");
 }
 
 void SerialSi3kManager::readStartDelay() {
@@ -467,9 +447,25 @@ void SerialSi3kManager::readSerialNumber(){
 
 QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2) {
     QByteArray cmd_arr;
-    cmd_arr.resize(7);  // Возвращаемся к 7 байтам, как в рабочем варианте
+    cmd_arr.resize(7);
+    QByteArray testArr;
+    testArr.resize(7);
+    if(cmd == 8) {
+        testArr[0] = 0xF0;
+        testArr[1] = 0xEA;
+        testArr[2] = 0xE5;
+        testArr[3] = 8;
+        testArr[4] = 1;
+        testArr[5] = EEPROM_DELAY_SHIFT;
+        testArr[6] = testArr[3] + testArr[4] + testArr[5];
+         Logger::logInfo(QString("Artificial command contents: data_1 = %1, data_2 = %2, checksum = %3")
+                            .arg(testArr[4])
+                            .arg(testArr[5])
+                            .arg(testArr[6])
+                            .toStdString());
+        // return testArr;
+    }
 
-    // Явное приведение к unsigned char для гарантии
     unsigned char byte_cmd = static_cast<unsigned char>(cmd & 0xFF);
     unsigned char byte_data1 = static_cast<unsigned char>(data_1 & 0xFF);
     unsigned char byte_data2 = static_cast<unsigned char>(data_2 & 0xFF);
@@ -484,6 +480,10 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
     // Контрольная сумма как в рабочем варианте
     unsigned char checksum = byte_cmd + byte_data1 + byte_data2;
     cmd_arr[6] = static_cast<char>(checksum);
+    if(cmd_arr == testArr)
+        Logger::logInfo("Arrays are identical");
+    else
+        Logger::logWarning("Arrays are different");
 
     // Логирование для сравнения
     Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
@@ -613,6 +613,7 @@ void SerialSi3kManager::sendCommand(const QByteArray& command) {
     if (!serial->waitForBytesWritten(100)) {
         Logger::logWarning("Bytes written timeout (but data might be sent)");
     }
+    QThread::msleep(50);
     Logger::logInfo(QString("Sent hex: %1").arg(QString(command.toHex(' '))).toStdString());
 }
 
