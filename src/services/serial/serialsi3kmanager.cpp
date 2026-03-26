@@ -17,6 +17,11 @@ SerialSi3kManager::SerialSi3kManager(IInfoStorage* storage)
 
 SerialSi3kManager::~SerialSi3kManager()
 {
+    if(serial->isOpen()) {
+        serial->clear();
+        serial->close();
+    }
+    QCoreApplication::processEvents();
     delete serial;
 };
 
@@ -33,10 +38,11 @@ void SerialSi3kManager::writeControlRange() {
 
     const auto* bytes = reinterpret_cast<const uint8_t*>(range.data());
 
-    for (int i = 0; i < 4; i++)
+    // Записываем 4 байта (2 элемента × 2 байта)
+    for (int i = 0; i < 4; i++) {
         sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
+    }
 }
-
 
 void SerialSi3kManager::readMeasureInterval() {
     QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
@@ -408,14 +414,23 @@ void SerialSi3kManager::manualPortConnect(){
   Logger::logError("Chosen port is not open");
 };
 
-void SerialSi3kManager::closeSerialPort(){
-  if (serial->isOpen()){
-      Logger::logInfo(serial->portName().toStdString() + " was closed");
-      serial->close();
-      emit deviceDisconnected("si3k");
-      dataDownloaded = false;
+void SerialSi3kManager::closeSerialPort() {
+    if (serial->isOpen()) {
+        // Отключаем нотификацию о готовности чтения
+        disconnect(serial, &QSerialPort::readyRead, this, nullptr);
+        disconnect(serial, &QSerialPort::errorOccurred, this, nullptr);
+
+        // Очищаем буферы
+        serial->clear(QSerialPort::AllDirections);
+
+        // Закрываем порт
+        serial->close();
+
+        Logger::logInfo(serial->portName().toStdString() + " was closed");
+        emit deviceDisconnected("si3k");
+        dataDownloaded = false;
     }
-};
+}
 
 
 void SerialSi3kManager::readFwVersion(){
@@ -448,23 +463,6 @@ void SerialSi3kManager::readSerialNumber(){
 QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2) {
     QByteArray cmd_arr;
     cmd_arr.resize(7);
-    QByteArray testArr;
-    testArr.resize(7);
-    if(cmd == 8) {
-        testArr[0] = 0xF0;
-        testArr[1] = 0xEA;
-        testArr[2] = 0xE5;
-        testArr[3] = 8;
-        testArr[4] = 1;
-        testArr[5] = EEPROM_DELAY_SHIFT;
-        testArr[6] = testArr[3] + testArr[4] + testArr[5];
-         Logger::logInfo(QString("Artificial command contents: data_1 = %1, data_2 = %2, checksum = %3")
-                            .arg(testArr[4])
-                            .arg(testArr[5])
-                            .arg(testArr[6])
-                            .toStdString());
-        // return testArr;
-    }
 
     unsigned char byte_cmd = static_cast<unsigned char>(cmd & 0xFF);
     unsigned char byte_data1 = static_cast<unsigned char>(data_1 & 0xFF);
@@ -480,19 +478,14 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
     // Контрольная сумма как в рабочем варианте
     unsigned char checksum = byte_cmd + byte_data1 + byte_data2;
     cmd_arr[6] = static_cast<char>(checksum);
-    if(cmd_arr == testArr)
-        Logger::logInfo("Arrays are identical");
-    else
-        Logger::logWarning("Arrays are different");
-
     // Логирование для сравнения
-    Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
-    Logger::logInfo(QString("Values: cmd=%1 (0x%2), data1=%3 (0x%4), data2=%5 (0x%6), checksum=%7 (0x%8)")
-                        .arg(byte_cmd).arg(byte_cmd, 2, 16, QChar('0'))
-                        .arg(byte_data1).arg(byte_data1, 2, 16, QChar('0'))
-                        .arg(byte_data2).arg(byte_data2, 2, 16, QChar('0'))
-                        .arg(checksum).arg(checksum, 2, 16, QChar('0'))
-                        .toStdString());
+    // Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
+    // Logger::logInfo(QString("Values: cmd=%1 (0x%2), data1=%3 (0x%4), data2=%5 (0x%6), checksum=%7 (0x%8)")
+    //                     .arg(byte_cmd).arg(byte_cmd, 2, 16, QChar('0'))
+    //                     .arg(byte_data1).arg(byte_data1, 2, 16, QChar('0'))
+    //                     .arg(byte_data2).arg(byte_data2, 2, 16, QChar('0'))
+    //                     .arg(checksum).arg(checksum, 2, 16, QChar('0'))
+    //                     .toStdString());
 
     return cmd_arr;
 }

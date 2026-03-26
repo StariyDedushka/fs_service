@@ -14,6 +14,7 @@ Serial1xxManager::Serial1xxManager(IInfoStorage* storage)
 
 Serial1xxManager::~Serial1xxManager()
 {
+    serial->close();
     delete serial;
 };
 

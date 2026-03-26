@@ -13,7 +13,7 @@ TabButton {
             y: {
                 if(root.checked)
                     return 10
-                else if(root.hovered)
+                else if(root.hovered && root.enabled)
                     return 5
                 return 0
             }
@@ -34,7 +34,14 @@ TabButton {
         bottomLeftRadius: 15
         bottomRightRadius: 15
         border.color: "#999999"
-        color: checked ? "#CCCCCC" : "#DDDDDD"
+        color: {
+            if(checked)
+                return "#CCCCCC"
+            if(!enabled)
+                return "#BBBBBB"
+            if(!checked && enabled)
+                return "#DDDDDD"
+        }
     }
 
 }

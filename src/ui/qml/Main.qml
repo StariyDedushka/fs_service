@@ -31,6 +31,7 @@ Window {
             CustomTabButton {
                 btnTextContent: qsTr("Журналы и графики")
                 onClicked: loadPage(1)
+                enabled: mainPage.dataReceived
             }
 
             CustomTabButton {
@@ -46,6 +47,7 @@ Window {
             CustomTabButton {
                 btnTextContent: qsTr("Устройство")
                 onClicked: loadPage(4)
+                enabled: mainPage.dataReceived
             }
         }
 

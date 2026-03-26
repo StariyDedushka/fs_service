@@ -53,8 +53,25 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
 }
 
 ApplicationContext::~ApplicationContext() {
+    // Отключаем все соединения с serialThread
+    disconnect(serialThread, nullptr, nullptr, nullptr);
+
+    // Выполняем очистку в потоке serialThread
+    if (serialThread->isRunning()) {
+        // Убедимся, что порты закрыты в их потоке
+        QMetaObject::invokeMethod(serial1xxPtr.get(), [this]() {
+            serial1xxPtr->closeSerialPort();
+        }, Qt::BlockingQueuedConnection);
+
+        QMetaObject::invokeMethod(serialSi3kPtr.get(), [this]() {
+            serialSi3kPtr->closeSerialPort();
+        }, Qt::BlockingQueuedConnection);
+    }
+
     serialThread->quit();
     serialThread->wait();
+    delete m_engine;
+    delete serialThread;
 }
 
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
@@ -102,8 +119,6 @@ void ApplicationContext::initConnections() {
             });
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
-    connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
-            jsBridge.get(), &DataBridge::onLogDataReady, Qt::QueuedConnection);
 
 
 }

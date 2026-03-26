@@ -25,7 +25,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#bbbbbb"
+        color: "#f2f5f7"
 
         // Сайдбар справа (только на главной странице)
         SideBar {
@@ -56,7 +56,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.right: sidebar.left
             anchors.margins: 10
-            color: "#EEEEEE"
+            color: "#f2f5f7"
             radius: 10
 
             // Таблица 1

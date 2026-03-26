@@ -3,7 +3,7 @@ import QtQuick.Controls
 
 Rectangle {
     id: root
-    color: "#aaaaaa"
+    color: "#89bdd6"
     width: expanded ? expandedWidth : minimizedWidth
     height: parent.height
 
@@ -11,7 +11,8 @@ Rectangle {
     anchors.top: parent.top
     anchors.bottom: parent.bottom
 
-    radius: 15
+    topLeftRadius: 15
+    bottomLeftRadius: 15
 
     property bool expanded: true
     property int expandedWidth: 350
