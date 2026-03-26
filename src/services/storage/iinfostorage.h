@@ -10,6 +10,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtQml/qqml.h>
 #include <QRegularExpression>
+#include "data_structures.h"
 #include "logging.h"
 
 class IInfoStorage: public QObject
@@ -27,6 +28,7 @@ public:
     virtual QDateTime getDateTime() const = 0;
     virtual QByteArray getDeviceInfo() const = 0;
     virtual int getMeasureInterval() const = 0;
+    virtual QVector<Data::LogPoint> getLogData() = 0;
     virtual int getStartDelay() const = 0;
 
     /**
@@ -56,7 +58,11 @@ public:
 
 
 public slots:
+    virtual void setLogData(const QVector<Data::LogPoint>& data) = 0;
     Q_INVOKABLE virtual void setControlRange(const QString& field, int min, int max) = 0;
+protected:
+    virtual void filterLogRecords(QVector<Data::LogPoint>& data) = 0;
+    virtual void decimateLogToSize(QVector<Data::LogPoint>& data) = 0;
 
 signals:
     /**
@@ -78,7 +84,7 @@ signals:
     /**
      * @brief signals change in the current temperature control interval
      */
-    void controlRangesChanged();
+    void controlRangesChanged(const QString& field, int min, int max);
 
     /**
      * @brief signals change in the current serial number value
@@ -86,6 +92,7 @@ signals:
     void snChanged();
     void intervalChanged();
     void fwVersionChanged();
+    void logsDataChanged(const QVector<Data::LogPoint>& logs);
 };
 
 #endif

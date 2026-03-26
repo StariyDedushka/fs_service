@@ -27,6 +27,7 @@ public:
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
     int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -55,14 +56,18 @@ public:
 
 
 public slots:
+    void setLogData(const QVector<Data::LogPoint>& data) override;
     Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
 
 private:
+    void filterLogRecords(QVector<Data::LogPoint>& data) override;
+    void decimateLogToSize(QVector<Data::LogPoint>& data) override;
     float temperature = 0.0;
     QMap<QString, std::pair<int, int>> currentRanges;
     uint utcTimezoneShift;
 
     int measureTimeInterval = 1;
+    QVector<Data::LogPoint> logs;
     int measureStartDelay = 15;
     QDate VerificationDate;
     QString ModelDevice;

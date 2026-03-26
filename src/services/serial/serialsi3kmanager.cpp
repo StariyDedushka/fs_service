@@ -38,8 +38,33 @@ void SerialSi3kManager::writeControlRange() {
 }
 
 void SerialSi3kManager::writeStartDelay() {
-    sendCommand(createCommand(8, storage->getStartDelay() & 0xFF, EEPROM_DELAY_SHIFT));
-    Logger::logInfo(QString("Wrote measurement start delay to EEPROM: %1").arg(storage->getStartDelay()).toStdString());
+    quint32 delay = storage->getStartDelay();
+    quint32 shift = EEPROM_DELAY_SHIFT;
+
+    Logger::logInfo(QString("=== writeStartDelay called ===").toStdString());
+    Logger::logInfo(QString("delay = %1 (0x%2), shift = %3 (0x%4)")
+                        .arg(delay)
+                        .arg(delay, 0, 16)
+                        .arg(shift)
+                        .arg(shift, 0, 16)
+                        .toStdString());
+
+    QByteArray command = createCommand(8, delay, shift);
+
+    // Подробный вывод команды
+    Logger::logInfo(QString("Command bytes (%1 bytes):").arg(command.size()).toStdString());
+    for(int i = 0; i < command.size(); i++) {
+        Logger::logInfo(QString("  [%1] = 0x%2 (%3)")
+                            .arg(i)
+                            .arg((quint8)command[i], 2, 16, QChar('0'))
+                            .arg((quint8)command[i])
+                            .toStdString());
+    }
+
+    Logger::logInfo(QString("Command hex: %1").arg(QString(command.toHex(' '))).toStdString());
+
+    sendCommand(command);
+    Logger::logInfo(QString("Wrote measurement start delay to EEPROM: %1").arg(delay).toStdString());
 }
 
 void SerialSi3kManager::readStartDelay() {
@@ -301,6 +326,7 @@ bool SerialSi3kManager::askSerialPort()
 {
   if(serial->isOpen()){
 
+      Logger::logInfo("Current open port is " + serial->portName().toStdString());
     // asking si3k
     QByteArray response = sendCommandAndWait(createCommand(57, 0x00, 0x00));
 
@@ -313,8 +339,8 @@ bool SerialSi3kManager::askSerialPort()
         // storage->setDeviceInfo(deviceInfo);
         deviceName = QString("%1%2").arg(byte1).arg(byte2);
 
-        // Logger::logInfo("Received handshake data: " + QString::number(responseBuffer.size()).toStdString()
-        //                 + " bytes: " + responseBuffer.toStdString());
+        Logger::logInfo("Received handshake data: " + QString::number(responseBuffer.size()).toStdString()
+                        + " bytes: " + responseBuffer.toStdString());
 
         storage->setModelDevice("si3k");
         Logger::logInfo("Received device name is " + deviceName.toStdString());
@@ -359,6 +385,7 @@ void SerialSi3kManager::initComPort() {
 bool SerialSi3kManager::auto_search_com_ports() {
     for (const QSerialPortInfo &p : QSerialPortInfo::availablePorts()) {
         serial->setPortName(p.portName());
+        Logger::logInfo("Found port " + serial->portName().toStdString());
         if (serial->open(QIODevice::ReadWrite)) {
             if (askSerialPort()) {
                 qDebug() << "emitting deviceFound, thread:" << QThread::currentThread();
@@ -430,19 +457,37 @@ void SerialSi3kManager::readSerialNumber(){
     Logger::logInfo(QString("Serial number read: %1").arg(sn).toStdString());
 }
 
-QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2){
+QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2) {
     QByteArray cmd_arr;
-    cmd_arr.resize(7);
-    cmd_arr[0] = 0xF0;
-    cmd_arr[1] = 0xEA;
-    cmd_arr[2] = 0xE5;
-    cmd_arr[3] = cmd;
-    cmd_arr[4] = data_1;
-    cmd_arr[5] = data_2;
-    cmd_arr[6] = cmd + data_1 + data_2;
-    // Logger::logInfo("Created command: " + QString::number(cmd).toStdString());
+    cmd_arr.resize(7);  // Возвращаемся к 7 байтам, как в рабочем варианте
+
+    // Явное приведение к unsigned char для гарантии
+    unsigned char byte_cmd = static_cast<unsigned char>(cmd & 0xFF);
+    unsigned char byte_data1 = static_cast<unsigned char>(data_1 & 0xFF);
+    unsigned char byte_data2 = static_cast<unsigned char>(data_2 & 0xFF);
+
+    cmd_arr[0] = static_cast<char>(0xF0);
+    cmd_arr[1] = static_cast<char>(0xEA);
+    cmd_arr[2] = static_cast<char>(0xE5);
+    cmd_arr[3] = static_cast<char>(byte_cmd);
+    cmd_arr[4] = static_cast<char>(byte_data1);
+    cmd_arr[5] = static_cast<char>(byte_data2);
+
+    // Контрольная сумма как в рабочем варианте
+    unsigned char checksum = byte_cmd + byte_data1 + byte_data2;
+    cmd_arr[6] = static_cast<char>(checksum);
+
+    // Логирование для сравнения
+    Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
+    Logger::logInfo(QString("Values: cmd=%1 (0x%2), data1=%3 (0x%4), data2=%5 (0x%6), checksum=%7 (0x%8)")
+                        .arg(byte_cmd).arg(byte_cmd, 2, 16, QChar('0'))
+                        .arg(byte_data1).arg(byte_data1, 2, 16, QChar('0'))
+                        .arg(byte_data2).arg(byte_data2, 2, 16, QChar('0'))
+                        .arg(checksum).arg(checksum, 2, 16, QChar('0'))
+                        .toStdString());
+
     return cmd_arr;
-};
+}
 
 void SerialSi3kManager::updateData(){
     if (!serial->isOpen()) {
@@ -558,8 +603,7 @@ void SerialSi3kManager::sendCommand(const QByteArray& command) {
     if (!serial->waitForBytesWritten(100)) {
         Logger::logWarning("Bytes written timeout (but data might be sent)");
     }
-
-    // Logger::logInfo(QString("Command sent.").toStdString());
+    Logger::logInfo(QString("Sent hex: %1").arg(QString(command.toHex(' '))).toStdString());
 }
 
 QByteArray SerialSi3kManager::sendCommandAndWait(const QByteArray& command,

@@ -31,6 +31,7 @@ public:
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
     int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -87,6 +88,7 @@ public slots:
     void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
     void setControlSettings(bool* array);
+    void setLogData(const QVector<Data::LogPoint>& data) override;
 
     /**
      * @brief Sets the range for sensor 211.
@@ -107,6 +109,8 @@ public slots:
     void setSensorType211(bool isInner);
 
 private:
+    void filterLogRecords(QVector<Data::LogPoint>& data) override;
+    void decimateLogToSize(QVector<Data::LogPoint>& data) override;
     bool controlSettings[9]{false};
     bool isInSensor = true;
     float temperature = 0.0;
@@ -127,6 +131,7 @@ private:
     int measureTimeInterval = 1;
     int measureStartDelay = 15;
 
+    QVector<Data::LogPoint> logs;
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

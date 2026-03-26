@@ -44,85 +44,8 @@ Item {
                         easing.type: "InOutQuad"
                     }
                 }
-
-                Column {
-                    id: paramsColumn
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.topMargin: 50
-                    anchors.leftMargin: 30
-                    spacing: 15
-
-                    Button {
-                        id: writeTime
-                        background: Rectangle {
-                            anchors.centerIn: parent
-                            implicitWidth: 100
-                            implicitHeight: 40
-                            radius: 15
-                            color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                            Text {
-                                text: qsTr("Записать")
-                                anchors.centerIn: parent
-                            }
-                        }
-
-                        onClicked: {
-                            var manager = SerialFactory.activeManager()
-                            manager.writeDateTime()
-                        }
-                    }
-
-                    Button {
-                        id: writeTimeNow
-                        background: Rectangle {
-                            anchors.centerIn: parent
-                            implicitWidth: 200
-                            implicitHeight: 40
-                            radius: 15
-                            color: parent.down ? "#CCCCCC" : "#FFFFFF"
-                            Text {
-                                text: qsTr("Записать время компьютера")
-                                anchors.centerIn: parent
-                            }
-                        }
-
-                        onClicked: {
-                            DeviceInfo.storage.setDateTimeNow()
-                            var manager = SerialFactory.activeManager()
-                            manager.writeDateTime()
-                        }
-                    }
-                    Rectangle {
-                        id: rangesLower
-                        color: "#EEEEEE"
-                        implicitWidth: 120
-                        implicitHeight: 40
-                        radius: 15
-                        Connections {
-                            target: DeviceInfo
-                            function onControlRangesChanged() {
-                                lowerLimit.text = DeviceInfo.activeStorage().getControlRangeLower("temperature")
-                                upperLimit.text = DeviceInfo.activeStorage().getControlRangeUpper("temperature")
-                        }
-                        }
-
-                        Row {
-                            anchors.centerIn: parent
-                            Text {
-                                id: lowerLimit
-                                text: "1000"
-                            }
-                            Text {
-                                id: upperLimit
-                                text: "2000"
-                            }
-                        }
-                    }
-                    }
                 }
             }
-
 
 
         // Основная область контента (слева от сайдбара)

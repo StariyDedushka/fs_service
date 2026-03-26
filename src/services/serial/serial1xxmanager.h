@@ -125,7 +125,7 @@ private:
   QSerialPort *serial;
   QByteArray receivedData; // Holds received data.
   bool dataDownloaded;
-  QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2); // Creates a correct command for device.
+  QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2);
   IInfoStorage *storage;
 };
 

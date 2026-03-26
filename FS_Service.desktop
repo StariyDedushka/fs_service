@@ -1,8 +1,0 @@
-#!/usr/bin/env xdg-open
-[Desktop Entry]
-Type=Application
-Name=FS_Service
-Exec=fs_service
-Icon=FS_Service
-Categories=Utility;
-Name[ru_RU]=FS_Service.desktop

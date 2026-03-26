@@ -88,7 +88,11 @@ void ApplicationContext::initConnections() {
     connect(serialSi3kPtr.get(), &SerialSi3kManager::snReadFinished,
             si3kInfoPtr.get(), &IInfoStorage::setSn, Qt::QueuedConnection);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
-            jsBridge.get(), &DataBridge::getChartData);
+            si3kInfoPtr.get(), &IInfoStorage::setLogData);
+    connect(si3kInfoPtr.get(), &IInfoStorage::logsDataChanged,
+            jsBridge.get(), &DataBridge::onLogDataReady);
+    connect(si3kInfoPtr.get(), &IInfoStorage::controlRangesChanged,
+            jsBridge.get(), &DataBridge::onControlRangeReady);
 
     // Смена активного хранилища
     connect(serialDispatcher.get(), &SerialManagerDispatcher::activeManagerChanged,
@@ -101,8 +105,6 @@ void ApplicationContext::initConnections() {
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
             jsBridge.get(), &DataBridge::onLogDataReady, Qt::QueuedConnection);
 
-    connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,
-            jsBridge.get(), &DataBridge::onControlRangeReady, Qt::QueuedConnection);
 
 }
 
