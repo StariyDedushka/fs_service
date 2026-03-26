@@ -9,7 +9,7 @@ Row {
     property alias fieldMaxLength: editField.maximumLength
     property alias fieldValidator: editField.validator
     readonly property alias contents: editField.text
-    property alias changeable: editable
+    property alias changeable: editField.readOnly
     signal edited()
 
     Text {
@@ -38,9 +38,6 @@ Row {
             enabled: parent.enabled
             readOnly: !enabled
             maximumLength: 6
-            validator: RegularExpressionValidator {
-                regularExpression: /^\d{1,6}$/
-            }
             onTextEdited: root.edited()
         }
     }

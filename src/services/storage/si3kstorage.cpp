@@ -15,12 +15,25 @@ void Si3kInfoStorage::setDateTime(const QDateTime& dt){
   dateTime = dt;
 };
 
+<<<<<<< HEAD
 void Si3kInfoStorage::setMeasureInterval(int interval) {
     measureTimeInterval = interval;
 }
 
 void Si3kInfoStorage::setStartDelay(int interval) {
     startDelay = interval;
+=======
+void Si3kInfoStorage::setMeasureInterval(int minutes) {
+    measureTimeInterval = minutes;
+    Logger::logInfo(QString("Set measure interval in storage: %1").arg(minutes).toStdString());
+    emit intervalChanged();
+}
+
+void Si3kInfoStorage::setStartDelay(int minutes) {
+    measureStartDelay = minutes;
+    Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes).toStdString());
+    emit startDelayChanged();
+>>>>>>> dev1
 }
 
 void Si3kInfoStorage::setDateTime(const QString& dt){
@@ -94,18 +107,57 @@ void Si3kInfoStorage::setVerificationDate(const QDate& d){
 };
 
 
-void Si3kInfoStorage::setControlRange(const QString& field, const std::pair<int, int>& range) {
-    currentRanges[field] = range;
-    emit controlRangesChanged();
-}
-
 void Si3kInfoStorage::setControlRangeLower(const QString& field, int limit) {
     currentRanges[field].first = limit;
-    emit controlRangesChanged();
+    emit controlRangesChanged(field, limit, getControlRangeUpper(field));
 }
 
 void Si3kInfoStorage::setControlRangeUpper(const QString& field, int limit) {
     currentRanges[field].second = limit;
-    emit controlRangesChanged();
+    emit controlRangesChanged(field, getControlRangeLower(field), limit);
 }
 
+void Si3kInfoStorage::setControlRange(const QString& field, int min, int max) {
+    currentRanges[field].first = min;
+    currentRanges[field].second = max;
+    emit controlRangesChanged(field, min, max);
+}
+
+void Si3kInfoStorage::setLogData(const QVector<Data::LogPoint>& data) {
+    Logger::logInfo("Setting new log data");
+    logs = data;
+    filterLogRecords(logs);
+    decimateLogToSize(logs);
+    emit logsDataChanged(logs);
+}
+
+void Si3kInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data) {
+    if (data.size() < 5) return;
+
+    const float threshold = 10.0f;
+
+    for (int i = data.size() - 3; i >= 2; --i) {
+        float vals[5] = {
+            data[i-2].tempC, data[i-1].tempC, data[i].tempC,
+            data[i+1].tempC, data[i+2].tempC
+        };
+        std::sort(std::begin(vals), std::end(vals));
+
+        if (qAbs(data[i].tempC - vals[2]) > threshold)
+            data.removeAt(i);
+    }
+
+    Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
+}
+
+void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
+    const float targetSize = 300.0;
+    int decimationRate = qRound(data.size() / targetSize);
+    if (decimationRate == 0)
+        return;
+    for (int i = data.size() - 1; i >= 0; i--) {
+        if (i % decimationRate != 0)
+            data.remove(i);
+    }
+    Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
+}

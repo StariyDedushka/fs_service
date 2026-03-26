@@ -11,7 +11,6 @@
 #include "iinfostorage.h"
 #include "si3kstorage.h"
 #include "1xxstorage.h"
-#include "databasemanager.h"
 #include "databridge.h"
 #include <QThread>
 
@@ -23,7 +22,6 @@ class DeviceInfoDispatcher;
 class Logger;
 class TableModelIntervals;
 class SerialManagerDispatcher;
-class DatabaseManager;
 class DataBridge;
 class DaemonCore;
 class SerialSignalProxy;
@@ -39,7 +37,6 @@ class ApplicationContext : public QObject {
     Q_PROPERTY(IInfoStorage* si3kInfo READ infoSi3k CONSTANT FINAL)
     Q_PROPERTY(IInfoStorage* info1xx READ info1xx CONSTANT FINAL)
     Q_PROPERTY(DataBridge* dataBridge READ dataBridge CONSTANT FINAL)
-    Q_PROPERTY(DatabaseManager* dbManager READ database CONSTANT FINAL)
 
 public:
     ApplicationContext(QObject *parent = nullptr, bool daemonMode = false);
@@ -54,7 +51,6 @@ public:
     ISerialManager *serialSi3k()         const { return serialSi3kPtr.get(); }
     IInfoStorage *infoSi3k()             const { return si3kInfoPtr.get(); }
     IInfoStorage *info1xx()              const  { return info1xxPtr.get(); }
-    DatabaseManager *database()          const { return dbPtr.get(); }
     DataBridge *dataBridge()             const { return jsBridge.get(); }
     QWebChannel *webChannel()                  { return &webCh; }
     DaemonCore *daemonCore()             const { return daemonPtr.get(); }
@@ -78,7 +74,6 @@ private:
     std::unique_ptr<Serial1xxManager> serial1xxPtr;
     std::unique_ptr<SerialSi3kManager> serialSi3kPtr;
     std::unique_ptr<SerialManagerDispatcher> serialDispatcher;
-    std::unique_ptr<DatabaseManager> dbPtr;
     std::unique_ptr<DataBridge> jsBridge;
     std::unique_ptr<DaemonCore> daemonPtr;
     std::unique_ptr<DeviceInfoDispatcher> infoDispatcher;

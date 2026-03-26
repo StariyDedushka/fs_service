@@ -4,8 +4,24 @@ import QtQuick.Controls
 TabButton {
     id: root
     width: (font.pixelSize * 0.85) * btnTextContent.length + 20
-    height: 36
+    height: 46
     required property string btnTextContent
+    checkable: true
+
+    transform: Translate {
+            id: translateY
+            y: {
+                if(root.checked)
+                    return 10
+                else if(root.hovered)
+                    return 5
+                return 0
+            }
+
+            Behavior on y {
+                NumberAnimation { duration: 150; easing.type: Easing.InOutQuad }
+            }
+        }
 
     contentItem: Text {
         text: root.btnTextContent
@@ -15,40 +31,10 @@ TabButton {
     }
 
     background: Rectangle {
-        Canvas {
-            id: tabCanvas
-            anchors.fill: parent
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.reset()
-
-                // Очищаем canvas
-                ctx.clearRect(0, 0, width, height)
-
-                // Настройки линии
-                ctx.strokeStyle = "#555555"
-                ctx.lineWidth = 2
-                ctx.lineCap = "round"
-
-                // Первая линия
-                ctx.beginPath()
-                ctx.moveTo(0, 5)
-                ctx.lineTo(0, height - 5)
-                ctx.stroke()
-
-                // Вторая линия
-                ctx.beginPath()
-                ctx.moveTo(width, 5)
-                ctx.lineTo(width, height - 5)
-                ctx.stroke()
-            }
-
-                onWidthChanged: tabCanvas.requestPaint()
-                onHeightChanged: tabCanvas.requestPaint()
-
-        }
-
-        color: down ? "#AAAAAA" : "#DDDDDD"
+        bottomLeftRadius: 15
+        bottomRightRadius: 15
+        border.color: "#999999"
+        color: checked ? "#CCCCCC" : "#DDDDDD"
     }
 
 }

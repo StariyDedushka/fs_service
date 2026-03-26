@@ -7,6 +7,7 @@ qt_add_qml_module(ui
     QML_FILES
         qml/StackedIconButton.qml
         qml/CustomTabButton.qml
+        qml/BouncyButton.qml
         qml/Main.qml
         qml/SideBar.qml
         qml/MainPage.qml

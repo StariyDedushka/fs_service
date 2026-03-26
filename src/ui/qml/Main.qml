@@ -21,7 +21,7 @@ Window {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 40
+            height: 55
 
             CustomTabButton {
                 btnTextContent: qsTr("Главная")

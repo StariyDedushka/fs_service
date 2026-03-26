@@ -20,12 +20,21 @@ void InfoStorage1xx::setTimezone(int shift) {
     emit timezoneChanged();
 }
 
+<<<<<<< HEAD
 void InfoStorage1xx::setMeasureInterval(int interval) {
     measureTimeInterval = interval;
 }
 
 void InfoStorage1xx::setStartDelay(int delay) {
     startDelay = delay;
+=======
+void InfoStorage1xx::setMeasureInterval(int minutes) {
+    measureTimeInterval = minutes;
+}
+
+void InfoStorage1xx::setStartDelay(int minutes) {
+    measureStartDelay = minutes;
+>>>>>>> dev1
 }
 
 void InfoStorage1xx::setDateTime(const QString& dt){
@@ -115,11 +124,6 @@ void InfoStorage1xx::setRangeValue(uint8_t range){
   RangeValue = range;
 };
 
-void InfoStorage1xx::setControlRange(const QString& field, const std::pair<int, int>& range) {
-    currentRanges[field] = range;
-    emit controlRangesChanged();
-}
-
 void InfoStorage1xx::setDataBlock(const QByteArray& db){
   DataBlock = db;
 }
@@ -127,12 +131,18 @@ void InfoStorage1xx::setDataBlock(const QByteArray& db){
 
 void InfoStorage1xx::setControlRangeLower(const QString& field, int limit) {
     currentRanges[field].first = limit;
-    emit controlRangesChanged();
+    emit controlRangesChanged(field, limit, getControlRangeUpper(field));
 }
 
 void InfoStorage1xx::setControlRangeUpper(const QString& field, int limit) {
     currentRanges[field].second = limit;
-    emit controlRangesChanged();
+    emit controlRangesChanged(field, getControlRangeLower(field), limit);
+}
+
+void InfoStorage1xx::setControlRange(const QString& field, int min, int max) {
+    currentRanges[field].first = min;
+    currentRanges[field].second = max;
+    emit controlRangesChanged(field, min, max);
 }
 
 void InfoStorage1xx::setControlSettings(bool* array){
@@ -154,4 +164,44 @@ void InfoStorage1xx::setRangeFor211(int8_t InTempLower, int8_t InTempUpper, uint
 
 void InfoStorage1xx::setSensorType211(bool isInner){
   isInSensor = isInner;
+}
+
+
+void InfoStorage1xx::setLogData(const QVector<Data::LogPoint>& data) {
+    Logger::logInfo("Setting new log data");
+    logs = data;
+    filterLogRecords(logs);
+    decimateLogToSize(logs);
+    emit logsDataChanged(logs);
+}
+
+void InfoStorage1xx::filterLogRecords(QVector<Data::LogPoint>& data) {
+    if (data.size() < 5) return;
+
+    const float threshold = 10.0f;
+
+    for (int i = data.size() - 3; i >= 2; --i) {
+        float vals[5] = {
+            data[i-2].tempC, data[i-1].tempC, data[i].tempC,
+            data[i+1].tempC, data[i+2].tempC
+        };
+        std::sort(std::begin(vals), std::end(vals));
+
+        if (qAbs(data[i].tempC - vals[2]) > threshold)
+            data.removeAt(i);
+    }
+
+    Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
+}
+
+void InfoStorage1xx::decimateLogToSize(QVector<Data::LogPoint>& data) {
+    const float targetSize = 300.0;
+    int decimationRate = qRound(data.size() / targetSize);
+    if (decimationRate == 0)
+        return;
+    for (int i = data.size() - 1; i >= 0; i--) {
+        if (i % decimationRate != 0)
+            data.remove(i);
+    }
+    Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
 }

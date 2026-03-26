@@ -30,7 +30,12 @@ public:
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
+<<<<<<< HEAD
     int getStartDelay() const override { return startDelay; }
+=======
+    int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
+>>>>>>> dev1
 
     /**
      * @brief Setters for assigning values to variables.
@@ -48,8 +53,13 @@ public:
     Q_INVOKABLE void setDate(const QString& date) override;
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
+<<<<<<< HEAD
     Q_INVOKABLE void setMeasureInterval(int interval) override;
     Q_INVOKABLE void setStartDelay(int delay) override;
+=======
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
+>>>>>>> dev1
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -59,7 +69,7 @@ public:
 
 
 public slots:
-    virtual void setControlRange(const QString& field, const std::pair<int, int>& range) override;
+    Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
     bool isInnerSensor() const { return isInSensor; }
     float getTemperature() const { return temperature; }
     float getHumid() const { return humids; }
@@ -87,6 +97,7 @@ public slots:
     void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
     void setControlSettings(bool* array);
+    void setLogData(const QVector<Data::LogPoint>& data) override;
 
     /**
      * @brief Sets the range for sensor 211.
@@ -107,6 +118,8 @@ public slots:
     void setSensorType211(bool isInner);
 
 private:
+    void filterLogRecords(QVector<Data::LogPoint>& data) override;
+    void decimateLogToSize(QVector<Data::LogPoint>& data) override;
     bool controlSettings[9]{false};
     bool isInSensor = true;
     float temperature = 0.0;
@@ -125,8 +138,13 @@ private:
     uint32_t BlockSizeValue;
     uint utcTimezoneShift;
     int measureTimeInterval = 1;
+<<<<<<< HEAD
     int startDelay = 15;
+=======
+    int measureStartDelay = 15;
+>>>>>>> dev1
 
+    QVector<Data::LogPoint> logs;
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

@@ -58,7 +58,7 @@ Item {
                         topMargin: 4
                     }
                     text: modelData
-                    font.pixelSize: 11
+                    font.pixelSize: 14
                     color: "#666"
                 }
             }

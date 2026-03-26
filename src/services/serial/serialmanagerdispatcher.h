@@ -75,6 +75,7 @@ signals:
     void managerUnregistered(const QString& managerId);
     void activeManagerChanged();
     void availableManagersChanged();
+    void deviceFound(const QString& id);
 
 private:
     /**
@@ -84,12 +85,13 @@ private:
     // QString detectManagerType() const;
     void startDetection();
     void tryNextManager();
+    void searchNextInWorkerThread();
 
     QMap<QString, ISerialManager*> m_managers;
     QString m_activeManagerId;
     ISerialManager* m_activeManager = nullptr;
     QStringList m_pendingIds;
-    int attempt = 0;
+    bool m_searching = false;
 };
 
 #endif

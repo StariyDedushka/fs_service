@@ -55,6 +55,8 @@ signals:
      * @brief signals change in the current serial number value
      */
     void snChanged();
+    void intervalChanged();
+    void startDelayChanged();
 
 private:
 

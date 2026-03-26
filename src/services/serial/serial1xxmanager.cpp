@@ -17,6 +17,16 @@ Serial1xxManager::~Serial1xxManager()
     delete serial;
 };
 
+void Serial1xxManager::writeStartDelay() {
+}
+
+void Serial1xxManager::readStartDelay() {
+
+}
+
+void Serial1xxManager::readMeasureInterval() {
+
+}
 
 
 void Serial1xxManager::waitForAnswer() {
@@ -29,7 +39,11 @@ void Serial1xxManager::waitForAnswer() {
 void Serial1xxManager::writeAcceptableViolationTime() {
 }
 
-void Serial1xxManager::writeMeasureIntervalTime() {
+void Serial1xxManager::writeMeasureInterval() {
+
+}
+
+void Serial1xxManager::writeAllSettings() {
 
 }
 
@@ -206,6 +220,7 @@ bool Serial1xxManager::auto_search_com_ports() {
                 if (!dataDownloaded) {
                     dataDownloaded = true;
                 }
+                emit connected();
                 return true;
             }
         }

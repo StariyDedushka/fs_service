@@ -6,7 +6,6 @@
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
 #include "serialmanagerdispatcher.h"
-#include "databasemanager.h"
 #include "daemoncore.h"
 #include "serialsignalproxy.h"
 #include <QtWebChannel/QWebChannel>
@@ -25,11 +24,9 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     csvExporterPtr   = std::make_unique<ExportCSV>(infoDispatcher.get());
     serial1xxPtr     = std::make_unique<Serial1xxManager>(info1xxPtr.get());
     serialSi3kPtr    = std::make_unique<SerialSi3kManager>(si3kInfoPtr.get());
-    dbPtr            = std::make_unique<DatabaseManager>();
-    jsBridge         = std::make_unique<DataBridge>(this, dbPtr.get(), infoDispatcher.get());
+    jsBridge         = std::make_unique<DataBridge>(this);
     serialProxy      = std::make_unique<SerialSignalProxy>(this);
 
-    dbPtr->setDispatcher(infoDispatcher.get());
     serialThread = new QThread(this);
     serial1xxPtr.get()->moveToThread(serialThread);
     serialSi3kPtr.get()->moveToThread(serialThread);
@@ -82,31 +79,20 @@ void ApplicationContext::initializeQmlTypes() {
 }
 
 void ApplicationContext::initConnections() {
-    // База данных
-    connect(dbPtr.get(), &DatabaseManager::dbChanged,
-            jsBridge.get(), &DataBridge::onDbChanged);
-    connect(dbPtr.get(), &DatabaseManager::dataPeriodChanged,
-            jsBridge.get(), &DataBridge::onDbChanged);
-    connect(dbPtr.get(), &DatabaseManager::snChanged,
-            si3kInfoPtr.get(), &IInfoStorage::setSn);
-    connect(dbPtr.get(), &DatabaseManager::snChanged,
-            info1xxPtr.get(), &IInfoStorage::setSn);
-    // connect(si3kInfoPtr.get(), &IInfoStorage::controlRangesChanged,
-    //         jsBridge.get(), &DataBridge::getControlRanges);
-    // connect(info1xxPtr.get(), &IInfoStorage::controlRangesChanged,
-    //         jsBridge.get(), &DataBridge::getControlRanges);
-
-    // Данные с устройства → база данных
-    connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
-            dbPtr.get(), &DatabaseManager::saveData);
-    connect(serialSi3kPtr.get(), &SerialSi3kManager::logsReadStarted,
-            dbPtr.get(), &DatabaseManager::onConnectStarted);
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
+            serialProxy.get(), &SerialSignalProxy::deviceFound);
 
     // Диапазоны с устройства → хранилища
     connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,
             si3kInfoPtr.get(), &IInfoStorage::setControlRange, Qt::QueuedConnection);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::snReadFinished,
             si3kInfoPtr.get(), &IInfoStorage::setSn, Qt::QueuedConnection);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
+            si3kInfoPtr.get(), &IInfoStorage::setLogData);
+    connect(si3kInfoPtr.get(), &IInfoStorage::logsDataChanged,
+            jsBridge.get(), &DataBridge::onLogDataReady);
+    connect(si3kInfoPtr.get(), &IInfoStorage::controlRangesChanged,
+            jsBridge.get(), &DataBridge::onControlRangeReady);
 
     // Смена активного хранилища
     connect(serialDispatcher.get(), &SerialManagerDispatcher::activeManagerChanged,
@@ -114,12 +100,11 @@ void ApplicationContext::initConnections() {
                 infoDispatcher->setActiveStorage(serialDispatcher->activeManagerType());
                 serialProxy->connectTo(serialDispatcher->activeManager());
             });
-    connect(dbPtr.get(), &DatabaseManager::deviceChanged,
-            infoDispatcher.get(), &DeviceInfoDispatcher::setActiveStorage);
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
+            serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
+            jsBridge.get(), &DataBridge::onLogDataReady, Qt::QueuedConnection);
 
-    // Смена активного хранилища → база данных
-    connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
-            dbPtr.get(), &DatabaseManager::setActiveStorage);
 
 }
 

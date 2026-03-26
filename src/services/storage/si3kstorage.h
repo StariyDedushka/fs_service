@@ -25,8 +25,14 @@ public:
     Q_INVOKABLE QString getSn() const override { return snDevice; }
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
+<<<<<<< HEAD
     int getMeasureInterval() const override { return measureTimeInterval; }
     int getStartDelay() const override { return startDelay; }
+=======
+    Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
+    Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
+>>>>>>> dev1
 
     /**
      * @brief Setters for assigning values to variables.
@@ -44,8 +50,13 @@ public:
     Q_INVOKABLE void setDate(const QString& date) override;
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
+<<<<<<< HEAD
     Q_INVOKABLE void setMeasureInterval(int interval) override;
     Q_INVOKABLE void setStartDelay(int delay) override;
+=======
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
+>>>>>>> dev1
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -55,15 +66,23 @@ public:
 
 
 public slots:
-    void setControlRange(const QString& field, const std::pair<int, int>& range) override;
+    void setLogData(const QVector<Data::LogPoint>& data) override;
+    Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
 
 private:
+    void filterLogRecords(QVector<Data::LogPoint>& data) override;
+    void decimateLogToSize(QVector<Data::LogPoint>& data) override;
     float temperature = 0.0;
     QMap<QString, std::pair<int, int>> currentRanges;
     uint utcTimezoneShift;
 
     int measureTimeInterval = 1;
+<<<<<<< HEAD
     int startDelay = 15;
+=======
+    QVector<Data::LogPoint> logs;
+    int measureStartDelay = 15;
+>>>>>>> dev1
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;
