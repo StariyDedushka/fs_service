@@ -47,6 +47,7 @@ void SerialSi3kManager::writeControlRange() {
 void SerialSi3kManager::readMeasureInterval() {
     QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
     storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
+    emit intervalReadFinished();
 
 }
 
@@ -62,6 +63,7 @@ void SerialSi3kManager::writeStartDelay() {
 void SerialSi3kManager::readStartDelay() {
     QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
     storage->setStartDelay(static_cast<uint8_t>(response[0]));
+    emit startDelayReadFinished();
 
 }
 
@@ -154,7 +156,7 @@ void SerialSi3kManager::readInspections() {
 
 void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
-    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
+    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 70, 30000);
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
@@ -243,7 +245,7 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
         Data::LogPoint record = decodeRecord(b0, b1);
         int total = qMax(1, (int)record.amount);
         for(int j = 0; j < total; j++) {
-            record.timestamp = start.toSecsSinceEpoch() + 60 * k;
+            record.timestamp = start.toSecsSinceEpoch() + 60 * k * storage->getMeasureInterval();
             out.push_back(record);
             ++k;
         }
@@ -495,9 +497,9 @@ void SerialSi3kManager::updateData(){
         Logger::logError("updateData: port is not open");
         return;
     }
+    readTimezone();
     readMeasureInterval();
     readStartDelay();
-    readTimezone();
     readTempRanges();
     readSerialNumber();
     readFwVersion();

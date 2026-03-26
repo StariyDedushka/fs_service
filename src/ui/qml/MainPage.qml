@@ -259,7 +259,7 @@ Item {
                 Popup {
                     id: loadingPopup
                     height: 150
-                    width: 300
+                    width: 350
                     modal: true
                     focus: true
                     anchors.centerIn: parent
@@ -272,27 +272,32 @@ Item {
 
                     Connections {
                         target: SerialProxy
-                        function onTimezoneReadFinished()     { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
-                        function onControlRangeReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSnReadFinished()           { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFwVersionReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
-                        function onInspectionsReadFinished()  { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
-                        function onLogsReadFinished()         { loadingPopup.counter++; console.log("logs read succesful") }
-                        function onFailedToConnect()          { loadingPopup.close();   console.log("closing popup, failed to connect") }
+                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
+                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
+                        function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
+                        function onControlRangeReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
+                        function onSnReadFinished()             { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
+                        function onFwVersionReadFinished()      { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
+                        function onInspectionsReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
+                        function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
+                        function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                     }
 
                     onCounterChanged: {
                         switch(counter) {
-                        case 1: popupText.text = qsTr("Читаем контрольный диапазон..."); break
-                        case 2: popupText.text = qsTr("Читаем серийный номер...");       break
-                        case 3: popupText.text = qsTr("Читаем версию прошивки...");      break
-                        case 4: popupText.text = qsTr("Читаем данные инспекций...");     break
-                        case 5:
+
+                        case 1: popupText.text = qsTr("Читаем интервал записи..."); 			break
+                        case 2: popupText.text = qsTr("Читаем задержку перед измерением...");	break
+                        case 3: popupText.text = qsTr("Читаем контрольный диапазон..."); 		break
+                        case 4: popupText.text = qsTr("Читаем серийный номер...");       		break
+                        case 5: popupText.text = qsTr("Читаем версию прошивки...");     		break
+                        case 6: popupText.text = qsTr("Читаем данные инспекций...");    		break
+                        case 7:
                             popupText.text = qsTr("Читаем логи...")
                             timeout.interval = 10000
                             timeout.start()
                             break
-                        case 6:
+                        case 8:
                             popupText.text = qsTr("Чтение завершено!")
                             timeout.interval = 2000
                             timeout.start()
@@ -327,7 +332,7 @@ Item {
                                 height: 30
                                 x: 10
                                 opacity: value === 1.0 ? 0 : 1
-                                value: loadingPopup.counter / 6.0
+                                value: loadingPopup.counter / 8.0	// !!! change the constant to the number of current info retrieval steps !!!
                                 Behavior on value {
                                     NumberAnimation {
                                         duration: 250

@@ -14,7 +14,11 @@ Serial1xxManager::Serial1xxManager(IInfoStorage* storage)
 
 Serial1xxManager::~Serial1xxManager()
 {
-    serial->close();
+    if(serial->isOpen()) {
+        serial->clear();
+        serial->close();
+    }
+    QCoreApplication::processEvents();
     delete serial;
 };
 
@@ -243,12 +247,20 @@ void Serial1xxManager::manualPortConnect(){
 };
 
 void Serial1xxManager::closeSerialPort(){
-  if (serial->isOpen()){
-      qDebug()<<serial->portName()<<" serial was closed\n";
-      Logger::logInfo(serial->portName().toStdString() + " was closed");
-      serial->close();
-      statusUpdate(false);
-      emit deviceDisconnected("1xx");
+    if (serial->isOpen()) {
+        // Отключаем нотификацию о готовности чтения
+        disconnect(serial, &QSerialPort::readyRead, this, nullptr);
+        disconnect(serial, &QSerialPort::errorOccurred, this, nullptr);
+
+        // Очищаем буферы
+        serial->clear(QSerialPort::AllDirections);
+
+        // Закрываем порт
+        serial->close();
+
+        Logger::logInfo(serial->portName().toStdString() + " was closed");
+        emit deviceDisconnected("si3k");
+        dataDownloaded = false;
     }
 };
 

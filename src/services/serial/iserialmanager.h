@@ -49,8 +49,8 @@ signals:
     void readingFinished();
     void failedToConnect();
     void connected();
-    // void startDelayReadFinished();
-    // void intervalReadFinished();
+    void startDelayReadFinished();
+    void intervalReadFinished();
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.
