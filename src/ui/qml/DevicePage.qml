@@ -18,7 +18,7 @@ Item {
             width: 350
 
             DisplayField {
-                id: snField
+                id: snDisplay
                 labelText: "Серийный номер"
                 contentsText: ""
                 height: 40
@@ -26,13 +26,12 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onSnChanged() {
-                        snField.contentsText = DeviceInfo.activeStorage().getSn()
-                        console.log("Setting sn in interface: " + snField.text);
+                        snDisplay.contentsText = DeviceInfo.activeStorage().getSn()
                     }
             }
             }
             DisplayField {
-                id: fwField
+                id: fwDisplay
                 labelText: "Версия прошивки"
                 height: 40
                 width: 200
@@ -40,22 +39,46 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onFwVersionChanged() {
-                        fwField.contentsText = DeviceInfo.activeStorage().getFwVersion()
-                        console.log("Setting firmware version in interface: " + fwField.text);
+                        fwDisplay.contentsText = DeviceInfo.activeStorage().getFwVersion()
                     }
             }
             }
             DisplayField {
-                id: timezoneField
-                labelText: "Часовой пояс"
+                id: timezoneDisplay
+                labelText: qsTr("Часовой пояс")
                 height: 40
                 width: 200
                 contentsText: ""
                 Connections {
                     target: DeviceInfo
                     function onTimezoneChanged() {
-                        timezoneField.contentsText = DeviceInfo.activeStorage().getTimezone()
-                        console.log("Setting timezone in interface: " + timezoneField.text);
+                        timezoneDisplay.contentsText = DeviceInfo.activeStorage().getTimezone()
+                    }
+            }
+            }
+            DisplayField {
+                id: delayDisplay
+                labelText: qsTr("Задержка, мин.")
+                height: 40
+                width: 200
+                contentsText: ""
+                Connections {
+                    target: DeviceInfo
+                    function onStartDelayChanged() {
+                        delayDisplay.contentsText = DeviceInfo.activeStorage().getStartDelay()
+                    }
+            }
+            }
+            DisplayField {
+                id: intervalDisplay
+                labelText: qsTr("Интервал, мин.")
+                height: 40
+                width: 200
+                contentsText: ""
+                Connections {
+                    target: DeviceInfo
+                    function onIntervalChanged() {
+                        intervalDisplay.contentsText = DeviceInfo.activeStorage().getMeasureInterval()
                     }
             }
             }

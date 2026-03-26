@@ -67,11 +67,19 @@ void SerialSi3kManager::writeStartDelay() {
     Logger::logInfo(QString("Wrote measurement start delay to EEPROM: %1").arg(delay).toStdString());
 }
 
-void SerialSi3kManager::readStartDelay() {
+void SerialSi3kManager::readMeasureInterval() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
+    storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
 
 }
 
-void SerialSi3kManager::writeMeasureIntervalTime() {
+void SerialSi3kManager::readStartDelay() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
+    storage->setStartDelay(static_cast<uint8_t>(response[0]));
+
+}
+
+void SerialSi3kManager::writeMeasureInterval() {
     sendCommand(createCommand(8, storage->getMeasureInterval() & 0xFF, EEPROM_INTERVAL_SHIFT));
     Logger::logInfo(QString("Wrote measurement interval value to EEPROM: %1")
                             .arg(storage->getMeasureInterval())
@@ -312,7 +320,7 @@ void SerialSi3kManager::writeAllSettings() {
     if(storage) {
         writeDateTime();
         writeControlRange();
-        writeMeasureIntervalTime();
+        writeMeasureInterval();
         writeStartDelay();
         return;
     } else {
@@ -494,6 +502,8 @@ void SerialSi3kManager::updateData(){
         Logger::logError("updateData: port is not open");
         return;
     }
+    readMeasureInterval();
+    readStartDelay();
     readTimezone();
     readTempRanges();
     readSerialNumber();

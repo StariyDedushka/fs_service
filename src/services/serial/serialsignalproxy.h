@@ -31,10 +31,10 @@ public:
                 this, &SerialSignalProxy::logsReadFinished);
         connect(manager, &ISerialManager::failedToConnect,
                 this, &SerialSignalProxy::failedToConnect);
-        connect(manager, &ISerialManager::startDelayReadFinished,
-                this, &SerialSignalProxy::startDelayReadFinished);
-        connect(manager, &ISerialManager::intervalReadFinished,
-                this, &SerialSignalProxy::intervalReadFinished);
+        // connect(manager, &ISerialManager::startDelayReadFinished,
+        //         this, &SerialSignalProxy::startDelayReadFinished);
+        // connect(manager, &ISerialManager::intervalReadFinished,
+        //         this, &SerialSignalProxy::intervalReadFinished);
         qDebug() << "failedToConnect connection type:"
               << (manager->thread() != this->thread() ? "Queued" : "Direct");
     }

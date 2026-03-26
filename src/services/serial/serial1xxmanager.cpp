@@ -24,6 +24,10 @@ void Serial1xxManager::readStartDelay() {
 
 }
 
+void Serial1xxManager::readMeasureInterval() {
+
+}
+
 
 void Serial1xxManager::waitForAnswer() {
     QEventLoop loop;
@@ -35,7 +39,7 @@ void Serial1xxManager::waitForAnswer() {
 void Serial1xxManager::writeAcceptableViolationTime() {
 }
 
-void Serial1xxManager::writeMeasureIntervalTime() {
+void Serial1xxManager::writeMeasureInterval() {
 
 }
 

@@ -18,11 +18,13 @@ void Si3kInfoStorage::setDateTime(const QDateTime& dt){
 void Si3kInfoStorage::setMeasureInterval(int minutes) {
     measureTimeInterval = minutes;
     Logger::logInfo(QString("Set measure interval in storage: %1").arg(minutes).toStdString());
+    emit intervalChanged();
 }
 
 void Si3kInfoStorage::setStartDelay(int minutes) {
     measureStartDelay = minutes;
     Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes).toStdString());
+    emit startDelayChanged();
 }
 
 void Si3kInfoStorage::setDateTime(const QString& dt){

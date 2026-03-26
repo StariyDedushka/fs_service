@@ -82,6 +82,10 @@ void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
             this, &DeviceInfoDispatcher::dateTimeChanged);
     connect(m_activeStorage, &IInfoStorage::fwVersionChanged,
             this, &DeviceInfoDispatcher::fwVersionChanged);
+    connect(m_activeStorage, &IInfoStorage::intervalChanged,
+            this, &DeviceInfoDispatcher::intervalChanged);
+    connect(m_activeStorage, &IInfoStorage::startDelayChanged,
+            this, &DeviceInfoDispatcher::startDelayChanged);
 
     Logger::logInfo(QString("Storage dispatcher set a new storage: %1").arg(storageId).toStdString());
     emit activeStorageChanged(m_activeStorage);

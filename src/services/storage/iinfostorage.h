@@ -91,8 +91,10 @@ signals:
      */
     void snChanged();
     void intervalChanged();
+    void startDelayChanged();
     void fwVersionChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
+
 };
 
 #endif

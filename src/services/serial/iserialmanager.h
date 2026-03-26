@@ -22,7 +22,8 @@ public slots:
     virtual void writeDateTime() = 0; // Writes date and time to the device.
     virtual void writeControlRange() = 0; // writes control ranges to device
     virtual void writeAcceptableViolationTime() = 0; // write max time before a violation of ranges is registered
-    virtual void writeMeasureIntervalTime() = 0; // writes time between measurements
+    virtual void writeMeasureInterval() = 0; // writes time between measurements
+    virtual void readMeasureInterval() = 0;
     virtual void writeStartDelay() = 0;
     virtual void readStartDelay() = 0;
     virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
@@ -48,8 +49,8 @@ signals:
     void readingFinished();
     void failedToConnect();
     void connected();
-    void startDelayReadFinished(int minutes);
-    void intervalReadFinished(int minutes);
+    // void startDelayReadFinished();
+    // void intervalReadFinished();
 
 protected:
     virtual void resetSpeed() = 0; // Resets the speed settings.

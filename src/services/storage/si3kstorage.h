@@ -25,8 +25,8 @@ public:
     Q_INVOKABLE QString getSn() const override { return snDevice; }
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
-    int getMeasureInterval() const override { return measureTimeInterval; }
-    int getStartDelay() const override { return measureStartDelay; }
+    Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
+    Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
     QVector<Data::LogPoint> getLogData() override { return logs; }
 
     /**

@@ -122,9 +122,10 @@ public slots:
   void updateData() override;
   void writeControlRange() override;
   void writeAcceptableViolationTime() override;
-  void writeMeasureIntervalTime() override;
+  void writeMeasureInterval() override;
   void writeStartDelay() override;
   void readStartDelay() override;
+  void readMeasureInterval() override;
 
 private slots:
   void readSerialNumber() override; // Reads the serial number of the device.
