@@ -14,7 +14,7 @@ Rectangle {
     topLeftRadius: 15
     bottomLeftRadius: 15
 
-    property bool expanded: true
+    property bool expanded: false
     property int expandedWidth: 350
     property int minimizedWidth: 75
 

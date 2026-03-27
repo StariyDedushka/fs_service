@@ -117,32 +117,55 @@ void Si3kInfoStorage::setControlRange(const QString& field, int min, int max) {
 void Si3kInfoStorage::setLogData(const QVector<Data::LogPoint>& data) {
     Logger::logInfo("Setting new log data");
     logs = data;
-    filterLogRecords(logs);
-    decimateLogToSize(logs);
-    emit logsDataChanged(logs);
+    logsFiltered = data;
+    if(!data.empty())
+        setLogTimePeriod(data.at(0).timestamp, data.at(data.size() - 1).timestamp);
+    filterLogRecords(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    cutLogData(logsFiltered);
+    emit logsDataChanged(logsFiltered);
 }
 
 void Si3kInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data) {
-    if (data.size() < 5) return;
+    Logger::logInfo("Filtering log records");
+    if (data.size() < 7) return;
 
     const float threshold = 10.0f;
+    const int windowSize = 7;
+    const int halfWindow = windowSize / 2; // = 3
 
-    for (int i = data.size() - 3; i >= 2; --i) {
-        float vals[5] = {
-            data[i-2].tempC, data[i-1].tempC, data[i].tempC,
-            data[i+1].tempC, data[i+2].tempC
-        };
-        std::sort(std::begin(vals), std::end(vals));
+    QVector<bool> toRemove(data.size(), false);
 
-        if (qAbs(data[i].tempC - vals[2]) > threshold)
+    // Помечаем аномалии
+    for (int i = halfWindow; i < data.size() - halfWindow; ++i) {
+        QVector<float> vals;
+        for (int j = -halfWindow; j <= halfWindow; ++j) {
+            vals.append(data[i + j].tempC);
+        }
+        std::sort(vals.begin(), vals.end());
+        float median = vals[windowSize / 2]; // median calculation
+
+        if (qAbs(data[i].tempC - median) > threshold) {
+            toRemove[i] = true;
+            Logger::logInfo("Marked as anomaly: temp="
+                            + std::to_string(data[i].tempC)
+                            + " median="
+                            + std::to_string(median));
+        }
+    }
+
+    for (int i = data.size() - 1; i >= 0; --i) {
+        if (toRemove[i]) {
             data.removeAt(i);
+        }
     }
 
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }
 
 void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
-    const float targetSize = 300.0;
+    Logger::logInfo("Decimating log to a fixed size");
+    const float targetSize = 200.0;
     int decimationRate = qRound(data.size() / targetSize);
     if (decimationRate == 0)
         return;
@@ -151,4 +174,37 @@ void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
             data.remove(i);
     }
     Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
+}
+
+void Si3kInfoStorage::cutLogData(QVector<Data::LogPoint>& data) {
+    Logger::logInfo("Cutting logs to the selected period");
+    for(int i = data.size() - 1; i >= 0; i--) {
+        if(data.at(i).timestamp < logStartTime + (logEndTime - logStartTime) * logDataStart
+            || data.at(i).timestamp > logStartTime + (logEndTime - logStartTime) * logDataEnd)
+            data.remove(i);
+    }
+    Logger::logInfo(QString("Cut log data chart vector to size. Remaining: %1").arg(data.size()).toStdString());
+    emit logsDataChanged(logsFiltered);
+}
+
+void Si3kInfoStorage::setLogTimePeriod(long start, long end) {
+    logStartTime = start;
+    logEndTime = end;
+    emit logsTimePeriodChanged();
+}
+
+void Si3kInfoStorage::setLogDataStart(double val) {
+    logDataStart = val;
+    logsFiltered = logs;
+    filterLogRecords(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    cutLogData(logsFiltered);
+}
+
+void Si3kInfoStorage::setLogDataEnd(double val) {
+    logDataEnd = val;
+    logsFiltered = logs;
+    filterLogRecords(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    cutLogData(logsFiltered);
 }

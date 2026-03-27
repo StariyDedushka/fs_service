@@ -28,8 +28,10 @@ qt_add_resources(ui "chart_resources"
     FILES
         charts/page.html
         charts/scripts/temp_chart.js
-        charts/lib/chart.umd.js
+        charts/lib/chart.umd.min.js
         charts/lib/qwebchannel.js
+        charts/lib/html2canvas.min.js
+        charts/lib/jspdf.umd.min.js
 )
 
 qt_add_resources(ui "shader_resources"

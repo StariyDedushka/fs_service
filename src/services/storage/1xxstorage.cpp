@@ -167,6 +167,7 @@ void InfoStorage1xx::setLogData(const QVector<Data::LogPoint>& data) {
 }
 
 void InfoStorage1xx::filterLogRecords(QVector<Data::LogPoint>& data) {
+
     if (data.size() < 5) return;
 
     const float threshold = 10.0f;
@@ -186,7 +187,7 @@ void InfoStorage1xx::filterLogRecords(QVector<Data::LogPoint>& data) {
 }
 
 void InfoStorage1xx::decimateLogToSize(QVector<Data::LogPoint>& data) {
-    const float targetSize = 300.0;
+    const float targetSize = 200.0;
     int decimationRate = qRound(data.size() / targetSize);
     if (decimationRate == 0)
         return;
@@ -195,4 +196,26 @@ void InfoStorage1xx::decimateLogToSize(QVector<Data::LogPoint>& data) {
             data.remove(i);
     }
     Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
+}
+
+void InfoStorage1xx::cutLogData(QVector<Data::LogPoint>& data) {
+    for(int i = data.size(); i > 0; i--) {
+        if(data.at(i).timestamp < logStartTime + logStartTime * logDataStart
+           || data.at(i).timestamp > logEndTime * logDataEnd)
+            data.removeAt(i);
+    }
+}
+
+void InfoStorage1xx::setLogTimePeriod(long start, long end) {
+    logStartTime = start;
+    logEndTime = end;
+    emit logsTimePeriodChanged();
+}
+
+void InfoStorage1xx::setLogDataStart(double val) {
+    logDataStart = val;
+}
+
+void InfoStorage1xx::setLogDataEnd(double val) {
+    logDataEnd = val;
 }

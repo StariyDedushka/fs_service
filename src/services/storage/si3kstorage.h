@@ -47,6 +47,9 @@ public:
     Q_INVOKABLE void setDateTimeNow() override;
     Q_INVOKABLE void setMeasureInterval(int minutes) override;
     Q_INVOKABLE void setStartDelay(int minutes) override;
+    Q_INVOKABLE void setLogDataStart(double val) override;
+    Q_INVOKABLE void setLogDataEnd(double val) override;
+    Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -62,12 +65,18 @@ public slots:
 private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;
     void decimateLogToSize(QVector<Data::LogPoint>& data) override;
+    void cutLogData(QVector<Data::LogPoint>& data) override;
     float temperature = 0.0;
     QMap<QString, std::pair<int, int>> currentRanges;
     uint utcTimezoneShift;
+    long logStartTime;
+    long logEndTime;
+    double logDataStart = 0;
+    double logDataEnd = 1;
 
     int measureTimeInterval = 1;
     QVector<Data::LogPoint> logs;
+    QVector<Data::LogPoint> logsFiltered;
     int measureStartDelay = 15;
     QDate VerificationDate;
     QString ModelDevice;
