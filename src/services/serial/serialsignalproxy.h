@@ -29,8 +29,6 @@ public:
                 this, &SerialSignalProxy::controlRangeReadFinished);
         connect(manager, &ISerialManager::logsReadFinished,
                 this, &SerialSignalProxy::logsReadFinished);
-        connect(manager, &ISerialManager::failedToConnect,
-                this, &SerialSignalProxy::failedToConnect);
         connect(manager, &ISerialManager::startDelayReadFinished,
                 this, &SerialSignalProxy::startDelayReadFinished);
         connect(manager, &ISerialManager::intervalReadFinished,

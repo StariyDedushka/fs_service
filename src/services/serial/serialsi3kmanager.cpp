@@ -32,15 +32,16 @@ void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
 
 void SerialSi3kManager::writeControlRange() {
     std::array<int16_t, 2> range {
-        static_cast<int16_t>(storage->getControlRangeLower("temperature")),
-        static_cast<int16_t>(storage->getControlRangeUpper("temperature"))
+        // temp data is stored in decidegress celsius
+        static_cast<int16_t>(storage->getControlRangeLower("temperature") * 10),
+        static_cast<int16_t>(storage->getControlRangeUpper("temperature") * 10)
     };
 
     const auto* bytes = reinterpret_cast<const uint8_t*>(range.data());
 
-    // Записываем 4 байта (2 элемента × 2 байта)
-    for (int i = 0; i < 4; i++) {
-        sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
+    // 2 byte offset since the read function reads 2 bytes per value
+    for (int i = 0; i < 4; ++i) {
+        sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + 2 + i));
     }
 }
 
@@ -396,6 +397,8 @@ bool SerialSi3kManager::auto_search_com_ports() {
         }
     }
     emit failedToConnect();
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
     Logger::logWarning("No devices in the system responded with a valid answer during COM search"
                        " or no valid ports were found");
     serial->close();
@@ -435,15 +438,25 @@ void SerialSi3kManager::closeSerialPort() {
 }
 
 
-void SerialSi3kManager::readFwVersion(){
-    QByteArray fwVersionBytes;
-    for(int i = 0; i < 3; i++)
-        fwVersionBytes.push_back(sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i)));
-    int versionRaw = qFromLittleEndian<int>(reinterpret_cast<const uchar*>(fwVersionBytes.constData()));
-    QString version = QString::number(versionRaw);
-        storage->setFwVersion(version);
+void SerialSi3kManager::readFwVersion() {
+    QByteArray bytes;
+    for (int i = 0; i < 3; ++i) {
+        QByteArray b = sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i));
+        if (b.isEmpty()) {
+            Logger::logError("Failed to read FW version byte " + std::to_string(i));
+            return;
+        }
+        bytes.append(b);
+    }
+
+    QString version = QString("fsm-%1.%2.%3")
+                          .arg(static_cast<quint8>(bytes[0]), 2, 10, QChar('0'))
+                          .arg(static_cast<quint8>(bytes[1]), 2, 10, QChar('0'))
+                          .arg(static_cast<quint8>(bytes[2]), 2, 10, QChar('0'));
+
+    storage->setFwVersion(version);
     emit fwVersionReadFinished(version);
-    Logger::logInfo(QString("Firmware version read: %1").arg(version).toStdString());
+    Logger::logInfo(QString("Firmware version: %1").arg(version).toStdString());
 }
 
 void SerialSi3kManager::readSerialNumber(){
@@ -608,7 +621,7 @@ void SerialSi3kManager::sendCommand(const QByteArray& command) {
     if (!serial->waitForBytesWritten(100)) {
         Logger::logWarning("Bytes written timeout (but data might be sent)");
     }
-    QThread::msleep(50);
+    QThread::msleep(30);
     Logger::logInfo(QString("Sent hex: %1").arg(QString(command.toHex(' '))).toStdString());
 }
 

@@ -132,41 +132,6 @@ void SerialManagerDispatcher::downloadData() {
         }
 }
 
-// void SerialManagerDispatcher::connectToDevice() {
-//     if (m_activeManager) return;
-
-//     m_pendingIds = m_managers.keys();
-//     tryNextManager();
-// }
-
-// void SerialManagerDispatcher::tryNextManager() {
-//     if (m_pendingIds.isEmpty()) return;
-//     const QString id = m_pendingIds.takeFirst();
-//     ISerialManager* mgr = m_managers[id];
-
-//     // Сначала коннекты — потом setActiveManager, чтобы не было гонки
-//     connect(mgr, &ISerialManager::deviceFound, this, [this, mgr]() {
-//         disconnect(mgr, &ISerialManager::failedToConnect, this, nullptr);
-//     }, Qt::SingleShotConnection);
-
-//     connect(mgr, &ISerialManager::failedToConnect, this, [this, mgr]() {
-//         qDebug() << "DISPATCHER lambda called";
-//         disconnect(mgr, &ISerialManager::deviceFound, this, nullptr);
-//         m_activeManagerId.clear();
-//         m_activeManager = nullptr;
-//         tryNextManager();
-//     }, Qt::SingleShotConnection);
-
-
-//     bool success = false;
-//     qDebug() << "invoking auto_search_com_ports on" << mgr;
-//     QMetaObject::invokeMethod(mgr, &ISerialManager::auto_search_com_ports,
-//                               Qt::BlockingQueuedConnection, Q_RETURN_ARG(bool, success));
-//     if(success)
-//         setActiveManager(id);
-//     else
-//         setActiveManager(nullptr);
-// }
 // в connectToDevice запускаем поиск в потоке первого менеджера
 void SerialManagerDispatcher::connectToDevice() {
     if (m_activeManager || m_searching) return;
@@ -212,6 +177,7 @@ void SerialManagerDispatcher::searchNextInWorkerThread() {
                 }, Qt::QueuedConnection);
             } else {
                 m_searching = false;
+                emit failedToConnect();
             }
         }
     }, Qt::QueuedConnection);

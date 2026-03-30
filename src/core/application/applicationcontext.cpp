@@ -98,6 +98,8 @@ void ApplicationContext::initializeQmlTypes() {
 void ApplicationContext::initConnections() {
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::deviceFound);
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::failedToConnect,
+            serialProxy.get(), &SerialSignalProxy::failedToConnect);
 
     // Диапазоны с устройства → хранилища
     connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,

@@ -23,6 +23,15 @@ qt_add_qml_module(ui
         qml/DisplayField.qml
 )
 
+qt_add_resources(ui "sound_resources"
+    PREFIX "/"
+    FILES
+        ../../resources/sounds/error.wav
+        ../../resources/sounds/success.wav
+        ../../resources/sounds/click1.wav
+        ../../resources/sounds/click2.wav
+)
+
 qt_add_resources(ui "chart_resources"
     PREFIX "/"
     FILES

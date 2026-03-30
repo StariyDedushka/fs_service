@@ -3,6 +3,7 @@ import QtQuick.Controls
 import fs_service.ViewModels 1.0
 import fs_service.Services 1.0
 import fs_service.Storage 1.0
+import QtMultimedia
 
 Item {
     id: root
@@ -253,6 +254,14 @@ Item {
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
                         }
+                        function onFailedToConnect() {
+                            connectionFailedSound.play()
+                        }
+                    }
+                    SoundEffect {
+                    id: connectionFailedSound
+                    source: "qrc:/resources/sounds/error.wav"
+                    volume: 0.8
                     }
                 }
 
@@ -269,6 +278,13 @@ Item {
                     onOpened: timeout.start()
 
                     onClosed: { counter = 0 }
+
+                    SoundEffect {
+                    id: downloadFinishedSound
+                    source: "qrc:/resources/sounds/success.wav"
+                    volume: 0.8
+                    }
+
 
                     Connections {
                         target: SerialProxy
@@ -301,6 +317,7 @@ Item {
                             popupText.text = qsTr("Чтение завершено!")
                             timeout.interval = 2000
                             timeout.start()
+                            downloadFinishedSound.play()
                             break
                         }
                         console.log("counter value: " + loadingPopup.counter)

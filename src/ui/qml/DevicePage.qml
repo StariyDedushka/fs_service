@@ -93,18 +93,12 @@ Item {
                 labelText: qsTr("Интервал измерения, мин.")
                 fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
                 labelWidth: delayField.labelWidth
-                onEdited: {
-                    DeviceInfo.storage.setMeasureInterval(intervalField.contents)
-                }
             }
             LabeledField {
                 id: delayField
                 labelWidth: 200
                 labelText: qsTr("Задержка, мин.")
                 fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
-                onEdited: {
-                    DeviceInfo.storage.setStartDelay(delayField.contents)
-                }
             }
             Column {
                 spacing: 20
@@ -114,11 +108,7 @@ Item {
                     id: slider
                     width: 400
                     checkpoints: [2, 8, 15, 25, 30]
-                    onRangeChanged: {
-                        DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
-                    }
                 }
-
                 Text {
                     id: label
                     font.pixelSize: 18
@@ -126,7 +116,7 @@ Item {
                     text: `${slider.from} - ${slider.to}`
                 }
             }
-        }
+            }
 
         BouncyButton {
             id: sendChanges
@@ -134,10 +124,12 @@ Item {
             text: qsTr("Записать настройки")
             onClicked: {
                 DeviceInfo.storage.setDateTimeNow()
+                DeviceInfo.storage.setMeasureInterval(intervalField.contents)
+                DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
+                DeviceInfo.storage.setStartDelay(delayField.contents)
                 SerialFactory.activeManager().writeAllSettings();
 
             }
         }
-
     }
-    }
+}

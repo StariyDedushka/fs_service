@@ -36,7 +36,7 @@ TabButton {
         border.color: "#999999"
         color: {
             if(checked)
-                return "#CCCCCC"
+                return "#E2E2E2"
             if(!enabled)
                 return "#BBBBBB"
             if(!checked && enabled)
