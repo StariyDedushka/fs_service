@@ -30,6 +30,8 @@ public:
     virtual int getMeasureInterval() const = 0;
     virtual QVector<Data::LogPoint> getLogData() = 0;
     virtual int getStartDelay() const = 0;
+    virtual long getLogStartTime() = 0;
+    virtual long getLogEndTime() = 0;
 
     /**
      * @brief Setters for assigning values to variables.

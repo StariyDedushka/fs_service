@@ -1,9 +1,12 @@
 add_library(reports STATIC
-    exportcsv.cpp
-    exportcsv.h
+    exporttable.cpp
+    exporttable.h
     journal.cpp
     journal.h
-    databridge.h databridge.cpp
+    databridge.h
+    databridge.cpp
+
+
 )
 
 target_include_directories(reports

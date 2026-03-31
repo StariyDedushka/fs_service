@@ -1,6 +1,6 @@
 #include "applicationcontext.h"
 #include "exportdatafrombytes.h"
-#include "exportcsv.h"
+#include "exporttable.h"
 #include "logging.h"
 #include "applicationconfiguration.h"
 #include "viewmodels/tablemodelintervals.h"
@@ -21,7 +21,7 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     infoDispatcher   = std::make_unique<DeviceInfoDispatcher>(serialDispatcher.get());
     configPtr        = std::make_unique<ApplicationConfiguration>(infoDispatcher.get());
 
-    csvExporterPtr   = std::make_unique<ExportCSV>(infoDispatcher.get());
+    csvExporterPtr   = std::make_unique<ExportTable>();
     serial1xxPtr     = std::make_unique<Serial1xxManager>(info1xxPtr.get());
     serialSi3kPtr    = std::make_unique<SerialSi3kManager>(si3kInfoPtr.get());
     jsBridge         = std::make_unique<DataBridge>(this);
@@ -90,6 +90,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", infoDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", serialProxy.get());
+    qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "CsvGenerator", csvExporterPtr.get());
     qmlRegisterUncreatableType<IInfoStorage>("fs_service.Storage", 1, 0, "IInfoStorage", "Interface");
 
     setupDataBridge();
@@ -121,6 +122,8 @@ void ApplicationContext::initConnections() {
             });
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
+    connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
+            csvExporterPtr.get(), &ExportTable::onStorageChanged);
 
 
 }

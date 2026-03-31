@@ -88,7 +88,7 @@ void SerialSi3kManager::readTempRanges() {
     buf.reserve(TOTAL_BYTES);
 
     for (int i = 0; i < TOTAL_BYTES; i++) {
-        QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 100, 6000);
+        QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 80, 6000);
         if (response.isEmpty()) {
             Logger::logError("Failed to read temperature range byte " + std::to_string(i));
             return;
@@ -382,10 +382,10 @@ void SerialSi3kManager::initComPort() {
 bool SerialSi3kManager::auto_search_com_ports() {
     for (const QSerialPortInfo &p : QSerialPortInfo::availablePorts()) {
         serial->setPortName(p.portName());
-        Logger::logInfo("Found port " + serial->portName().toStdString());
+        // Logger::logInfo("Found port " + serial->portName().toStdString());
         if (serial->open(QIODevice::ReadWrite)) {
             if (askSerialPort()) {
-                qDebug() << "emitting deviceFound, thread:" << QThread::currentThread();
+                qDebug() << "Emitting deviceFound, thread:" << QThread::currentThread();
                 emit deviceFound("si3k");
                 QCoreApplication::sendPostedEvents();
                 QCoreApplication::processEvents();
@@ -409,7 +409,7 @@ bool SerialSi3kManager::auto_search_com_ports() {
 void SerialSi3kManager::manualPortConnect(){
   if (serial->open(QIODevice::ReadWrite)) {
       if(askSerialPort()){
-          Logger::logInfo("Succesfully connected to port " + getPortName().toStdString());
+          Logger::logInfo("Succesfully manually connected to port " + getPortName().toStdString());
           updateData();
         }
       else{

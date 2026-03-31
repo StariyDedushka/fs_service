@@ -1,16 +1,14 @@
 import QtQuick
 import QtQuick.Controls
+import fs_service.Reports
 
 Item {
     id: root
-    Rectangle {
-        anchors.fill: parent
-        color: "#d1ecf1"
-
-        Text {
-            anchors.centerIn: parent
-            text: "Отчеты"
-            font.pixelSize: 24
+    BouncyButton {
+        id: generateTableBtn
+        text: qsTr("Сгенерировать таблицу")
+        onClicked: {
+            CsvGenerator.generateTable()
         }
     }
 }

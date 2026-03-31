@@ -28,6 +28,8 @@ public:
     Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
     Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
     QVector<Data::LogPoint> getLogData() override { return logs; }
+    Q_INVOKABLE long getLogStartTime() override { return logStartTime; }
+    Q_INVOKABLE long getLogEndTime() override { return logEndTime; }
 
     /**
      * @brief Setters for assigning values to variables.

@@ -15,7 +15,7 @@
 #include <QThread>
 
 class ExportDataFromBytes;
-class ExportCSV;
+class ExportTable;
 class Journal;
 class ApplicationConfiguration;
 class DeviceInfoDispatcher;
@@ -45,7 +45,7 @@ public:
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
 
     ApplicationConfiguration *config()   const { return configPtr.get(); }
-    ExportCSV *csvExporter()             const { return csvExporterPtr.get(); }
+    ExportTable *csvExporter()             const { return csvExporterPtr.get(); }
     Logger *logger()                     const { return loggerPtr.get(); }
     ISerialManager *serial1xx()          const { return serial1xxPtr.get(); }
     ISerialManager *serialSi3k()         const { return serialSi3kPtr.get(); }
@@ -70,7 +70,7 @@ private:
     std::unique_ptr<InfoStorage1xx> info1xxPtr;
     std::unique_ptr<ApplicationConfiguration> configPtr;
     std::unique_ptr<Logger> loggerPtr;
-    std::unique_ptr<ExportCSV> csvExporterPtr;
+    std::unique_ptr<ExportTable> csvExporterPtr;
     std::unique_ptr<Serial1xxManager> serial1xxPtr;
     std::unique_ptr<SerialSi3kManager> serialSi3kPtr;
     std::unique_ptr<SerialManagerDispatcher> serialDispatcher;
