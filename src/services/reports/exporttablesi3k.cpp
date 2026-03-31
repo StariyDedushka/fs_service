@@ -1,11 +1,10 @@
-#include "exporttable.h"
+#include "exporttablesi3k.h"
 
-ExportTable::ExportTable(AbstractInfoStorage *storage, QObject *parent)
-    : QObject(parent)
-    , m_storage(storage) {
+ExportTableSi3k::ExportTableSi3k(AbstractInfoStorage *storage)
+    : m_storage(storage) {
 }
 
-void ExportTable::generateTable() {
+void ExportTableSi3k::generateTable() {
     QXlsx::Document xlsx;
 
     // --- Форматы ---
@@ -120,14 +119,14 @@ void ExportTable::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
 }
 
-void ExportTable::onStorageChanged(AbstractInfoStorage *storage) {
+void ExportTableSi3k::onStorageChanged(AbstractInfoStorage *storage) {
     if (m_storage != storage) {
         m_storage = storage;
         Logger::logInfo("Changed active storage in ExportTable");
     }
 }
 
-bool ExportTable::createFile() {
+bool ExportTableSi3k::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";
     Logger::logInfo("Set report path: " + m_defaultPath.toStdString());
     return true;

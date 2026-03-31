@@ -1,12 +1,15 @@
 add_library(reports STATIC
-    exporttable.cpp
-    exporttable.h
     journal.cpp
     journal.h
     databridge.h
     databridge.cpp
-
-
+    abstractexporttable.h
+    exporttable1xx.cpp
+    exporttable1xx.h
+    exporttable2xx.cpp
+    exporttable2xx.h
+    exporttablesi3k.cpp
+    exporttablesi3k.h
 )
 add_subdirectory(${CMAKE_SOURCE_DIR}/include/QXlsx-1.5.0/QXlsx
                  ${CMAKE_BINARY_DIR}/QXlsx)
