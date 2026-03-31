@@ -26,6 +26,7 @@ public slots:
 signals:
     void dataUpdated(const QVariantMap &data);
     void controlRangesUpdated(const QVariantMap &data);
+    void saveChartRequested();
 
 private:
     QVariantMap m_lastChartData;

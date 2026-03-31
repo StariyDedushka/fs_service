@@ -49,12 +49,18 @@ signals:
     void readingFinished();
     void failedToConnect();
 <<<<<<< HEAD
+<<<<<<< HEAD
     void measureIntervalReadFinished();
     void startDelayReadFinished();
 =======
     void connected();
     // void startDelayReadFinished();
     // void intervalReadFinished();
+>>>>>>> dev1
+=======
+    void connected();
+    void startDelayReadFinished();
+    void intervalReadFinished();
 >>>>>>> dev1
 
 protected:

@@ -23,13 +23,24 @@ qt_add_qml_module(ui
         qml/DisplayField.qml
 )
 
+qt_add_resources(ui "sound_resources"
+    PREFIX "/"
+    FILES
+        ../../resources/sounds/error.wav
+        ../../resources/sounds/success.wav
+        ../../resources/sounds/click1.wav
+        ../../resources/sounds/click2.wav
+)
+
 qt_add_resources(ui "chart_resources"
     PREFIX "/"
     FILES
         charts/page.html
         charts/scripts/temp_chart.js
-        charts/lib/chart.umd.js
+        charts/lib/chart.umd.min.js
         charts/lib/qwebchannel.js
+        charts/lib/html2canvas.min.js
+        charts/lib/jspdf.umd.min.js
 )
 
 qt_add_resources(ui "shader_resources"

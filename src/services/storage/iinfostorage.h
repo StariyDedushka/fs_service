@@ -29,10 +29,17 @@ public:
     virtual QByteArray getDeviceInfo() const = 0;
     virtual int getMeasureInterval() const = 0;
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
     virtual QVector<Data::LogPoint> getLogData() = 0;
 >>>>>>> dev1
     virtual int getStartDelay() const = 0;
+=======
+    virtual QVector<Data::LogPoint> getLogData() = 0;
+    virtual int getStartDelay() const = 0;
+    virtual long getLogStartTime() = 0;
+    virtual long getLogEndTime() = 0;
+>>>>>>> dev1
 
     /**
      * @brief Setters for assigning values to variables.
@@ -43,6 +50,7 @@ public:
     virtual void setModelDevice(const QString& deviceModel) = 0;
     virtual void setFwVersion(const QString& fw) = 0;
     virtual void setSn(const QString& sn) = 0;
+<<<<<<< HEAD
     virtual void setMeasureInterval(int interval) = 0;
     virtual void setStartDelay(int delay) = 0;
     Q_INVOKABLE virtual void setControlRangeLower(const QString& field, int limit) = 0;
@@ -54,6 +62,20 @@ public:
     Q_INVOKABLE virtual void setDateTimeNow() = 0;
     Q_INVOKABLE virtual void setMeasureInterval(int minutes) = 0;
     Q_INVOKABLE virtual void setStartDelay(int minutes) = 0;
+=======
+    virtual void setControlRangeLower(const QString& field, int limit) = 0;
+    virtual void setControlRangeUpper(const QString& field, int limit) = 0;
+    virtual void setDateTime(const QDateTime& dt) = 0;
+    virtual void setDateTime(const QString& dt) = 0;
+    virtual void setDate(const QString& date) = 0;
+    virtual void setTime(const QString& time) = 0;
+    virtual void setDateTimeNow() = 0;
+    virtual void setMeasureInterval(int minutes) = 0;
+    virtual void setStartDelay(int minutes) = 0;
+    virtual void setLogDataStart(double val) = 0;
+    virtual void setLogDataEnd(double val) = 0;
+    virtual void setLogTimePeriod(long start, long end) = 0;
+>>>>>>> dev1
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -68,6 +90,10 @@ public slots:
 protected:
     virtual void filterLogRecords(QVector<Data::LogPoint>& data) = 0;
     virtual void decimateLogToSize(QVector<Data::LogPoint>& data) = 0;
+<<<<<<< HEAD
+=======
+    virtual void cutLogData(QVector<Data::LogPoint>& data) = 0;
+>>>>>>> dev1
 
 signals:
     /**
@@ -99,6 +125,10 @@ signals:
     void startDelayChanged();
     void fwVersionChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
+<<<<<<< HEAD
+=======
+    void logsTimePeriodChanged();
+>>>>>>> dev1
 
 };
 

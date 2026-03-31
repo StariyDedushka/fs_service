@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls
+import QtMultimedia
 
 Rectangle {
-    id: control
+    id: root
     width: 45
     height: 45
     color: "transparent"
@@ -22,6 +23,12 @@ Rectangle {
         sourceSize.height: parent.height
     }
 
+    SoundEffect {
+        id: clickSound
+        source: "qrc:/resources/sounds/click1.wav"
+        volume: 0.8
+    }
+
     ShaderEffect {
         id: shader
         anchors.fill: icon
@@ -39,7 +46,11 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: control.clicked()
+        onClicked: {
+            root.clicked();
+            clickSound.play()
+        }
+
         hoverEnabled: true
         onEntered: {
             shader.targetColor = "#CCCCCC"

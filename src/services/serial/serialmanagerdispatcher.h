@@ -76,6 +76,10 @@ signals:
     void activeManagerChanged();
     void availableManagersChanged();
     void deviceFound(const QString& id);
+<<<<<<< HEAD
+=======
+    void failedToConnect();
+>>>>>>> dev1
 
 private:
     /**

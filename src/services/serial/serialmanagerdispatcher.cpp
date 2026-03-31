@@ -132,6 +132,7 @@ void SerialManagerDispatcher::downloadData() {
         }
 }
 
+<<<<<<< HEAD
 // void SerialManagerDispatcher::connectToDevice() {
 //     if (m_activeManager) return;
 
@@ -172,6 +173,13 @@ void SerialManagerDispatcher::connectToDevice() {
     if (m_activeManager || m_searching) return;
     m_searching = true;
 
+=======
+// в connectToDevice запускаем поиск в потоке первого менеджера
+void SerialManagerDispatcher::connectToDevice() {
+    if (m_activeManager || m_searching) return;
+    m_searching = true;
+
+>>>>>>> dev1
     // берём поток первого менеджера
     ISerialManager* first = m_managers.first();
     QThread* workerThread = first->thread();
@@ -212,6 +220,10 @@ void SerialManagerDispatcher::searchNextInWorkerThread() {
                 }, Qt::QueuedConnection);
             } else {
                 m_searching = false;
+<<<<<<< HEAD
+=======
+                emit failedToConnect();
+>>>>>>> dev1
             }
         }
     }, Qt::QueuedConnection);

@@ -31,10 +31,17 @@ public:
     QByteArray getDeviceInfo() const override { return deviceInfo; }
     int getMeasureInterval() const override { return measureTimeInterval; }
 <<<<<<< HEAD
+<<<<<<< HEAD
     int getStartDelay() const override { return startDelay; }
 =======
     int getStartDelay() const override { return measureStartDelay; }
     QVector<Data::LogPoint> getLogData() override { return logs; }
+>>>>>>> dev1
+=======
+    int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
+    Q_INVOKABLE long getLogStartTime() override { return logStartTime; }
+    Q_INVOKABLE long getLogEndTime() override { return logEndTime; }
 >>>>>>> dev1
 
     /**
@@ -54,11 +61,17 @@ public:
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
 <<<<<<< HEAD
+<<<<<<< HEAD
     Q_INVOKABLE void setMeasureInterval(int interval) override;
     Q_INVOKABLE void setStartDelay(int delay) override;
 =======
     Q_INVOKABLE void setMeasureInterval(int minutes) override;
     Q_INVOKABLE void setStartDelay(int minutes) override;
+>>>>>>> dev1
+=======
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
+    void setLogTimePeriod(long start, long end) override;
 >>>>>>> dev1
     /**
      * @brief setTimeZone
@@ -120,6 +133,12 @@ public slots:
 private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;
     void decimateLogToSize(QVector<Data::LogPoint>& data) override;
+<<<<<<< HEAD
+=======
+    void cutLogData(QVector<Data::LogPoint>& data) override;
+    void setLogDataStart(double val) override;
+    void setLogDataEnd(double val) override;
+>>>>>>> dev1
     bool controlSettings[9]{false};
     bool isInSensor = true;
     float temperature = 0.0;
@@ -139,12 +158,23 @@ private:
     uint utcTimezoneShift;
     int measureTimeInterval = 1;
 <<<<<<< HEAD
+<<<<<<< HEAD
     int startDelay = 15;
 =======
     int measureStartDelay = 15;
 >>>>>>> dev1
 
     QVector<Data::LogPoint> logs;
+=======
+    int measureStartDelay = 15;
+    long logStartTime;
+    long logEndTime;
+    double logDataStart = 0;
+    double logDataEnd = 1;
+
+    QVector<Data::LogPoint> logs;
+    QVector<Data::LogPoint> logsFiltered;
+>>>>>>> dev1
     QDate VerificationDate;
     QString ModelDevice;
     QString fwVersion;

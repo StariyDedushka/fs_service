@@ -26,12 +26,20 @@ public:
     QDateTime getDateTime() const override { return dateTime; }
     QByteArray getDeviceInfo() const override { return deviceInfo; }
 <<<<<<< HEAD
+<<<<<<< HEAD
     int getMeasureInterval() const override { return measureTimeInterval; }
     int getStartDelay() const override { return startDelay; }
 =======
     Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
     Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
     QVector<Data::LogPoint> getLogData() override { return logs; }
+>>>>>>> dev1
+=======
+    Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
+    Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
+    QVector<Data::LogPoint> getLogData() override { return logs; }
+    Q_INVOKABLE long getLogStartTime() override { return logStartTime; }
+    Q_INVOKABLE long getLogEndTime() override { return logEndTime; }
 >>>>>>> dev1
 
     /**
@@ -51,11 +59,19 @@ public:
     Q_INVOKABLE void setTime(const QString& time) override;
     Q_INVOKABLE void setDateTimeNow() override;
 <<<<<<< HEAD
+<<<<<<< HEAD
     Q_INVOKABLE void setMeasureInterval(int interval) override;
     Q_INVOKABLE void setStartDelay(int delay) override;
 =======
     Q_INVOKABLE void setMeasureInterval(int minutes) override;
     Q_INVOKABLE void setStartDelay(int minutes) override;
+>>>>>>> dev1
+=======
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
+    Q_INVOKABLE void setLogDataStart(double val) override;
+    Q_INVOKABLE void setLogDataEnd(double val) override;
+    Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
 >>>>>>> dev1
     /**
      * @brief setTimeZone
@@ -72,15 +88,29 @@ public slots:
 private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;
     void decimateLogToSize(QVector<Data::LogPoint>& data) override;
+<<<<<<< HEAD
+=======
+    void cutLogData(QVector<Data::LogPoint>& data) override;
+>>>>>>> dev1
     float temperature = 0.0;
     QMap<QString, std::pair<int, int>> currentRanges;
     uint utcTimezoneShift;
+    long logStartTime;
+    long logEndTime;
+    double logDataStart = 0;
+    double logDataEnd = 1;
 
     int measureTimeInterval = 1;
+<<<<<<< HEAD
 <<<<<<< HEAD
     int startDelay = 15;
 =======
     QVector<Data::LogPoint> logs;
+    int measureStartDelay = 15;
+>>>>>>> dev1
+=======
+    QVector<Data::LogPoint> logs;
+    QVector<Data::LogPoint> logsFiltered;
     int measureStartDelay = 15;
 >>>>>>> dev1
     QDate VerificationDate;

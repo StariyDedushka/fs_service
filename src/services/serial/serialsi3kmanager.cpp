@@ -17,6 +17,11 @@ SerialSi3kManager::SerialSi3kManager(IInfoStorage* storage)
 
 SerialSi3kManager::~SerialSi3kManager()
 {
+    if(serial->isOpen()) {
+        serial->clear();
+        serial->close();
+    }
+    QCoreApplication::processEvents();
     delete serial;
 };
 
@@ -27,12 +32,19 @@ void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
 
 void SerialSi3kManager::writeControlRange() {
     std::array<int16_t, 2> range {
+<<<<<<< HEAD
         static_cast<int16_t>(storage->getControlRangeLower("temperature")),
         static_cast<int16_t>(storage->getControlRangeUpper("temperature"))
+=======
+        // temp data is stored in decidegress celsius
+        static_cast<int16_t>(storage->getControlRangeLower("temperature") * 10),
+        static_cast<int16_t>(storage->getControlRangeUpper("temperature") * 10)
+>>>>>>> dev1
     };
 
     const auto* bytes = reinterpret_cast<const uint8_t*>(range.data());
 
+<<<<<<< HEAD
     for (int i = 0; i < 4; i++)
         sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + i));
 }
@@ -76,6 +88,34 @@ void SerialSi3kManager::readMeasureInterval() {
 void SerialSi3kManager::readStartDelay() {
     QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
     storage->setStartDelay(static_cast<uint8_t>(response[0]));
+=======
+    // 2 byte offset since the read function reads 2 bytes per value
+    for (int i = 0; i < 4; ++i) {
+        sendCommand(createCommand(8, bytes[i ^ 1], EEPROM_RANGES_SHIFT + 2 + i));
+    }
+}
+
+void SerialSi3kManager::readMeasureInterval() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
+    storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
+    emit intervalReadFinished();
+
+}
+
+void SerialSi3kManager::writeStartDelay() {
+    Logger::logInfo("=== writeStartDelay ENTERED ===");
+    Logger::logInfo(QString("Stack: called from writeAllSettings or elsewhere").toStdString());
+    quint32 delay = storage->getStartDelay();
+    uint8_t delayByte = delay & 0xFF;
+    sendCommand(createCommand(8, delayByte, EEPROM_DELAY_SHIFT));
+    Logger::logInfo("=== writeStartDelay SENT ===");
+}
+
+void SerialSi3kManager::readStartDelay() {
+    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
+    storage->setStartDelay(static_cast<uint8_t>(response[0]));
+    emit startDelayReadFinished();
+>>>>>>> dev1
 
 }
 
@@ -113,7 +153,7 @@ void SerialSi3kManager::readTempRanges() {
     buf.reserve(TOTAL_BYTES);
 
     for (int i = 0; i < TOTAL_BYTES; i++) {
-        QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 100, 6000);
+        QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 80, 6000);
         if (response.isEmpty()) {
             Logger::logError("Failed to read temperature range byte " + std::to_string(i));
             return;
@@ -182,7 +222,7 @@ void SerialSi3kManager::readInspections() {
 
 void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
-    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 100, 50000);
+    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 70, 30000);
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
@@ -271,7 +311,7 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
         Data::LogPoint record = decodeRecord(b0, b1);
         int total = qMax(1, (int)record.amount);
         for(int j = 0; j < total; j++) {
-            record.timestamp = start.toSecsSinceEpoch() + 60 * k;
+            record.timestamp = start.toSecsSinceEpoch() + 60 * k * storage->getMeasureInterval();
             out.push_back(record);
             ++k;
         }
@@ -407,10 +447,17 @@ void SerialSi3kManager::initComPort() {
 bool SerialSi3kManager::auto_search_com_ports() {
     for (const QSerialPortInfo &p : QSerialPortInfo::availablePorts()) {
         serial->setPortName(p.portName());
+<<<<<<< HEAD
         Logger::logInfo("Found port " + serial->portName().toStdString());
         if (serial->open(QIODevice::ReadWrite)) {
             if (askSerialPort()) {
                 qDebug() << "emitting deviceFound, thread:" << QThread::currentThread();
+=======
+        // Logger::logInfo("Found port " + serial->portName().toStdString());
+        if (serial->open(QIODevice::ReadWrite)) {
+            if (askSerialPort()) {
+                qDebug() << "Emitting deviceFound, thread:" << QThread::currentThread();
+>>>>>>> dev1
                 emit deviceFound("si3k");
                 QCoreApplication::sendPostedEvents();
                 QCoreApplication::processEvents();
@@ -422,6 +469,8 @@ bool SerialSi3kManager::auto_search_com_ports() {
         }
     }
     emit failedToConnect();
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
     Logger::logWarning("No devices in the system responded with a valid answer during COM search"
                        " or no valid ports were found");
     serial->close();
@@ -432,7 +481,7 @@ bool SerialSi3kManager::auto_search_com_ports() {
 void SerialSi3kManager::manualPortConnect(){
   if (serial->open(QIODevice::ReadWrite)) {
       if(askSerialPort()){
-          Logger::logInfo("Succesfully connected to port " + getPortName().toStdString());
+          Logger::logInfo("Succesfully manually connected to port " + getPortName().toStdString());
           updateData();
         }
       else{
@@ -442,25 +491,44 @@ void SerialSi3kManager::manualPortConnect(){
   Logger::logError("Chosen port is not open");
 };
 
-void SerialSi3kManager::closeSerialPort(){
-  if (serial->isOpen()){
-      Logger::logInfo(serial->portName().toStdString() + " was closed");
-      serial->close();
-      emit deviceDisconnected("si3k");
-      dataDownloaded = false;
+void SerialSi3kManager::closeSerialPort() {
+    if (serial->isOpen()) {
+        // Отключаем нотификацию о готовности чтения
+        disconnect(serial, &QSerialPort::readyRead, this, nullptr);
+        disconnect(serial, &QSerialPort::errorOccurred, this, nullptr);
+
+        // Очищаем буферы
+        serial->clear(QSerialPort::AllDirections);
+
+        // Закрываем порт
+        serial->close();
+
+        Logger::logInfo(serial->portName().toStdString() + " was closed");
+        emit deviceDisconnected("si3k");
+        dataDownloaded = false;
     }
-};
+}
 
 
-void SerialSi3kManager::readFwVersion(){
-    QByteArray fwVersionBytes;
-    for(int i = 0; i < 3; i++)
-        fwVersionBytes.push_back(sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i)));
-    int versionRaw = qFromLittleEndian<int>(reinterpret_cast<const uchar*>(fwVersionBytes.constData()));
-    QString version = QString::number(versionRaw);
-        storage->setFwVersion(version);
+void SerialSi3kManager::readFwVersion() {
+    QByteArray bytes;
+    for (int i = 0; i < 3; ++i) {
+        QByteArray b = sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i));
+        if (b.isEmpty()) {
+            Logger::logError("Failed to read FW version byte " + std::to_string(i));
+            return;
+        }
+        bytes.append(b);
+    }
+
+    QString version = QString("fsm-%1.%2.%3")
+                          .arg(static_cast<quint8>(bytes[0]), 2, 10, QChar('0'))
+                          .arg(static_cast<quint8>(bytes[1]), 2, 10, QChar('0'))
+                          .arg(static_cast<quint8>(bytes[2]), 2, 10, QChar('0'));
+
+    storage->setFwVersion(version);
     emit fwVersionReadFinished(version);
-    Logger::logInfo(QString("Firmware version read: %1").arg(version).toStdString());
+    Logger::logInfo(QString("Firmware version: %1").arg(version).toStdString());
 }
 
 void SerialSi3kManager::readSerialNumber(){
@@ -482,6 +550,7 @@ void SerialSi3kManager::readSerialNumber(){
 QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2) {
     QByteArray cmd_arr;
 <<<<<<< HEAD
+<<<<<<< HEAD
     cmd_arr.resize(9);
     cmd_arr[0] = 0xF0;
     cmd_arr[1] = 0x00;
@@ -496,6 +565,10 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
     cmd_arr.resize(7);  // Возвращаемся к 7 байтам, как в рабочем варианте
 
     // Явное приведение к unsigned char для гарантии
+=======
+    cmd_arr.resize(7);
+
+>>>>>>> dev1
     unsigned char byte_cmd = static_cast<unsigned char>(cmd & 0xFF);
     unsigned char byte_data1 = static_cast<unsigned char>(data_1 & 0xFF);
     unsigned char byte_data2 = static_cast<unsigned char>(data_2 & 0xFF);
@@ -510,6 +583,7 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
     // Контрольная сумма как в рабочем варианте
     unsigned char checksum = byte_cmd + byte_data1 + byte_data2;
     cmd_arr[6] = static_cast<char>(checksum);
+<<<<<<< HEAD
 
     // Логирование для сравнения
     Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
@@ -519,6 +593,17 @@ QByteArray SerialSi3kManager::createCommand(uint8_t cmd, uint8_t data_1, uint8_t
                         .arg(byte_data2).arg(byte_data2, 2, 16, QChar('0'))
                         .arg(checksum).arg(checksum, 2, 16, QChar('0'))
                         .toStdString());
+
+>>>>>>> dev1
+=======
+    // Логирование для сравнения
+    // Logger::logInfo(QString("cmd_arr hex: %1").arg(QString(cmd_arr.toHex())).toStdString());
+    // Logger::logInfo(QString("Values: cmd=%1 (0x%2), data1=%3 (0x%4), data2=%5 (0x%6), checksum=%7 (0x%8)")
+    //                     .arg(byte_cmd).arg(byte_cmd, 2, 16, QChar('0'))
+    //                     .arg(byte_data1).arg(byte_data1, 2, 16, QChar('0'))
+    //                     .arg(byte_data2).arg(byte_data2, 2, 16, QChar('0'))
+    //                     .arg(checksum).arg(checksum, 2, 16, QChar('0'))
+    //                     .toStdString());
 
 >>>>>>> dev1
     return cmd_arr;
@@ -536,6 +621,8 @@ void SerialSi3kManager::updateData(){
     readStartDelay();
 >>>>>>> dev1
     readTimezone();
+    readMeasureInterval();
+    readStartDelay();
     readTempRanges();
     readSerialNumber();
     readFwVersion();
@@ -644,6 +731,10 @@ void SerialSi3kManager::sendCommand(const QByteArray& command) {
     if (!serial->waitForBytesWritten(100)) {
         Logger::logWarning("Bytes written timeout (but data might be sent)");
     }
+<<<<<<< HEAD
+=======
+    QThread::msleep(30);
+>>>>>>> dev1
     Logger::logInfo(QString("Sent hex: %1").arg(QString(command.toHex(' '))).toStdString());
 }
 

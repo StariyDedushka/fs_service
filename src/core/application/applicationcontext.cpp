@@ -1,6 +1,6 @@
 #include "applicationcontext.h"
 #include "exportdatafrombytes.h"
-#include "exportcsv.h"
+#include "exporttable.h"
 #include "logging.h"
 #include "applicationconfiguration.h"
 #include "viewmodels/tablemodelintervals.h"
@@ -21,7 +21,7 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     infoDispatcher   = std::make_unique<DeviceInfoDispatcher>(serialDispatcher.get());
     configPtr        = std::make_unique<ApplicationConfiguration>(infoDispatcher.get());
 
-    csvExporterPtr   = std::make_unique<ExportCSV>(infoDispatcher.get());
+    csvExporterPtr   = std::make_unique<ExportTable>();
     serial1xxPtr     = std::make_unique<Serial1xxManager>(info1xxPtr.get());
     serialSi3kPtr    = std::make_unique<SerialSi3kManager>(si3kInfoPtr.get());
     jsBridge         = std::make_unique<DataBridge>(this);
@@ -53,8 +53,25 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
 }
 
 ApplicationContext::~ApplicationContext() {
+    // Отключаем все соединения с serialThread
+    disconnect(serialThread, nullptr, nullptr, nullptr);
+
+    // Выполняем очистку в потоке serialThread
+    if (serialThread->isRunning()) {
+        // Убедимся, что порты закрыты в их потоке
+        QMetaObject::invokeMethod(serial1xxPtr.get(), [this]() {
+            serial1xxPtr->closeSerialPort();
+        }, Qt::BlockingQueuedConnection);
+
+        QMetaObject::invokeMethod(serialSi3kPtr.get(), [this]() {
+            serialSi3kPtr->closeSerialPort();
+        }, Qt::BlockingQueuedConnection);
+    }
+
     serialThread->quit();
     serialThread->wait();
+    delete m_engine;
+    delete serialThread;
 }
 
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context) {
@@ -73,6 +90,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", infoDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", serialProxy.get());
+    qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "CsvGenerator", csvExporterPtr.get());
     qmlRegisterUncreatableType<IInfoStorage>("fs_service.Storage", 1, 0, "IInfoStorage", "Interface");
 
     setupDataBridge();
@@ -81,6 +99,11 @@ void ApplicationContext::initializeQmlTypes() {
 void ApplicationContext::initConnections() {
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::deviceFound);
+<<<<<<< HEAD
+=======
+    connect(serialDispatcher.get(), &SerialManagerDispatcher::failedToConnect,
+            serialProxy.get(), &SerialSignalProxy::failedToConnect);
+>>>>>>> dev1
 
     // Диапазоны с устройства → хранилища
     connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,
@@ -102,8 +125,13 @@ void ApplicationContext::initConnections() {
             });
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
+<<<<<<< HEAD
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
             jsBridge.get(), &DataBridge::onLogDataReady, Qt::QueuedConnection);
+=======
+    connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
+            csvExporterPtr.get(), &ExportTable::onStorageChanged);
+>>>>>>> dev1
 
 
 }

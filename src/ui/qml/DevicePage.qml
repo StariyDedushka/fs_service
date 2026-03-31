@@ -10,6 +10,7 @@ Item {
         id: mainRow
         anchors.top: parent.top
 <<<<<<< HEAD
+<<<<<<< HEAD
         spacing: 20
         anchors.margins: 30
 
@@ -88,6 +89,11 @@ Item {
         anchors.margins: 40
         spacing: 30
 >>>>>>> dev1
+=======
+        anchors.left: parent.left
+        anchors.margins: 40
+        spacing: 30
+>>>>>>> dev1
         Column {
             id: leftSide
             spacing: 20
@@ -159,6 +165,7 @@ Item {
             }
             }
 
+<<<<<<< HEAD
         }
         Column {
             id: controlsCol
@@ -203,6 +210,42 @@ Item {
                 }
             }
         }
+=======
+        }
+        Column {
+            id: controlsCol
+            spacing: 20
+            width: 450
+            LabeledField {
+                id: intervalField
+                labelText: qsTr("Интервал измерения, мин.")
+                fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
+                labelWidth: delayField.labelWidth
+            }
+            LabeledField {
+                id: delayField
+                labelWidth: 200
+                labelText: qsTr("Задержка, мин.")
+                fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
+            }
+            Column {
+                spacing: 20
+                padding: 40
+
+                SnapSlider {
+                    id: slider
+                    width: 400
+                    checkpoints: [2, 8, 15, 25, 30]
+                }
+                Text {
+                    id: label
+                    font.pixelSize: 18
+                    anchors.horizontalCenter: slider.horizontalCenter
+                    text: `${slider.from} - ${slider.to}`
+                }
+            }
+            }
+>>>>>>> dev1
 
         BouncyButton {
             id: sendChanges
@@ -210,6 +253,12 @@ Item {
             text: qsTr("Записать настройки")
             onClicked: {
                 DeviceInfo.storage.setDateTimeNow()
+<<<<<<< HEAD
+=======
+                DeviceInfo.storage.setMeasureInterval(intervalField.contents)
+                DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
+                DeviceInfo.storage.setStartDelay(delayField.contents)
+>>>>>>> dev1
                 SerialFactory.activeManager().writeAllSettings();
 
             }
@@ -217,3 +266,7 @@ Item {
 
     }
     }
+<<<<<<< HEAD
+=======
+}
+>>>>>>> dev1

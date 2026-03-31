@@ -1,7 +1,9 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtWebEngine
 import QtWebChannel
+import fs_service.Storage
 
 
 Item {
@@ -22,8 +24,8 @@ Item {
             interval: 300
             repeat: false
             onTriggered: {
-                appContext.dbManager.setDataStart(timeRange.fromValue)
-                appContext.dbManager.setDataEnd(timeRange.toValue)
+                DeviceInfo.activeStorage().setLogDataStart(timeRange.fromValue)
+                DeviceInfo.activeStorage().setLogDataEnd(timeRange.toValue)
                 console.log("time range from changed")
             }
 
@@ -57,10 +59,12 @@ Item {
 
             signal dataUpdated(var data)
             signal controlRangesUpdated(var ranges)
+            signal saveChartRequested()
 
             Component.onCompleted: {
                 appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
                 appContext.dataBridge.controlRangesUpdated.connect(dataBridgeWrapper.controlRangesUpdated)
+                appContext.dataBridge.saveChartRequested.connect(dataBridgeWrapper.saveChartRequested)
             }
         }
 
@@ -82,6 +86,16 @@ Item {
             onLoadingChanged: function(loadRequest) {
                 if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
                     console.log("Chart page loaded")
+                }
+            }
+            profile: WebEngineProfile {
+                onDownloadRequested: function(download) {
+                    const path = StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace("file://", "")
+                    console.log("Path:", path)
+                    download.downloadDirectory = path
+                    download.downloadFileName = "chart.pdf"
+                    download.accept()
+                    console.log("State after accept:", download.state)
                 }
             }
         }
@@ -123,6 +137,11 @@ Item {
                 id: check1
                 labelText: qsTr("checkbox 1")
                 labelWidth: 50
+            }
+            BouncyButton {
+                id: saveChartBtn
+                onClicked: dataBridgeWrapper.saveChartRequested()
+
             }
         }
     }
