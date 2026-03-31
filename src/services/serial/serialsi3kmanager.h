@@ -24,16 +24,16 @@
 #include "logging.h"
 #include "globaldefines.h"
 #include "data_structures.h"
-#include "iserialmanager.h"
-#include "iinfostorage.h"
+#include "abstractserialmanager.h"
+#include "abstractinfostorage.h"
 
-class SerialSi3kManager : public ISerialManager
+class SerialSi3kManager : public AbstractSerialManager
 {
   Q_OBJECT
 
 public:
 
-  SerialSi3kManager(IInfoStorage* storage);
+  SerialSi3kManager(AbstractInfoStorage* storage);
 
   ~SerialSi3kManager();
 
@@ -168,7 +168,7 @@ private:
 
   QSerialPort *serial;
   QByteArray responseBuffer; // Holds received data.
-  IInfoStorage *storage;
+  AbstractInfoStorage *storage;
   QTimer interPacketTimer;
   QTimer globalTimeoutTimer;
   QTimer readDelayTimer; // polls incoming data buffer to lower CPU load

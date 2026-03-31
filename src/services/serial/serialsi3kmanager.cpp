@@ -4,7 +4,7 @@
 #include <QtEndian>
 
 
-SerialSi3kManager::SerialSi3kManager(IInfoStorage* storage)
+SerialSi3kManager::SerialSi3kManager(AbstractInfoStorage* storage)
     : serial(new QSerialPort(this))
     , storage(storage)
 {
@@ -163,8 +163,8 @@ void SerialSi3kManager::readLogs() {
         return;
     }
 
-    dumpLogs(decodeLogOffset(logBuffer, 1));
-    dumpLogsBinary(logBuffer);
+    // dumpLogs(decodeLogOffset(logBuffer, 1));
+    // dumpLogsBinary(logBuffer);
 
     emit logDataReady(decodeLogOffset(logBuffer, 1));
     emit logsReadFinished();

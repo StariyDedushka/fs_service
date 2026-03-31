@@ -176,11 +176,11 @@ function updateControlRanges(ranges) {
 
 var saveAsPdf = () => {
     console.log('saveAsPdf called');
-
-    html2canvas(document.getElementById("myChart"))
+    const dpi = 150;
+    html2canvas(document.getElementById("myChart"), { scale: dpi / 96 })
         .then(function(renderedCanvas) {
             console.log('html2canvas done');
-            const { jsPDF } = window.jspdf;  // вот это
+            const { jsPDF } = window.jspdf;
             var img = renderedCanvas.toDataURL('image/png');
             var doc = new jsPDF();
             doc.addImage(img, 'PNG', 10, 10, 190, 110);

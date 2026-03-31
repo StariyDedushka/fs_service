@@ -137,7 +137,7 @@ void InfoStorage1xx::setControlRange(const QString& field, int min, int max) {
 }
 
 void InfoStorage1xx::setControlSettings(bool* array){
-    for(uint8_t it = 1;it <= 9;++it)
+    for(uint8_t it = 1;it < 9;++it)
         controlSettings[it] = array[it];
 };
 

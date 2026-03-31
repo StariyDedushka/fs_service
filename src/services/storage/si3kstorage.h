@@ -1,10 +1,10 @@
 #ifndef SI3KINFOSTORAGE_H
 #define SI3KINFOSTORAGE_H
 
-#include "iinfostorage.h"
+#include "abstractinfostorage.h"
 #include "logging.h"
 
-class Si3kInfoStorage: public IInfoStorage
+class Si3kInfoStorage: public AbstractInfoStorage
 {
     Q_OBJECT
     QML_ELEMENT

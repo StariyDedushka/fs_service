@@ -1,6 +1,6 @@
 
-#ifndef IINFOSTORAGE_H
-#define IINFOSTORAGE_H
+#ifndef ABSTRACTINFOSTORAGE_H
+#define ABSTRACTINFOSTORAGE_H
 
 #include <QByteArray>
 #include <QDateTime>
@@ -13,7 +13,7 @@
 #include "data_structures.h"
 #include "logging.h"
 
-class IInfoStorage: public QObject
+class AbstractInfoStorage: public QObject
 {
     Q_OBJECT
 

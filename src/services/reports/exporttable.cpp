@@ -1,126 +1,127 @@
 #include "exporttable.h"
-#include <QDateTime>
-#include <QDir>
 
-ExportTable::ExportTable(IInfoStorage *storage, QObject *parent)
+ExportTable::ExportTable(AbstractInfoStorage *storage, QObject *parent)
     : QObject(parent)
     , m_storage(storage) {
 }
 
 void ExportTable::generateTable() {
-    if (!createFile()) {
-        Logger::logError("Failed to create file");
-        return;
-    }
+    QXlsx::Document xlsx;
 
-    if (!m_out) {
-        Logger::logError("Failed to create file stream");
-        return;
-    }
+    // --- Форматы ---
+    QXlsx::Format fmtTitle;
+    fmtTitle.setFontBold(true);
+    fmtTitle.setFontSize(14);
+    fmtTitle.setPatternBackgroundColor(QColor(210, 210, 210));
+    fmtTitle.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    fmtTitle.setVerticalAlignment(QXlsx::Format::AlignVCenter);
+    fmtTitle.setBorderStyle(QXlsx::Format::BorderThin);
 
-    (*m_out) << "<html>\n"
-             << "<head>\n"
-             << "<meta charset=\"UTF-8\">\n"
-             << "<style>\n"
-             << "  table { \n"
-             << "    border-collapse: collapse; \n"
-             << "    table-layout: fixed; \n"
-             << "    width: 100%; \n"
-             << "  }\n"
-             << "  td, th { \n"
-             << "    border: 1px solid #000; \n"
-             << "    padding: 8px; \n"
-             << "    overflow: hidden; \n"
-             << "    text-overflow: ellipsis;\n"
-             << "  }\n"
-             << "  th { \n"
-             << "    background-color: #f2f2f2; \n"
-             << "    font-weight: bold; \n"
-             << "  }\n"
-             << "  .title { \n"
-             << "    background-color: #e6e6e6; \n"
-             << "    text-align: center; \n"
-             << "    font-size: 14pt; \n"
-             << "    font-weight: bold; \n"
-             << "  }\n"
-             << "  .label { \n"
-             << "    font-weight: bold; \n"
-             << "    background-color: #f9f9f9; \n"
-             << "  }\n"
-             << "  .col-date { width: 350px; }\n"
-             << "  .col-temp { width: 80px; }\n"
-             << "  .col-violation { width: 100px; }\n"
-             << "  .col-control { width: 80px; }\n"
-             << "</style>\n"
-             << "</head>\n"
-             << "<body>\n"
-             << "<table border=\"1\">\n"
-             << "  <colgroup>\n"
-             << "    <col class=\"col-date\">\n"
-             << "    <col class=\"col-temp\">\n"
-             << "    <col class=\"col-violation\">\n"
-             << "    <col class=\"col-control\">\n"
-             << "  </colgroup>\n";
+    QXlsx::Format fmtLabel;
+    fmtLabel.setFontBold(true);
+    fmtLabel.setFontSize(12);
+    fmtLabel.setPatternBackgroundColor(QColor(225, 225, 225));
+    fmtLabel.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    fmtLabel.setBorderStyle(QXlsx::Format::BorderThin);
+
+    QXlsx::Format fmtHeader;
+    fmtHeader.setFontBold(true);
+    fmtHeader.setFontSize(12);
+    fmtHeader.setPatternBackgroundColor(QColor(225, 225, 225));
+    fmtHeader.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    fmtHeader.setBorderStyle(QXlsx::Format::BorderThin);
+
+    QXlsx::Format fmtCell;
+    fmtCell.setBorderStyle(QXlsx::Format::BorderThin);
+    fmtCell.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    fmtCell.setFontSize(12);
+    fmtCell.setPatternBackgroundColor(QColor(225, 225, 225));
+
+    QXlsx::Format fmtCellOdd;
+    fmtCellOdd.setFontSize(12);
+    fmtCellOdd.setBorderStyle(QXlsx::Format::BorderThin);
+    fmtCellOdd.setPatternBackgroundColor(QColor(255, 255, 255));
+    fmtCellOdd.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+
+    QXlsx::Format fmtCellEven;
+    fmtCellEven.setFontSize(12);
+    fmtCellEven.setBorderStyle(QXlsx::Format::BorderThin);
+    fmtCellEven.setPatternBackgroundColor(QColor(235, 235, 235));
+    fmtCellEven.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+
+    // --- Ширина колонок ---
+    xlsx.setColumnWidth(1, 22); // Дата/время
+    xlsx.setColumnWidth(2, 12); // T,°C
+    xlsx.setColumnWidth(3, 14); // Нарушение
+    xlsx.setColumnWidth(4, 12); // Контроль
+
+    int row = 1;
 
     // Строка 1: Заголовок
-    (*m_out) << "  <tr>\n"
-             << "    <td colspan=\"4\" class=\"title\">ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К</td>\n"
-             << "  </tr>\n";
+    xlsx.mergeCells(QXlsx::CellRange(row, 1, row, 4), fmtTitle);
+    xlsx.write(row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", fmtTitle);
+    ++row;
 
     // Строка 2: Серийный номер
-    (*m_out) << "  <tr>\n"
-             << "    <td class=\"label\">Серийный №</td>\n"
-             << "    <td colspan=\"3\" align=\"left\">" << m_storage->getSn() << "</td>\n"
-             << "  </tr>\n";
+    xlsx.write(row, 1, "Серийный №", fmtLabel);
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.write(row, 2, m_storage->getSn(), fmtCell);
+    ++row;
 
     // Строка 3: Период
-    (*m_out) << "  <tr>\n"
-             << "    <td class=\"label\">Промежуток</td>\n"
-             << "    <td colspan=\"3\">c "
-             << QDateTime::fromSecsSinceEpoch(m_storage->getLogStartTime()).toString("dd.MM.yy hh:mm")
-             << " по " << QDateTime::fromSecsSinceEpoch(m_storage->getLogEndTime()).toString("dd.MM.yy hh:mm")
-             << "</td>\n"
-             << "  </tr>\n";
+    xlsx.write(row, 1, "Промежуток", fmtLabel);
+    const QString period = "с " +
+                           QDateTime::fromSecsSinceEpoch(m_storage->getLogStartTime()).toString("dd.MM.yy hh:mm") +
+                           " по " +
+                           QDateTime::fromSecsSinceEpoch(m_storage->getLogEndTime()).toString("dd.MM.yy hh:mm");
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.write(row, 2, period, fmtCell);
+    ++row;
 
     // Строка 4: Заголовки колонок
-    (*m_out) << "  <tr bgcolor=\"#F2F2F2\">\n"
-             << "    <th class=\"col-date\">Дата/время</th>\n"
-             << "    <th class=\"col-temp\">T,°С</th>\n"
-             << "    <th class=\"col-violation\">Нарушение</th>\n"
-             << "    <th class=\"col-control\">Контроль</th>\n"
-             << "  </tr>\n";
+    xlsx.write(row, 1, "Дата/время",  fmtHeader);
+    xlsx.write(row, 2, "T,°С",        fmtHeader);
+    xlsx.write(row, 3, "Нарушение",   fmtHeader);
+    xlsx.write(row, 4, "Контроль",    fmtHeader);
+    ++row;
 
-    // Строка 5: Интервал контроля
-    (*m_out) << "  <tr>\n"
-             << "    <td class=\"label\">Норма</td>\n"
-             << "    <td colspan=\"3\">c "
-             << QString::number(m_storage->getControlRangeLower("temperature"), 'f', 1)
-             << " до " << QString::number(m_storage->getControlRangeUpper("temperature"), 'f', 1)
-             << "</td>\n"
-             << "  </tr>\n";
+    // Строка 5: Норма
+    xlsx.write(row, 1, "Норма", fmtLabel);
+    const QString norm = "с " +
+                         QString::number(m_storage->getControlRangeLower("temperature"), 'f', 1) +
+                         " до " +
+                         QString::number(m_storage->getControlRangeUpper("temperature"), 'f', 1);
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.write(row, 2, norm, fmtCell);
+    ++row;
 
     // Строки с данными
-    for (auto& entry : m_storage->getLogData()) {
-        (*m_out) << "  <tr>\n"
-                 << "    <td align=\"center\">" << QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm") << "</td>\n"
-                 << "    <td align=\"center\">" << QString::number(entry.tempC, 'f', 1) << "</td>\n"
-                 << "    <td align=\"center\">" << (entry.outofbounds ? "Да" : "Нет") << "</td>\n"
-                 << "    <td align=\"center\">Да</td>\n"
-                 << "  </tr>\n";
+    for (const auto& entry : m_storage->getLogData()) {
+        xlsx.write(row, 1,
+                   QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
+                   row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        xlsx.write(row, 2,
+                   QString::number(entry.tempC, 'f', 1),
+                   row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        xlsx.write(row, 3,
+                   entry.outofbounds ? "Да" : "Нет",
+                   row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        xlsx.write(row, 4,
+                   "Да",
+                   row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        ++row;
     }
 
-    (*m_out) << "</table>\n"
-             << "</body>\n"
-             << "</html>";
-
-    m_out->flush();
-    m_file.close();
+    if (!xlsx.saveAs(m_defaultPath)) {
+        Logger::logError("Failed to save xlsx: " + m_defaultPath.toStdString());
+        return;
+    }
 
     Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
 }
 
-void ExportTable::onStorageChanged(IInfoStorage *storage) {
-    if(m_storage != storage) {
+void ExportTable::onStorageChanged(AbstractInfoStorage *storage) {
+    if (m_storage != storage) {
         m_storage = storage;
         Logger::logInfo("Changed active storage in ExportTable");
     }
@@ -128,17 +129,6 @@ void ExportTable::onStorageChanged(IInfoStorage *storage) {
 
 bool ExportTable::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";
-
-    m_file.setFileName(m_defaultPath);
-
-    if(!m_file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        Logger::logError("Couldn't create a file for writing: " + m_defaultPath.toStdString());
-        return false;
-    }
-
-    m_out = std::make_unique<QTextStream>(&m_file);
-    m_file.write("\xEF\xBB\xBF");
-
-    Logger::logInfo("Opened a file for writing: " + m_defaultPath.toStdString());
+    Logger::logInfo("Set report path: " + m_defaultPath.toStdString());
     return true;
 }

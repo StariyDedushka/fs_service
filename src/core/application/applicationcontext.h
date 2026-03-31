@@ -7,8 +7,8 @@
 #include <QtWebChannel/QWebChannel>
 #include "serialsi3kmanager.h"
 #include "serial1xxmanager.h"
-#include "iserialmanager.h"
-#include "iinfostorage.h"
+#include "abstractserialmanager.h"
+#include "abstractinfostorage.h"
 #include "si3kstorage.h"
 #include "1xxstorage.h"
 #include "databridge.h"
@@ -32,10 +32,10 @@ class ApplicationContext : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(ISerialManager* serialSi3kMgr READ serialSi3k CONSTANT FINAL)
-    Q_PROPERTY(ISerialManager* serial1xxMgr READ serial1xx CONSTANT FINAL)
-    Q_PROPERTY(IInfoStorage* si3kInfo READ infoSi3k CONSTANT FINAL)
-    Q_PROPERTY(IInfoStorage* info1xx READ info1xx CONSTANT FINAL)
+    Q_PROPERTY(AbstractSerialManager* serialSi3kMgr READ serialSi3k CONSTANT FINAL)
+    Q_PROPERTY(AbstractSerialManager* serial1xxMgr READ serial1xx CONSTANT FINAL)
+    Q_PROPERTY(AbstractInfoStorage* si3kInfo READ infoSi3k CONSTANT FINAL)
+    Q_PROPERTY(AbstractInfoStorage* info1xx READ info1xx CONSTANT FINAL)
     Q_PROPERTY(DataBridge* dataBridge READ dataBridge CONSTANT FINAL)
 
 public:
@@ -47,10 +47,10 @@ public:
     ApplicationConfiguration *config()   const { return configPtr.get(); }
     ExportTable *csvExporter()             const { return csvExporterPtr.get(); }
     Logger *logger()                     const { return loggerPtr.get(); }
-    ISerialManager *serial1xx()          const { return serial1xxPtr.get(); }
-    ISerialManager *serialSi3k()         const { return serialSi3kPtr.get(); }
-    IInfoStorage *infoSi3k()             const { return si3kInfoPtr.get(); }
-    IInfoStorage *info1xx()              const  { return info1xxPtr.get(); }
+    AbstractSerialManager *serial1xx()          const { return serial1xxPtr.get(); }
+    AbstractSerialManager *serialSi3k()         const { return serialSi3kPtr.get(); }
+    AbstractInfoStorage *infoSi3k()             const { return si3kInfoPtr.get(); }
+    AbstractInfoStorage *info1xx()              const  { return info1xxPtr.get(); }
     DataBridge *dataBridge()             const { return jsBridge.get(); }
     QWebChannel *webChannel()                  { return &webCh; }
     DaemonCore *daemonCore()             const { return daemonPtr.get(); }

@@ -91,7 +91,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialFactory", serialDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", serialProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "CsvGenerator", csvExporterPtr.get());
-    qmlRegisterUncreatableType<IInfoStorage>("fs_service.Storage", 1, 0, "IInfoStorage", "Interface");
+    qmlRegisterUncreatableType<AbstractInfoStorage>("fs_service.Storage", 1, 0, "AbstractInfoStorage", "Interface");
 
     setupDataBridge();
 }
@@ -104,15 +104,15 @@ void ApplicationContext::initConnections() {
 
     // Диапазоны с устройства → хранилища
     connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,
-            si3kInfoPtr.get(), &IInfoStorage::setControlRange, Qt::QueuedConnection);
+            si3kInfoPtr.get(), &AbstractInfoStorage::setControlRange, Qt::QueuedConnection);
+    connect(serialSi3kPtr.get(), &SerialSi3kManager::controlRangeReadFinished,
+            jsBridge.get(), &DataBridge::onControlRangeReady, Qt::QueuedConnection);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::snReadFinished,
-            si3kInfoPtr.get(), &IInfoStorage::setSn, Qt::QueuedConnection);
+            si3kInfoPtr.get(), &AbstractInfoStorage::setSn, Qt::QueuedConnection);
     connect(serialSi3kPtr.get(), &SerialSi3kManager::logDataReady,
-            si3kInfoPtr.get(), &IInfoStorage::setLogData);
-    connect(si3kInfoPtr.get(), &IInfoStorage::logsDataChanged,
+            si3kInfoPtr.get(), &AbstractInfoStorage::setLogData);
+    connect(si3kInfoPtr.get(), &AbstractInfoStorage::logsDataChanged,
             jsBridge.get(), &DataBridge::onLogDataReady);
-    connect(si3kInfoPtr.get(), &IInfoStorage::controlRangesChanged,
-            jsBridge.get(), &DataBridge::onControlRangeReady);
 
     // Смена активного хранилища
     connect(serialDispatcher.get(), &SerialManagerDispatcher::activeManagerChanged,

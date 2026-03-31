@@ -4,7 +4,7 @@
 #include <QObject>
 #include <QtQmlIntegration/qqmlintegration.h>
 
-class ISerialManager : public QObject
+class AbstractSerialManager : public QObject
 {
   Q_OBJECT
   QML_INTERFACE
