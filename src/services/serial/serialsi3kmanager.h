@@ -109,14 +109,10 @@ public slots:
   void manualPortConnect() override; // Manually connects to a specified port.
   Q_INVOKABLE void closeSerialPort() override; // Closes the current serial port connection.
 
-  // Setters:
-  void setHighBaudRate(); // Sets the baud rate to a high value(230000baud) on both sides.
-
   // Other public slots:
   void writeDateTime() override; // Writes date and time to the device.
   void readDateTimeFromDevice() override;  // Reads date and time from the device.
   void readFwVersion() override;
-  void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);
   bool askSerialPort() override; // Device confirm.
   void updateData() override;
@@ -129,26 +125,11 @@ public slots:
 
 private slots:
   void readSerialNumber() override; // Reads the serial number of the device.
-
   void statusUpdate(const bool &status); // Updates the connection status.
-  void readFlashAddr(const uint8_t cmd, const uint8_t lng, const uint8_t addr, const int byteCount); // Reads data from eeprom memory.
-  void writeToFlashByte(const uint8_t address, const int8_t byte); // Writes a byte to eeprom memory.
   void handlePortError(QSerialPort::SerialPortError error);
 
-signals:
-    void dataReady();
-    void logDataReady(QVector<Data::LogPoint> data);
-    void logsReadStarted();
-    void deviceFound(const QString& name);
-    void deviceDisconnected(const QString& name);
-    void failedToConnect();
-
 private:
-  uint8_t BcdToByte(uint8_t Value); // Converts BCD to byte format.
-  uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
-  uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
   std::pair<QDateTime, QDateTime> readLogStartEndTime();
-  void resetSpeed() override; // Resets the speed settings.
   bool isConnected; // Indicates the connection status of the serial port.
   void dumpLogs(const QVector<Data::LogPoint>& data);
   void dumpLogsBinary(const QByteArray& data);
@@ -172,7 +153,6 @@ private:
   QTimer interPacketTimer;
   QTimer globalTimeoutTimer;
   QTimer readDelayTimer; // polls incoming data buffer to lower CPU load
-  QEventLoop *activeLoop = nullptr;
   QMutex mutex;
   uint8_t repeatTimes = 0;
   bool waitingForResponse = false;

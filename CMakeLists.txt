@@ -8,7 +8,7 @@ set(CMAKE_AUTORCC ON)
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Qml Core PrintSupport SerialPort Gui WebEngineQuick WebChannel Sql GuiPrivate)
+find_package(Qt6 6.11 REQUIRED COMPONENTS Quick Qml Core PrintSupport SerialPort Gui WebEngineQuick WebChannel Sql GuiPrivate)
 
 add_subdirectory(src/utils)
 add_subdirectory(src/core)
@@ -17,7 +17,7 @@ add_subdirectory(src/services/serial)
 add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 
-qt_standard_project_setup(REQUIRES 6.10)
+qt_standard_project_setup(REQUIRES 6.11)
 add_subdirectory(src/ui)
 
 # Создаем исполняемый файл

@@ -127,7 +127,7 @@ Item {
                 DeviceInfo.storage.setMeasureInterval(intervalField.contents)
                 DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
                 DeviceInfo.storage.setStartDelay(delayField.contents)
-                SerialFactory.activeManager().writeAllSettings();
+                SerialDispatcher.activeManager().writeAllSettings();
 
             }
         }

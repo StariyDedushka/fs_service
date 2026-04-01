@@ -10,6 +10,8 @@ add_library(reports STATIC
     exporttable2xx.h
     exporttablesi3k.cpp
     exporttablesi3k.h
+    exportdispatcher.cpp
+    exportdispatcher.h
 )
 add_subdirectory(${CMAKE_SOURCE_DIR}/include/QXlsx-1.5.0/QXlsx
                  ${CMAKE_BINARY_DIR}/QXlsx)

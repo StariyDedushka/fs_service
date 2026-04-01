@@ -193,7 +193,7 @@ Item {
                             root.dataReceived = false
                             btnState = true
                             loadingPopup.open()
-                            SerialFactory.downloadData()
+                            SerialDispatcher.downloadData()
                     }
                 }
                     Connections {
@@ -247,7 +247,7 @@ Item {
                     }
 
                     onClicked: {
-                        SerialFactory.connectToDevice()
+                        SerialDispatcher.connectToDevice()
                     }
                     Connections {
                         target: SerialProxy

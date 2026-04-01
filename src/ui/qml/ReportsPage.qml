@@ -8,7 +8,7 @@ Item {
         id: generateTableBtn
         text: qsTr("Сгенерировать таблицу")
         onClicked: {
-            CsvGenerator.generateTable()
+            TableExportDispatcher.activeExporter().generateTable()
         }
     }
 }

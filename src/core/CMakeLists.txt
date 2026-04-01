@@ -42,7 +42,7 @@ target_link_libraries(core
 
 # Для Windows/Mingw
 if(MINGW OR WIN32)
-    target_link_libraries(utility PRIVATE ws2_32)
+    target_link_libraries(core PRIVATE ws2_32)
 endif()
 
 
