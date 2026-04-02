@@ -15,7 +15,6 @@ void SerialManagerDispatcher::registerManager(const QString& managerId, Abstract
         m_managers[managerId] = manager;
         emit managerRegistered(managerId);
         emit availableManagersChanged();
-
     }
 }
 

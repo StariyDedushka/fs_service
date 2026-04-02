@@ -37,6 +37,7 @@ Window {
             CustomTabButton {
                 btnTextContent: qsTr("Отчеты")
                 onClicked: loadPage(2)
+                enabled: mainPage.dataReceived
             }
 
             CustomTabButton {

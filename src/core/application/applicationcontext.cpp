@@ -13,12 +13,12 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     : QObject(parent)
     , daemonMode(daemonMode)
 {
-    logger        = std::make_unique<Logger>();
-    si3kInfo      = std::make_unique<Si3kInfoStorage>();
-    info1xx       = std::make_unique<InfoStorage1xx>();
+    logger        	 = std::make_unique<Logger>();
+    si3kInfo      	 = std::make_unique<Si3kInfoStorage>();
+    info1xx       	 = std::make_unique<InfoStorage1xx>();
     serialDispatcher = std::make_unique<SerialManagerDispatcher>();
     infoDispatcher   = std::make_unique<DeviceInfoDispatcher>(serialDispatcher.get());
-    config        = std::make_unique<ApplicationConfiguration>(infoDispatcher.get());
+    config        	 = std::make_unique<ApplicationConfiguration>(infoDispatcher.get());
 
     exportTable1xx   = std::make_unique<ExportTable1xx>();
     exportTable2xx   = std::make_unique<ExportTable2xx>();
@@ -109,14 +109,22 @@ void ApplicationContext::initConnections() {
     connect(serialDispatcher.get(), &SerialManagerDispatcher::failedToConnect,
             serialProxy.get(), &SerialSignalProxy::failedToConnect);
 
+    // connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
+    //         exportDispatcher.get(), &ExportDispatcher::onActiveStorageChanged);
     // Диапазоны с устройства → хранилища
+    for (const auto& exporterId : exportDispatcher->availableExporters()) {
+        AbstractExportTable *exporter = exportDispatcher->getExporter(exporterId);
+        connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
+                exporter, &AbstractExportTable::onStorageChanged);
+    }
+
     if(!serialDispatcher->availableManagers().isEmpty()) {
         for(const auto& managerId : serialDispatcher->availableManagers()) {
             const auto manager = serialDispatcher->getManager(managerId);
             const auto infoStorage = infoDispatcher->getStorage(managerId);
 
             connect(manager, 		&AbstractSerialManager::controlRangeReadFinished,
-                    jsBridge.get(), 	&DataBridge::onControlRangeReady, Qt::QueuedConnection);
+                    jsBridge.get(),	&DataBridge::onControlRangeReady, Qt::QueuedConnection);
             connect(manager,		&AbstractSerialManager::controlRangeReadFinished,
                     infoStorage, 	&AbstractInfoStorage::setControlRange, Qt::QueuedConnection);
             connect(manager, 		&AbstractSerialManager::snReadFinished,
@@ -134,14 +142,10 @@ void ApplicationContext::initConnections() {
             this, [this]() {
                 infoDispatcher->setActiveStorage(serialDispatcher->activeManagerType());
                 exportDispatcher->setActiveExporter(serialDispatcher->activeManagerType());
-                exportDispatcher->setActiveStorage(infoDispatcher->getStorage(serialDispatcher->activeManagerType()));
                 serialProxy->connectTo(serialDispatcher->activeManager());
             });
     connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
             serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
-    // connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
-    //         .get(), &ExportTable::onStorageChanged);
-
 
 }
 

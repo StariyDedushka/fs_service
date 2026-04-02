@@ -4,7 +4,7 @@ import QtQuick.Controls
 TabButton {
     id: root
     width: (font.pixelSize * 0.85) * btnTextContent.length + 20
-    height: 46
+    height: 50
     required property string btnTextContent
     checkable: true
 
@@ -38,7 +38,7 @@ TabButton {
             if(checked)
                 return "#E2E2E2"
             if(!enabled)
-                return "#BBBBBB"
+                return "#CCCCCC"
             if(!checked && enabled)
                 return "#DDDDDD"
         }

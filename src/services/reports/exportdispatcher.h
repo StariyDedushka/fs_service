@@ -59,9 +59,7 @@ public:
      */
     Q_INVOKABLE QString activeExporterType() const;
 
-
-public slots:
-    void setActiveStorage(AbstractInfoStorage *storage);
+    // void onActiveStorageChanged(AbstractInfoStorage *storage);
 
 
 signals:
@@ -69,15 +67,13 @@ signals:
     void exporterUnregistered(const QString& exporterId);
     void activeExporterChanged();
     void availableExportersChanged();
+    void activeStorageChanged(AbstractInfoStorage *storage);
 
 private:
 
     QMap<QString, AbstractExportTable*> m_exporters;
     QString m_activeExporterId;
     AbstractExportTable* m_activeExporter = nullptr;
-    AbstractInfoStorage* m_activeStorage = nullptr;
-    QStringList m_pendingIds;
-    bool m_searching = false;
 };
 
 #endif

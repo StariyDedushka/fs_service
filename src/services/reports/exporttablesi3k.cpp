@@ -122,7 +122,7 @@ void ExportTableSi3k::generateTable() {
 void ExportTableSi3k::onStorageChanged(AbstractInfoStorage *storage) {
     if (m_storage != storage) {
         m_storage = storage;
-        Logger::logInfo("Changed active storage in ExportTable");
+        Logger::logInfo("Changed active storage in ExportTableSi3k");
     }
 }
 

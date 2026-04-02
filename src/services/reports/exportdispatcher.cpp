@@ -5,6 +5,11 @@ ExportDispatcher::ExportDispatcher(QObject* parent)
 {
 }
 
+// void ExportDispatcher::onActiveStorageChanged(AbstractInfoStorage *storage) {
+//     emit activeStorageChanged(storage);
+//     Logger::logInfo("ExportDispatcher emits an activeStorageChanged() signal");
+// }
+
 void ExportDispatcher::registerExporter(const QString& exporterId, AbstractExportTable* exporter)
 {
     if (!exporter || exporterId.isEmpty()) {
@@ -17,6 +22,12 @@ void ExportDispatcher::registerExporter(const QString& exporterId, AbstractExpor
         emit availableExportersChanged();
 
     }
+    // if(connect(this, &ExportDispatcher::activeStorageChanged,
+    //             exporter, &AbstractExportTable::onStorageChanged)) {
+    //     Logger::logInfo("Succesfully connected the exporter dispatcher to a registed exporter");
+    // } else {
+    //     Logger::logError("Couldn't connect the exporter dispatcher to a registered exporter");
+    // }
 }
 
 void ExportDispatcher::unregisterExporter(const QString& exporterId)
@@ -73,11 +84,6 @@ QStringList ExportDispatcher::availableExporters() const
 AbstractExportTable* ExportDispatcher::activeExporter() const
 {
     return m_activeExporter;
-}
-
-void ExportDispatcher::setActiveStorage(AbstractInfoStorage *storage) {
-    m_activeStorage = storage;
-    Logger::logInfo("Set a new active storage on ExportDispatcher");
 }
 
 QString ExportDispatcher::activeExporterType() const
