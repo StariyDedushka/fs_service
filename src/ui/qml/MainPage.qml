@@ -217,15 +217,6 @@ Item {
 
                 }
 
-
-
-
-                    Timer {
-                        id: timeout
-                        interval: 3000
-                        onTriggered: loadingPopup.close()
-                    }
-
                 }
 
                 BouncyButton {
@@ -271,13 +262,50 @@ Item {
                     width: 350
                     modal: true
                     focus: true
-                    anchors.centerIn: parent
+                    y: 0
+                    x: parent.width / 2 - width / 2
                     closePolicy: Popup.NoAutoClose
                     property int counter: 0
+                    opacity: 0
 
-                    onOpened: timeout.start()
+                    onOpened: {
+                        timeout.start()
+                        opacity = 1.0
+                        y = parent.height / 2 - height / 2
+                    }
+                    Timer {
+                        id: relocateTimer
+                        interval: 300
+                        onTriggered: {
+                        loadingPopup.y = 0
+                        stop()
+                        loadingPopup.close()
+                        }
+                    }
 
-                    onClosed: { counter = 0 }
+                    Timer {
+                        id: timeout
+                        onTriggered: {
+                        loadingPopup.y = root.height
+                        loadingPopup.opacity = 0
+                        stop()
+                        relocateTimer.start()
+                        }
+                        interval: 3000
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                        duration: 300
+                        easing: Easing.InOutCubic
+                        }
+                    }
+                    Behavior on y {
+                        SmoothedAnimation {
+                        velocity: 400
+                        easing: Easing.InOutCubic
+                        }
+                    }
 
                     SoundEffect {
                     id: downloadFinishedSound

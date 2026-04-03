@@ -5,6 +5,7 @@
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
 #include "serialmanagerdispatcher.h"
+#include "exportersignalproxy.h"
 #include "daemoncore.h"
 #include "serialsignalproxy.h"
 #include <QtWebChannel/QWebChannel>
@@ -24,6 +25,8 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     exportTable2xx   = std::make_unique<ExportTable2xx>();
     exportTableSi3k  = std::make_unique<ExportTableSi3k>();
     exportDispatcher = std::make_unique<ExportDispatcher>();
+    exporterProxy	 = std::make_unique<ExporterSignalProxy>();
+
     serial1xx     	 = std::make_unique<Serial1xxManager>(info1xx.get());
     serialSi3k    	 = std::make_unique<SerialSi3kManager>(si3kInfo.get());
     jsBridge         = std::make_unique<DataBridge>(this);
@@ -97,6 +100,7 @@ void ApplicationContext::initializeQmlTypes() {
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", infoDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", serialDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", serialProxy.get());
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "TableExporterProxy", exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", exportDispatcher.get());
     qmlRegisterUncreatableType<AbstractInfoStorage>("fs_service.Storage", 1, 0, "AbstractInfoStorage", "Interface");
 
@@ -109,8 +113,6 @@ void ApplicationContext::initConnections() {
     connect(serialDispatcher.get(), &SerialManagerDispatcher::failedToConnect,
             serialProxy.get(), &SerialSignalProxy::failedToConnect);
 
-    // connect(infoDispatcher.get(), &DeviceInfoDispatcher::activeStorageChanged,
-    //         exportDispatcher.get(), &ExportDispatcher::onActiveStorageChanged);
     // Диапазоны с устройства → хранилища
     for (const auto& exporterId : exportDispatcher->availableExporters()) {
         AbstractExportTable *exporter = exportDispatcher->getExporter(exporterId);
@@ -144,11 +146,9 @@ void ApplicationContext::initConnections() {
             this, [this]() {
                 infoDispatcher->setActiveStorage(serialDispatcher->activeManagerType());
                 exportDispatcher->setActiveExporter(serialDispatcher->activeManagerType());
+                exporterProxy->connectTo(exportDispatcher->activeExporter());
                 serialProxy->connectTo(serialDispatcher->activeManager());
             });
-    connect(serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
-            serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
-
 }
 
 void ApplicationContext::setupDataBridge() {

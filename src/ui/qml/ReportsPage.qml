@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtMultimedia
 import fs_service.Reports
+import fs_service.Services
 
 Item {
     id: root
@@ -15,42 +16,81 @@ Item {
     }
 
     Popup {
-        id: loadingPopup
+        id: popup
         height: 150
         width: 350
         modal: true
         focus: true
-        anchors.centerIn: parent
+        y: 0
+        x: parent.width / 2 - width / 2
         closePolicy: Popup.NoAutoClose
-        property int counter: 0
+        property int lingerTime: 1500
+        opacity: 0
 
-        onOpened: timeout.start()
-
-        onClosed: { counter = 0 }
-
-        SoundEffect {
-            id: reportGeneratedSound
-            source: "qrc:/resources/sounds/success.wav"
-            volume: 0.8
+        onOpened: {
+            timeout.start()
+            opacity = 1.0
+            y = parent.height / 2 - height / 2
         }
-
-
-        Connections {
-            target: TableExportDispatcher.activeExporter() // ЗАМЕНИТЬ НА ПРОКСИ СИСТЕМУ
-            function onTableGenerated() {
-                timeout.start()
-                loadingPopup.open()
-                reportGeneratedSound.play()
+        Timer {
+            id: relocateTimer
+            interval: 300
+            onTriggered: {
+                popup.y = 0
+                stop()
+                popup.close()
+            }
         }
 
         Timer {
             id: timeout
             onTriggered: {
-                loadingPopup.close()
+                popup.y = root.height
+                popup.opacity = 0
                 stop()
+                relocateTimer.start()
             }
             interval: 1500
         }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 300
+                easing: Easing.InOutCubic
+            }
+        }
+        Behavior on y {
+            SmoothedAnimation {
+                velocity: 400
+                easing: Easing.InOutCubic
+            }
+        }
+
+        SoundEffect {
+            id: successSound
+            source: "qrc:/resources/sounds/success.wav"
+            volume: 0.8
+        }
+
+        SoundEffect {
+            id: errorSound
+            source: "qrc:/resources/sounds/error.wav"
+            volume: 0.8
+        }
+
+
+        Connections {
+            target: TableExporterProxy
+            function onTableGenerated() {
+                popup.open()
+                successSound.play()
+        }
+            function onGenerationError() {
+                popup.open()
+                errorSound.play()
+            }
+        }
+
         Rectangle {
             id: contentsRect
             Text {
@@ -61,5 +101,4 @@ Item {
             }
         }
     }
-}
 }

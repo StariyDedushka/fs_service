@@ -13,8 +13,9 @@
 
 class AbstractExportTable: public QObject
 {
+    Q_OBJECT
     QML_INTERFACE
-    QML_UNCREATABLE("This is an interface for serial managers")
+    QML_UNCREATABLE("This is an interface for table exporters")
 
 public slots:
     virtual void generateTable() = 0;

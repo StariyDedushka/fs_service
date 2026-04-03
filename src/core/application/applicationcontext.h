@@ -29,6 +29,7 @@ class SerialManagerDispatcher;
 class DataBridge;
 class DaemonCore;
 class SerialSignalProxy;
+class ExporterSignalProxy;
 
 
 class ApplicationContext : public QObject {
@@ -65,6 +66,7 @@ private:
     std::unique_ptr<ExportTable1xx> exportTable1xx;
     std::unique_ptr<ExportTable2xx> exportTable2xx;
     std::unique_ptr<ExportDispatcher> exportDispatcher;
+    std::unique_ptr<ExporterSignalProxy> exporterProxy;
 
     std::unique_ptr<Serial1xxManager> serial1xx;
     std::unique_ptr<SerialSi3kManager> serialSi3k;
