@@ -195,7 +195,11 @@ std::pair<QDateTime, QDateTime> SerialSi3kManager::readLogStartEndTime()
             );
         return unpackDateTime(packed);
     };
-    return std::make_pair<QDateTime, QDateTime>(readAndDecode(4), readAndDecode(8));
+    auto startDt = readAndDecode(4);
+    auto endDt   = readAndDecode(8);
+    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()).toStdString());
+    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()).toStdString());
+    return {startDt, endDt};
 }
 
 
@@ -232,25 +236,33 @@ Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
 
 QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw, int byteOffset) {
     QVector<Data::LogPoint> out;
-    auto start = readLogStartEndTime().first;
     if (byteOffset < 0 || byteOffset > 1) return out;
-    const int m = ((raw.size() - byteOffset) / 2);
 
-    // В памяти контроллера хранится количество дубликатов точек в виде числа 0..15.
-    // В данном случае дублируем точки в датасете если количество не нулевое
-    // Даем время каждой точке с помощью одного счетчика с отсчетом от времени начала записи start
-    int k = 0;
+    auto [startDt, endDt] = readLogStartEndTime();
+    if (!startDt.isValid() || !endDt.isValid()) {
+        Logger::logError("Invalid log start/end time from device");
+        return out;
+    }
+
+    const int m = (raw.size() - byteOffset) / 2;
+    if (m <= 0) return out;
+
+    qint64 startSecs = startDt.toSecsSinceEpoch();
+
     for (int i = 0; i < m; ++i) {
         quint8 b0 = quint8(raw[byteOffset + 2*i]);
         quint8 b1 = quint8(raw[byteOffset + 2*i + 1]);
         Data::LogPoint record = decodeRecord(b0, b1);
-        int total = qMax(1, (int)record.amount);
-        for(int j = 0; j < total; j++) {
-            record.timestamp = start.toSecsSinceEpoch() + 60 * k * storage->getMeasureInterval();
-            out.push_back(record);
-            ++k;
-        }
+        record.timestamp = startSecs + qint64(60) * i * storage->getMeasureInterval();
+        out.push_back(record);
     }
+
+    Logger::logInfo(QString("Decoded %1 records, first: %2, last: %3")
+                        .arg(out.size())
+                        .arg(startDt.toString())
+                        .arg(QDateTime::fromSecsSinceEpoch(out.last().timestamp).toString())
+                        .toStdString());
+
     return out;
 }
 

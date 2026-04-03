@@ -5,7 +5,6 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QObject>
-#include <QDebug>
 #include <tuple>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtQml/qqml.h>
@@ -35,7 +34,6 @@ public:
 
     /**
      * @brief Setters for assigning values to variables.
-     *
      */
     virtual void setTemperature(float t) = 0;
     virtual void setVerificationDate(const QDate& d) = 0;
@@ -51,16 +49,19 @@ public:
     virtual void setDateTimeNow() = 0;
     virtual void setMeasureInterval(int minutes) = 0;
     virtual void setStartDelay(int minutes) = 0;
-    virtual void setLogDataStart(double val) = 0;
-    virtual void setLogDataEnd(double val) = 0;
+    virtual void setLogDataRange(double from, double to) = 0;
+    /**
+     * @brief setLogTimePeriod
+     * @param start time in UNIX ms format
+     * @param end time in UNIX ms format
+     */
     virtual void setLogTimePeriod(long start, long end) = 0;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
-     * @details sets timezone of the device SI-3K
+     * @details sets timezone in a connected device
      */
     virtual void setTimezone(int shift) = 0;
-
 
 public slots:
     virtual void setLogData(const QVector<Data::LogPoint>& data) = 0;

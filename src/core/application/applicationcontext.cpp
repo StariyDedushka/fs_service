@@ -134,8 +134,10 @@ void ApplicationContext::initConnections() {
 
         }
     }
-    connect(si3kInfo.get(), 	&AbstractInfoStorage::logsDataChanged,
-            jsBridge.get(), 	&DataBridge::onLogDataReady);
+    connect(si3kInfo.get(),  &AbstractInfoStorage::logsDataChanged,
+            jsBridge.get(),  &DataBridge::onLogDataReady);
+    connect(info1xx.get(),   &AbstractInfoStorage::logsDataChanged,
+            jsBridge.get(),  &DataBridge::onLogDataReady);
 
     // Смена активного хранилища
     connect(serialDispatcher.get(), &SerialManagerDispatcher::activeManagerChanged,

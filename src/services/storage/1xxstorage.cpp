@@ -212,10 +212,13 @@ void InfoStorage1xx::setLogTimePeriod(long start, long end) {
     emit logsTimePeriodChanged();
 }
 
-void InfoStorage1xx::setLogDataStart(double val) {
-    logDataStart = val;
-}
 
-void InfoStorage1xx::setLogDataEnd(double val) {
-    logDataEnd = val;
+void InfoStorage1xx::setLogDataRange(double from, double to) {
+    logDataStart = from;
+    logDataEnd = to;
+    logsFiltered = logs;
+    filterLogRecords(logsFiltered);
+    cutLogData(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    emit logsDataChanged(logsFiltered);
 }

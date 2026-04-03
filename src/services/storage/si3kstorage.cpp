@@ -121,8 +121,8 @@ void Si3kInfoStorage::setLogData(const QVector<Data::LogPoint>& data) {
     if(!data.empty())
         setLogTimePeriod(data.at(0).timestamp, data.at(data.size() - 1).timestamp);
     filterLogRecords(logsFiltered);
-    decimateLogToSize(logsFiltered);
     cutLogData(logsFiltered);
+    decimateLogToSize(logsFiltered);
     emit logsDataChanged(logsFiltered);
 }
 
@@ -159,7 +159,6 @@ void Si3kInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data) {
             data.removeAt(i);
         }
     }
-
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }
 
@@ -167,7 +166,7 @@ void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
     Logger::logInfo("Decimating log to a fixed size");
     const float targetSize = 200.0;
     int decimationRate = qRound(data.size() / targetSize);
-    if (decimationRate == 0)
+    if (decimationRate <= 1)
         return;
     for (int i = data.size() - 1; i >= 0; i--) {
         if (i % decimationRate != 0)
@@ -184,27 +183,19 @@ void Si3kInfoStorage::cutLogData(QVector<Data::LogPoint>& data) {
             data.remove(i);
     }
     Logger::logInfo(QString("Cut log data chart vector to size. Remaining: %1").arg(data.size()).toStdString());
-    emit logsDataChanged(logsFiltered);
 }
 
 void Si3kInfoStorage::setLogTimePeriod(long start, long end) {
     logStartTime = start;
     logEndTime = end;
-    emit logsTimePeriodChanged();
 }
 
-void Si3kInfoStorage::setLogDataStart(double val) {
-    logDataStart = val;
+void Si3kInfoStorage::setLogDataRange(double from, double to) {
+    logDataStart = from;
+    logDataEnd = to;
     logsFiltered = logs;
     filterLogRecords(logsFiltered);
-    decimateLogToSize(logsFiltered);
     cutLogData(logsFiltered);
-}
-
-void Si3kInfoStorage::setLogDataEnd(double val) {
-    logDataEnd = val;
-    logsFiltered = logs;
-    filterLogRecords(logsFiltered);
     decimateLogToSize(logsFiltered);
-    cutLogData(logsFiltered);
+    emit logsDataChanged(logsFiltered);
 }

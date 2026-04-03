@@ -54,6 +54,7 @@ public:
     Q_INVOKABLE void setMeasureInterval(int minutes) override;
     Q_INVOKABLE void setStartDelay(int minutes) override;
     void setLogTimePeriod(long start, long end) override;
+    Q_INVOKABLE void setLogDataRange(double from, double to) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -115,8 +116,6 @@ private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;
     void decimateLogToSize(QVector<Data::LogPoint>& data) override;
     void cutLogData(QVector<Data::LogPoint>& data) override;
-    void setLogDataStart(double val) override;
-    void setLogDataEnd(double val) override;
     bool controlSettings[9]{false};
     bool isInSensor = true;
     float temperature = 0.0;

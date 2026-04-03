@@ -113,9 +113,11 @@ void ExportTableSi3k::generateTable() {
 
     if (!xlsx.saveAs(m_defaultPath)) {
         Logger::logError("Failed to save xlsx: " + m_defaultPath.toStdString());
+        emit generationError();
         return;
     }
 
+    emit tableGenerated();
     Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
 }
 

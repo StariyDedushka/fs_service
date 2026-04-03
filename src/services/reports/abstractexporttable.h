@@ -20,6 +20,9 @@ public slots:
     virtual void generateTable() = 0;
     virtual void onStorageChanged(AbstractInfoStorage *storage) = 0;
 
+signals:
+    void tableGenerated();
+    void generationError();
 
 private:
     virtual bool createFile() = 0;

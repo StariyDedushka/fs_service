@@ -49,9 +49,8 @@ public:
     Q_INVOKABLE void setDateTimeNow() override;
     Q_INVOKABLE void setMeasureInterval(int minutes) override;
     Q_INVOKABLE void setStartDelay(int minutes) override;
-    Q_INVOKABLE void setLogDataStart(double val) override;
-    Q_INVOKABLE void setLogDataEnd(double val) override;
     Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
+    Q_INVOKABLE void setLogDataRange(double from, double to) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
