@@ -39,6 +39,9 @@ Row {
             readOnly: !enabled
             maximumLength: 6
             onTextEdited: root.edited()
+            HoverHandler {
+                cursorShape: Qt.IBeamCursor
+            }
         }
     }
 }

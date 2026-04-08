@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtMultimedia
 import fs_service.Reports
 import fs_service.Services
+import fs_service.Storage
 
 Item {
     id: root
@@ -99,6 +100,27 @@ Item {
                 font.pointSize: 16
                 text: qsTr("Отчёт сформирован успешно!")
             }
+        }
+    }
+    Column {
+        id: columnR
+        LabeledField {
+            id: locationField
+            labelText: qsTr("Месторасположение")
+            labelWidth: 150
+            onEdited: DeviceInfo.storage.setLocation(contents)
+        }
+        LabeledField {
+            id: companyField
+            labelText: qsTr("Организация")
+            labelWidth: locationField.labelWidth
+            onEdited: DeviceInfo.storage.setCompany(contents)
+        }
+        LabeledField {
+            id: responsibleField
+            labelText: qsTr("Ответственный")
+            labelWidth: locationField.labelWidth
+            onEdited: DeviceInfo.storage.setResponsible(contents)
         }
     }
 }

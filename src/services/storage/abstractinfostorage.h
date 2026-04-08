@@ -31,6 +31,9 @@ public:
     virtual int getStartDelay() const = 0;
     virtual long getLogStartTime() = 0;
     virtual long getLogEndTime() = 0;
+    virtual QString getLocation() const = 0;
+    virtual QString getResponsible() const = 0;
+    virtual QString getCompany() const = 0;
 
     /**
      * @brief Setters for assigning values to variables.
@@ -50,6 +53,9 @@ public:
     virtual void setMeasureInterval(int minutes) = 0;
     virtual void setStartDelay(int minutes) = 0;
     virtual void setLogDataRange(double from, double to) = 0;
+    virtual void setLocation(const QString& location) = 0;
+    virtual void setResponsible(const QString& name) = 0;
+    virtual void setCompany(const QString& company) = 0;
     /**
      * @brief setLogTimePeriod
      * @param start time in UNIX ms format
@@ -65,7 +71,7 @@ public:
 
 public slots:
     virtual void setLogData(const QVector<Data::LogPoint>& data) = 0;
-    Q_INVOKABLE virtual void setControlRange(const QString& field, int min, int max) = 0;
+    virtual void setControlRange(const QString& field, int min, int max) = 0;
 protected:
     virtual void filterLogRecords(QVector<Data::LogPoint>& data) = 0;
     virtual void decimateLogToSize(QVector<Data::LogPoint>& data) = 0;

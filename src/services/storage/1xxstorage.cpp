@@ -15,6 +15,21 @@ void InfoStorage1xx::setDeviceInfo(const QByteArray& Info){
   deviceInfo = Info;
 };
 
+void InfoStorage1xx::setLocation(const QString& place) {
+    location = place;
+    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+}
+
+void InfoStorage1xx::setResponsible(const QString& name) {
+    responsible = name;
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+}
+
+void InfoStorage1xx::setCompany(const QString& company) {
+    companyName = company;
+    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+}
+
 void InfoStorage1xx::setTimezone(int shift) {
     utcTimezoneShift = shift;
     emit timezoneChanged();

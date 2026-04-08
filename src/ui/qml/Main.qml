@@ -60,7 +60,7 @@ Window {
                     id: btnDevice
                     btnTextContent: qsTr("Устройство")
                     onClicked: loadPage(4)
-                    enabled: mainPage.dataReceived
+                    enabled: /*mainPage.dataReceived*/ true
                 }
             }
 

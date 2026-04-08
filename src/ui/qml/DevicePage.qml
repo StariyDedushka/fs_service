@@ -6,88 +6,122 @@ import fs_service.Services
 Item {
     id: root
 
-    Row {
+        Row {
         id: mainRow
-        anchors.top: parent.top
-        anchors.left: parent.left
+        // anchors.top: parent.top
+        // anchors.left: parent.left
+        anchors.centerIn: parent
         anchors.margins: 40
         spacing: 30
-        Column {
-            id: leftSide
-            spacing: 20
-            width: 350
+        Rectangle {
+            id: displayArea
+            color: "#C5E8FF"
+            implicitHeight: root.height - 60; implicitWidth: 480
+            z: -1
+            radius: 15
+            Column {
+                id: leftSide
+                spacing: 20
+                width: parent.width
+                anchors.fill: parent
+                anchors.margins: 30
+                Text {
+                    id: headerDisplay
+                    text: qsTr("Прочитанные параметры")
+                    color: "#777777"
+                    font.pixelSize: 16
+                }
 
-            DisplayField {
+                DisplayField {
                 id: snDisplay
                 labelText: "Серийный номер"
                 contentsText: ""
                 height: 40
-                width: 200
+                width: 250
+                labelWidth: 160
                 Connections {
                     target: DeviceInfo
                     function onSnChanged() {
-                        snDisplay.contentsText = DeviceInfo.activeStorage().getSn()
+                    snDisplay.contentsText = DeviceInfo.storage.getSn()
                     }
-            }
-            }
-            DisplayField {
+                }
+                }
+                DisplayField {
                 id: fwDisplay
                 labelText: "Версия прошивки"
                 height: 40
-                width: 200
+                width: 250
+                labelWidth: 160
                 contentsText: ""
                 Connections {
                     target: DeviceInfo
                     function onFwVersionChanged() {
-                        fwDisplay.contentsText = DeviceInfo.activeStorage().getFwVersion()
+                    fwDisplay.contentsText = DeviceInfo.storage.getFwVersion()
                     }
-            }
-            }
-            DisplayField {
+                }
+                }
+                DisplayField {
                 id: timezoneDisplay
                 labelText: qsTr("Часовой пояс")
+                labelWidth: 160
                 height: 40
-                width: 200
+                width: 250
                 contentsText: ""
                 Connections {
                     target: DeviceInfo
                     function onTimezoneChanged() {
-                        timezoneDisplay.contentsText = DeviceInfo.activeStorage().getTimezone()
+                    timezoneDisplay.contentsText = DeviceInfo.storage.getTimezone()
                     }
-            }
-            }
-            DisplayField {
+                }
+                }
+                DisplayField {
                 id: delayDisplay
                 labelText: qsTr("Задержка, мин.")
+                labelWidth: 160
                 height: 40
-                width: 200
+                width: 250
                 contentsText: ""
                 Connections {
                     target: DeviceInfo
                     function onStartDelayChanged() {
-                        delayDisplay.contentsText = DeviceInfo.activeStorage().getStartDelay()
+                    delayDisplay.contentsText = DeviceInfo.storage.getStartDelay()
                     }
-            }
-            }
-            DisplayField {
+                }
+                }
+                DisplayField {
                 id: intervalDisplay
                 labelText: qsTr("Интервал, мин.")
+                labelWidth: 160
                 height: 40
-                width: 200
+                width: 250
                 contentsText: ""
                 Connections {
                     target: DeviceInfo
                     function onIntervalChanged() {
-                        intervalDisplay.contentsText = DeviceInfo.activeStorage().getMeasureInterval()
+                    intervalDisplay.contentsText = DeviceInfo.storage.getMeasureInterval()
                     }
+                }
+                }
             }
-            }
-
         }
+        Rectangle {
+            id: settingsArea
+            color: "#C5E8FF"
+            implicitHeight: root.height - 60; implicitWidth: 500
+            z: -1
+            radius: 15
         Column {
             id: controlsCol
             spacing: 20
             width: 450
+            anchors.margins: 30
+            anchors.fill: parent
+            Text {
+                id: settingsHeader
+                text: qsTr("Настройки")
+                color: "#777777"
+                font.pixelSize: 16
+            }
             LabeledField {
                 id: intervalField
                 labelText: qsTr("Интервал измерения, мин.")
@@ -107,7 +141,20 @@ Item {
                 SnapSlider {
                     id: slider
                     width: 400
-                    checkpoints: [2, 8, 15, 25, 30]
+                    checkpoints: {
+                        if(DeviceInfo.storage) {
+                            var device = DeviceInfo.storage.getModelDevice()
+                            if(device === "si3k")
+                                return [2, 8, 15, 25, 30]
+                            else if(device === "1xx")
+                                return [1, 2]
+                            else if(device === "2xx")
+                                return [1, 2]
+                            else return [1, 2]
+                        } else {
+                            return [1, 2, 3]
+                        }
+                    }
                 }
                 Text {
                     id: label
@@ -115,21 +162,21 @@ Item {
                     anchors.horizontalCenter: slider.horizontalCenter
                     text: `${slider.from} - ${slider.to}`
                 }
+                BouncyButton {
+                    id: sendChanges
+                    width: 150
+                    text: qsTr("Записать настройки")
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    onClicked: {
+                        DeviceInfo.storage.setDateTimeNow()
+                        DeviceInfo.storage.setMeasureInterval(intervalField.contents)
+                        DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
+                        DeviceInfo.storage.setStartDelay(delayField.contents)
+                        SerialDispatcher.manager.writeAllSettings();
+                    }
+                }
             }
-            }
-
-        BouncyButton {
-            id: sendChanges
-            width: 150
-            text: qsTr("Записать настройки")
-            onClicked: {
-                DeviceInfo.storage.setDateTimeNow()
-                DeviceInfo.storage.setMeasureInterval(intervalField.contents)
-                DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
-                DeviceInfo.storage.setStartDelay(delayField.contents)
-                SerialDispatcher.activeManager().writeAllSettings();
-
-            }
+        }
         }
     }
 }

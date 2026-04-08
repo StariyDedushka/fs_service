@@ -11,8 +11,23 @@ void Si3kInfoStorage::setTimezone(int shift) {
     emit timezoneChanged();
 }
 
+void Si3kInfoStorage::setLocation(const QString& place) {
+    location = place;
+    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+}
+
+void Si3kInfoStorage::setResponsible(const QString& name) {
+    responsible = name;
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+}
+
+void Si3kInfoStorage::setCompany(const QString& company) {
+    companyName = company;
+    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+}
+
 void Si3kInfoStorage::setDateTime(const QDateTime& dt){
-  dateTime = dt;
+    dateTime = dt;
 };
 
 void Si3kInfoStorage::setMeasureInterval(int minutes) {

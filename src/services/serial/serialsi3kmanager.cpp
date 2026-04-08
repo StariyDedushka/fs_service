@@ -1,6 +1,5 @@
 #include "serialsi3kmanager.h"
 
-#include <QDebug>//for debug
 #include <QtEndian>
 
 
@@ -164,7 +163,7 @@ void SerialSi3kManager::readLogs() {
     }
 
     // dumpLogs(decodeLogOffset(logBuffer, 1));
-    // dumpLogsBinary(logBuffer);
+    dumpLogsBinary(logBuffer);
 
     emit logDataReady(decodeLogOffset(logBuffer, 1));
     emit logsReadFinished();
@@ -187,6 +186,7 @@ std::pair<QDateTime, QDateTime> SerialSi3kManager::readLogStartEndTime()
         for (int i = 0; i < 4; ++i)
             raw.append(sendCommandAndWait(createCommand(7, 0, EEPROM_SN_SHIFT + baseOffset + i)));
 
+        // change endianess
         std::swap(raw[0], raw[1]);
         std::swap(raw[2], raw[3]);
 

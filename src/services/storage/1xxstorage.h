@@ -34,6 +34,9 @@ public:
     QVector<Data::LogPoint> getLogData() override { return logs; }
     Q_INVOKABLE long getLogStartTime() override { return logStartTime; }
     Q_INVOKABLE long getLogEndTime() override { return logEndTime; }
+    Q_INVOKABLE QString getLocation() const override { return location; }
+    Q_INVOKABLE QString getResponsible() const override { return responsible; }
+    Q_INVOKABLE QString getCompany() const override { return companyName; }
 
     /**
      * @brief Setters for assigning values to variables.
@@ -55,6 +58,9 @@ public:
     Q_INVOKABLE void setStartDelay(int minutes) override;
     void setLogTimePeriod(long start, long end) override;
     Q_INVOKABLE void setLogDataRange(double from, double to) override;
+    Q_INVOKABLE void setLocation(const QString& place) override;
+    Q_INVOKABLE void setResponsible(const QString& name) override;
+    Q_INVOKABLE void setCompany(const QString& company) override;
     /**
      * @brief setTimeZone
      * @param shift - timezone shift from UTC+0.
@@ -146,6 +152,9 @@ private:
     QString ModelDevice;
     QString fwVersion;
     QString snDevice;
+    QString responsible;
+    QString companyName;
+    QString location;
     QDateTime dateTime;
     QByteArray DataBlock;
     QByteArray deviceInfo;
