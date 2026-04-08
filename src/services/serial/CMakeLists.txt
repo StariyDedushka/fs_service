@@ -7,7 +7,7 @@ add_library(serial STATIC
 
     serialsignalproxy.h
 
-    iserialmanager.h
+    abstractserialmanager.h
     serialmanagerdispatcher.cpp
     serialmanagerdispatcher.h
     exportdatafrombytes.cpp

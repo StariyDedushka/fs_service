@@ -19,15 +19,15 @@
 
 #include "logging.h"
 #include "globaldefines.h"
-#include "iserialmanager.h"
-#include "iinfostorage.h"
+#include "abstractserialmanager.h"
+#include "abstractinfostorage.h"
 
-class Serial1xxManager : public ISerialManager
+class Serial1xxManager : public AbstractSerialManager
 {
   Q_OBJECT
 
 public:
-  Serial1xxManager(IInfoStorage* storage);
+  Serial1xxManager(AbstractInfoStorage* storage);
 
   ~Serial1xxManager();
 
@@ -85,7 +85,7 @@ public slots:
   void writeControlSettings(); // Writes control settings to the device.
   void writeDateTime() override; // Writes date and time to the device.
   void readFwVersion() override;
-  void saveSettings() override; // Saves current settings on device(use for apply new control settings on device).
+  void saveSettings(); // Saves current settings on device(use for apply new control settings on device).
   void setPort(const uint8_t &Nport);
   void updateData() override;
   Q_INVOKABLE void writeAllSettings() override;
@@ -113,7 +113,7 @@ private:
   uint8_t ByteToBcd(uint8_t Value); // Converts byte to BCD format.
   uint8_t repeatTimes = 0;
   uint16_t exportBits(QByteArray &data, uint8_t &startBit, uint8_t bitLength, uint32_t iter); // Exports bits from data.
-  void resetSpeed() override; // Resets the speed settings.
+  void resetSpeed(); // Resets the speed settings.
   void delay(int milliseconds);
   bool askSerialPort() override; // Device confirm.
   bool isConnected; // Indicates the connection status of the serial port.
@@ -127,7 +127,11 @@ private:
   QByteArray receivedData; // Holds received data.
   bool dataDownloaded;
   QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2);
+<<<<<<< HEAD
   IInfoStorage *storage;
+=======
+  AbstractInfoStorage *storage;
+>>>>>>> dev1
 };
 
 #endif // SERIALPORTMANAGER_H

@@ -54,7 +54,7 @@ Item {
                 minimum: 0
                 maximum: rightHandle.x - root.minRange * root.width - leftHandle.width
             }
-            onActiveChanged: if (!active) root.rangeChanged(root.fromValue, root.toValue)
+            onActiveChanged: if (!active) root.rangeChanged()
         }
 
         onXChanged: {
@@ -79,7 +79,7 @@ Item {
                 minimum: leftHandle.x + root.minRange * root.width + rightHandle.width
                 maximum: root.width - rightHandle.width
             }
-            onActiveChanged: if (!active) root.rangeChanged(root.fromValue, root.toValue)
+            onActiveChanged: if (!active) root.rangeChanged()
         }
 
         onXChanged: {

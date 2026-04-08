@@ -15,11 +15,27 @@ void InfoStorage1xx::setDeviceInfo(const QByteArray& Info){
   deviceInfo = Info;
 };
 
+void InfoStorage1xx::setLocation(const QString& place) {
+    location = place;
+    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+}
+
+void InfoStorage1xx::setResponsible(const QString& name) {
+    responsible = name;
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+}
+
+void InfoStorage1xx::setCompany(const QString& company) {
+    companyName = company;
+    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+}
+
 void InfoStorage1xx::setTimezone(int shift) {
     utcTimezoneShift = shift;
     emit timezoneChanged();
 }
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 void InfoStorage1xx::setMeasureInterval(int interval) {
@@ -31,6 +47,8 @@ void InfoStorage1xx::setStartDelay(int delay) {
 =======
 =======
 >>>>>>> dev1
+=======
+>>>>>>> dev1
 void InfoStorage1xx::setMeasureInterval(int minutes) {
     measureTimeInterval = minutes;
 }
@@ -38,6 +56,9 @@ void InfoStorage1xx::setMeasureInterval(int minutes) {
 void InfoStorage1xx::setStartDelay(int minutes) {
     measureStartDelay = minutes;
 <<<<<<< HEAD
+<<<<<<< HEAD
+>>>>>>> dev1
+=======
 >>>>>>> dev1
 =======
 >>>>>>> dev1
@@ -152,7 +173,7 @@ void InfoStorage1xx::setControlRange(const QString& field, int min, int max) {
 }
 
 void InfoStorage1xx::setControlSettings(bool* array){
-    for(uint8_t it = 1;it <= 9;++it)
+    for(uint8_t it = 1;it < 9;++it)
         controlSettings[it] = array[it];
 };
 
@@ -183,6 +204,10 @@ void InfoStorage1xx::setLogData(const QVector<Data::LogPoint>& data) {
 
 void InfoStorage1xx::filterLogRecords(QVector<Data::LogPoint>& data) {
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+
+>>>>>>> dev1
 =======
 
 >>>>>>> dev1
@@ -206,7 +231,11 @@ void InfoStorage1xx::filterLogRecords(QVector<Data::LogPoint>& data) {
 
 void InfoStorage1xx::decimateLogToSize(QVector<Data::LogPoint>& data) {
 <<<<<<< HEAD
+<<<<<<< HEAD
     const float targetSize = 300.0;
+=======
+    const float targetSize = 200.0;
+>>>>>>> dev1
 =======
     const float targetSize = 200.0;
 >>>>>>> dev1
@@ -219,8 +248,11 @@ void InfoStorage1xx::decimateLogToSize(QVector<Data::LogPoint>& data) {
     }
     Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
 <<<<<<< HEAD
+<<<<<<< HEAD
 }
 =======
+=======
+>>>>>>> dev1
 }
 
 void InfoStorage1xx::cutLogData(QVector<Data::LogPoint>& data) {
@@ -237,11 +269,24 @@ void InfoStorage1xx::setLogTimePeriod(long start, long end) {
     emit logsTimePeriodChanged();
 }
 
+<<<<<<< HEAD
 void InfoStorage1xx::setLogDataStart(double val) {
     logDataStart = val;
 }
 
 void InfoStorage1xx::setLogDataEnd(double val) {
     logDataEnd = val;
+}
+>>>>>>> dev1
+=======
+
+void InfoStorage1xx::setLogDataRange(double from, double to) {
+    logDataStart = from;
+    logDataEnd = to;
+    logsFiltered = logs;
+    filterLogRecords(logsFiltered);
+    cutLogData(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    emit logsDataChanged(logsFiltered);
 }
 >>>>>>> dev1

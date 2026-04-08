@@ -4,6 +4,7 @@ add_library(ui STATIC)
 qt_add_qml_module(ui
     URI fs_service.UI
     VERSION 1.0
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/fs_service/UI
     QML_FILES
         qml/StackedIconButton.qml
         qml/CustomTabButton.qml
@@ -70,6 +71,7 @@ target_link_libraries(ui
     uiplugin
         Qt6::WebEngineQuick
         Qt6::WebChannel
+        Qt6::quickmultimedia
     PRIVATE
         Qt6::Quick
 )

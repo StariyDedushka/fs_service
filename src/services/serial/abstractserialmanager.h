@@ -3,8 +3,9 @@
 
 #include <QObject>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include "data_structures.h"
 
-class ISerialManager : public QObject
+class AbstractSerialManager : public QObject
 {
   Q_OBJECT
   QML_INTERFACE
@@ -28,7 +29,6 @@ public slots:
     virtual void readStartDelay() = 0;
     virtual void readDateTimeFromDevice() = 0; // Reads date and time from the device.
     virtual void readFwVersion() = 0; // read firmware version of the device
-    virtual void saveSettings() = 0; // Saves current settings on device(use for apply new control settings on device).
     virtual bool askSerialPort() = 0; // Device confirm.
     virtual void updateData() = 0;
     virtual void writeAllSettings() = 0;
@@ -43,11 +43,14 @@ signals:
     void fwVersionReadFinished(const QString& fwVersion); // firmware version reading finished
     void verificationDateRecorded();
     void logsReadFinished();
+    void logDataReady(QVector<Data::LogPoint> data);
     void timezoneReadFinished();
     void inspectionsReadFinished();
     void controlRangeReadFinished(const QString& field, int min, int max);
     void readingFinished();
+    void logsReadStarted();
     void failedToConnect();
+<<<<<<< HEAD:src/services/serial/iserialmanager.h
 <<<<<<< HEAD
 <<<<<<< HEAD
     void measureIntervalReadFinished();
@@ -62,9 +65,13 @@ signals:
     void startDelayReadFinished();
     void intervalReadFinished();
 >>>>>>> dev1
+=======
+    void connected();
+    void startDelayReadFinished();
+    void intervalReadFinished();
+>>>>>>> dev1:src/services/serial/abstractserialmanager.h
 
 protected:
-    virtual void resetSpeed() = 0; // Resets the speed settings.
 
   /**
    * @brief initComPort

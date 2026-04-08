@@ -2,23 +2,23 @@
 #define DEVICEINFODISPATCHER_H
 
 #include <QObject>
-#include "iinfostorage.h"
+#include "abstractinfostorage.h"
 #include "../serial/serialmanagerdispatcher.h"
 
 class DeviceInfoDispatcher : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList availableStorages READ availableStorages NOTIFY availableStoragesChanged)
     Q_PROPERTY(QString activeType READ activeStorageType NOTIFY activeStorageChanged)
-    Q_PROPERTY(IInfoStorage* storage READ activeStorage NOTIFY activeStorageChanged)
+    Q_PROPERTY(AbstractInfoStorage* storage READ activeStorage NOTIFY activeStorageChanged)
 
 public:
     explicit DeviceInfoDispatcher(SerialManagerDispatcher* factory = nullptr, QObject* parent = nullptr);
-    void registerStorage(const QString& storageId, IInfoStorage* storage);
+    void registerStorage(const QString& storageId, AbstractInfoStorage* storage);
     void unregisterStorage(const QString& storageId);
-    Q_INVOKABLE IInfoStorage* getStorage(const QString& storageId);
+    Q_INVOKABLE AbstractInfoStorage* getStorage(const QString& storageId);
     Q_INVOKABLE void setActiveStorage(const QString& storageId);
     QStringList availableStorages() const;
-    Q_INVOKABLE IInfoStorage* activeStorage() const;
+    Q_INVOKABLE AbstractInfoStorage* activeStorage() const;
     Q_INVOKABLE QString activeStorageType() const;
 
 public slots:
@@ -27,7 +27,7 @@ public slots:
 signals:
     void storageRegistered(const QString& storageId);
     void storageUnregistered(const QString& storageId);
-    void activeStorageChanged(IInfoStorage* storage);
+    void activeStorageChanged(AbstractInfoStorage* storage);
     void availableStoragesChanged();
     void fwVersionChanged();
     /**
@@ -60,9 +60,9 @@ signals:
 
 private:
 
-    QMap<QString, IInfoStorage*> m_storages;
+    QMap<QString, AbstractInfoStorage*> m_storages;
     QString m_activeStorageId;
-    IInfoStorage* m_activeStorage = nullptr;
+    AbstractInfoStorage* m_activeStorage = nullptr;
     SerialManagerDispatcher* m_factory;
 };
 

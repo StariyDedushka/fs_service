@@ -3,7 +3,7 @@
 #include <QDebug>//for debug
 
 
-Serial1xxManager::Serial1xxManager(IInfoStorage* storage)
+Serial1xxManager::Serial1xxManager(AbstractInfoStorage* storage)
     : serial(new QSerialPort(this))
     , storage(storage)
 {
@@ -50,10 +50,13 @@ void Serial1xxManager::writeMeasureInterval() {
 
 void Serial1xxManager::writeAllSettings() {
 <<<<<<< HEAD
+<<<<<<< HEAD
 
 }
 
 void Serial1xxManager::writeAllSettings() {
+=======
+>>>>>>> dev1
 =======
 >>>>>>> dev1
 

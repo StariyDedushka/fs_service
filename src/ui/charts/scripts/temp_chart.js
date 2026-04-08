@@ -37,6 +37,10 @@ function initWebChannel() {
             updateControlRanges(ranges);
         });
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+       dataBridge.saveChartRequested.connect(saveAsPdf);
+>>>>>>> dev1
 =======
        dataBridge.saveChartRequested.connect(saveAsPdf);
 >>>>>>> dev1
@@ -179,11 +183,19 @@ function updateControlRanges(ranges) {
 
 var saveAsPdf = () => {
     console.log('saveAsPdf called');
+<<<<<<< HEAD
 
     html2canvas(document.getElementById("myChart"))
         .then(function(renderedCanvas) {
             console.log('html2canvas done');
             const { jsPDF } = window.jspdf;  // вот это
+=======
+    const dpi = 150;
+    html2canvas(document.getElementById("myChart"), { scale: dpi / 96 })
+        .then(function(renderedCanvas) {
+            console.log('html2canvas done');
+            const { jsPDF } = window.jspdf;
+>>>>>>> dev1
             var img = renderedCanvas.toDataURL('image/png');
             var doc = new jsPDF();
             doc.addImage(img, 'PNG', 10, 10, 190, 110);

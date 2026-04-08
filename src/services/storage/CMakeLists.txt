@@ -3,7 +3,7 @@ add_library(storage STATIC
     1xxstorage.h
     si3kstorage.cpp
     si3kstorage.h
-    iinfostorage.h
+    abstractinfostorage.h
     deviceinfodispatcher.cpp
     deviceinfodispatcher.h
     # databasemanager.cpp

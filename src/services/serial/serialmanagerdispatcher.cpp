@@ -5,7 +5,7 @@ SerialManagerDispatcher::SerialManagerDispatcher(QObject* parent)
 {
 }
 
-void SerialManagerDispatcher::registerManager(const QString& managerId, ISerialManager* manager)
+void SerialManagerDispatcher::registerManager(const QString& managerId, AbstractSerialManager* manager)
 {
     if (!manager || managerId.isEmpty()) {
         return;
@@ -15,7 +15,6 @@ void SerialManagerDispatcher::registerManager(const QString& managerId, ISerialM
         m_managers[managerId] = manager;
         emit managerRegistered(managerId);
         emit availableManagersChanged();
-
     }
 }
 
@@ -50,7 +49,7 @@ void SerialManagerDispatcher::unregisterManager(const QString& managerId)
     }
 }
 
-ISerialManager* SerialManagerDispatcher::getManager(const QString& managerId)
+AbstractSerialManager* SerialManagerDispatcher::getManager(const QString& managerId)
 {
     return m_managers.value(managerId, nullptr);
 }
@@ -70,7 +69,7 @@ QStringList SerialManagerDispatcher::availableManagers() const
     return m_managers.keys();
 }
 
-ISerialManager* SerialManagerDispatcher::activeManager() const
+AbstractSerialManager* SerialManagerDispatcher::activeManager() const
 {
     return m_activeManager;
 }
@@ -80,7 +79,7 @@ QString SerialManagerDispatcher::activeManagerType() const
     return m_activeManagerId;
 }
 
-ISerialManager* SerialManagerDispatcher::detectActiveManager()
+AbstractSerialManager* SerialManagerDispatcher::detectActiveManager()
 {
     if (m_managers.isEmpty())
         return nullptr;
@@ -93,7 +92,7 @@ void SerialManagerDispatcher::startDetection()
 {
     const QList<QString> ids = m_managers.keys();
     for (const QString& id : ids) {
-        ISerialManager* mgr = m_managers[id];
+        AbstractSerialManager* mgr = m_managers[id];
 
         // Устанавливаем активный менеджер до поиска — если найдёт устройство,
         // хранилище уже будет готово
@@ -114,7 +113,7 @@ void SerialManagerDispatcher::downloadData() {
         if (!m_activeManager) {
             // Ищем устройство в потоке менеджеров
             for (const QString& id : m_managers.keys()) {
-                ISerialManager* mgr = m_managers[id];
+                AbstractSerialManager* mgr = m_managers[id];
                 setActiveManager(id);
                 bool found = false;
                 QMetaObject::invokeMethod(mgr, [mgr, id, this, &found]() {
@@ -127,11 +126,12 @@ void SerialManagerDispatcher::downloadData() {
         }
 
         if (m_activeManager) {
-            QMetaObject::invokeMethod(m_activeManager, &ISerialManager::updateData,
+            QMetaObject::invokeMethod(m_activeManager, &AbstractSerialManager::updateData,
                                       Qt::QueuedConnection);
         }
 }
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 // void SerialManagerDispatcher::connectToDevice() {
 //     if (m_activeManager) return;
@@ -182,6 +182,15 @@ void SerialManagerDispatcher::connectToDevice() {
 >>>>>>> dev1
     // берём поток первого менеджера
     ISerialManager* first = m_managers.first();
+=======
+// в connectToDevice запускаем поиск в потоке первого менеджера
+void SerialManagerDispatcher::connectToDevice() {
+    if (m_activeManager || m_searching) return;
+    m_searching = true;
+
+    // берём поток первого менеджера
+    AbstractSerialManager* first = m_managers.first();
+>>>>>>> dev1
     QThread* workerThread = first->thread();
 
     // создаём список для перебора
@@ -201,7 +210,7 @@ void SerialManagerDispatcher::searchNextInWorkerThread() {
     }
 
     const QString id = m_pendingIds.takeFirst();
-    ISerialManager* mgr = m_managers[id];
+    AbstractSerialManager* mgr = m_managers[id];
 
     bool found = mgr->auto_search_com_ports(); // синхронно в serialThread
 
@@ -214,13 +223,21 @@ void SerialManagerDispatcher::searchNextInWorkerThread() {
         } else {
             // пробуем следующий — снова в serialThread
             if (!m_pendingIds.isEmpty()) {
+<<<<<<< HEAD
                 ISerialManager* next = m_managers[m_pendingIds.first()];
+=======
+                AbstractSerialManager* next = m_managers[m_pendingIds.first()];
+>>>>>>> dev1
                 QMetaObject::invokeMethod(next, [this]() {
                     searchNextInWorkerThread();
                 }, Qt::QueuedConnection);
             } else {
                 m_searching = false;
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+                emit failedToConnect();
+>>>>>>> dev1
 =======
                 emit failedToConnect();
 >>>>>>> dev1

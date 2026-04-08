@@ -11,10 +11,26 @@ void Si3kInfoStorage::setTimezone(int shift) {
     emit timezoneChanged();
 }
 
+void Si3kInfoStorage::setLocation(const QString& place) {
+    location = place;
+    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+}
+
+void Si3kInfoStorage::setResponsible(const QString& name) {
+    responsible = name;
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+}
+
+void Si3kInfoStorage::setCompany(const QString& company) {
+    companyName = company;
+    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+}
+
 void Si3kInfoStorage::setDateTime(const QDateTime& dt){
-  dateTime = dt;
+    dateTime = dt;
 };
 
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 void Si3kInfoStorage::setMeasureInterval(int interval) {
@@ -24,6 +40,8 @@ void Si3kInfoStorage::setMeasureInterval(int interval) {
 void Si3kInfoStorage::setStartDelay(int interval) {
     startDelay = interval;
 =======
+=======
+>>>>>>> dev1
 =======
 >>>>>>> dev1
 void Si3kInfoStorage::setMeasureInterval(int minutes) {
@@ -37,6 +55,9 @@ void Si3kInfoStorage::setStartDelay(int minutes) {
     Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes).toStdString());
     emit startDelayChanged();
 <<<<<<< HEAD
+<<<<<<< HEAD
+>>>>>>> dev1
+=======
 >>>>>>> dev1
 =======
 >>>>>>> dev1
@@ -133,6 +154,7 @@ void Si3kInfoStorage::setLogData(const QVector<Data::LogPoint>& data) {
     Logger::logInfo("Setting new log data");
     logs = data;
 <<<<<<< HEAD
+<<<<<<< HEAD
     filterLogRecords(logs);
     decimateLogToSize(logs);
     emit logsDataChanged(logs);
@@ -153,12 +175,19 @@ void Si3kInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data) {
         if (qAbs(data[i].tempC - vals[2]) > threshold)
             data.removeAt(i);
 =======
+=======
+>>>>>>> dev1
     logsFiltered = data;
     if(!data.empty())
         setLogTimePeriod(data.at(0).timestamp, data.at(data.size() - 1).timestamp);
     filterLogRecords(logsFiltered);
+<<<<<<< HEAD
     decimateLogToSize(logsFiltered);
     cutLogData(logsFiltered);
+=======
+    cutLogData(logsFiltered);
+    decimateLogToSize(logsFiltered);
+>>>>>>> dev1
     emit logsDataChanged(logsFiltered);
 }
 
@@ -194,13 +223,18 @@ void Si3kInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data) {
         if (toRemove[i]) {
             data.removeAt(i);
         }
+<<<<<<< HEAD
 >>>>>>> dev1
     }
 
+=======
+    }
+>>>>>>> dev1
     Logger::logInfo("After filtering: " + std::to_string(data.size()) + " records remain");
 }
 
 void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
+<<<<<<< HEAD
 <<<<<<< HEAD
     const float targetSize = 300.0;
 =======
@@ -209,6 +243,12 @@ void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
 >>>>>>> dev1
     int decimationRate = qRound(data.size() / targetSize);
     if (decimationRate == 0)
+=======
+    Logger::logInfo("Decimating log to a fixed size");
+    const float targetSize = 200.0;
+    int decimationRate = qRound(data.size() / targetSize);
+    if (decimationRate <= 1)
+>>>>>>> dev1
         return;
     for (int i = data.size() - 1; i >= 0; i--) {
         if (i % decimationRate != 0)
@@ -216,7 +256,10 @@ void Si3kInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data) {
     }
     Logger::logInfo("After decimation: " + std::to_string(data.size()) + " records");
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> dev1
 }
 
 void Si3kInfoStorage::cutLogData(QVector<Data::LogPoint>& data) {
@@ -227,12 +270,16 @@ void Si3kInfoStorage::cutLogData(QVector<Data::LogPoint>& data) {
             data.remove(i);
     }
     Logger::logInfo(QString("Cut log data chart vector to size. Remaining: %1").arg(data.size()).toStdString());
+<<<<<<< HEAD
     emit logsDataChanged(logsFiltered);
+=======
+>>>>>>> dev1
 }
 
 void Si3kInfoStorage::setLogTimePeriod(long start, long end) {
     logStartTime = start;
     logEndTime = end;
+<<<<<<< HEAD
     emit logsTimePeriodChanged();
 }
 
@@ -250,5 +297,17 @@ void Si3kInfoStorage::setLogDataEnd(double val) {
     filterLogRecords(logsFiltered);
     decimateLogToSize(logsFiltered);
     cutLogData(logsFiltered);
+>>>>>>> dev1
+=======
+}
+
+void Si3kInfoStorage::setLogDataRange(double from, double to) {
+    logDataStart = from;
+    logDataEnd = to;
+    logsFiltered = logs;
+    filterLogRecords(logsFiltered);
+    cutLogData(logsFiltered);
+    decimateLogToSize(logsFiltered);
+    emit logsDataChanged(logsFiltered);
 >>>>>>> dev1
 }

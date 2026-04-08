@@ -193,7 +193,7 @@ Item {
                             root.dataReceived = false
                             btnState = true
                             loadingPopup.open()
-                            SerialFactory.downloadData()
+                            SerialDispatcher.downloadData()
                     }
                 }
                     Connections {
@@ -217,6 +217,7 @@ Item {
 
                 }
 
+<<<<<<< HEAD
 
 
 
@@ -228,6 +229,9 @@ Item {
 
                 }
 <<<<<<< HEAD
+=======
+                }
+>>>>>>> dev1
 
                 BouncyButton {
                     id: btnConnect
@@ -248,56 +252,137 @@ Item {
                     }
 
                     onClicked: {
+<<<<<<< HEAD
                         SerialFactory.connectToDevice()
+=======
+                        SerialDispatcher.connectToDevice()
+>>>>>>> dev1
                     }
                     Connections {
                         target: SerialProxy
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
+<<<<<<< HEAD
                         }
                     }
+=======
+                        }
+                        function onFailedToConnect() {
+                            connectionFailedSound.play()
+                        }
+                    }
+                    SoundEffect {
+                    id: connectionFailedSound
+                    source: "qrc:/resources/sounds/error.wav"
+                    volume: 0.8
+                    }
+>>>>>>> dev1
                 }
 
                 Popup {
                     id: loadingPopup
                     height: 150
+<<<<<<< HEAD
                     width: 300
+=======
+                    width: 350
+>>>>>>> dev1
                     modal: true
                     focus: true
-                    anchors.centerIn: parent
+                    y: 0
+                    x: parent.width / 2 - width / 2
                     closePolicy: Popup.NoAutoClose
                     property int counter: 0
+                    opacity: 0
 
-                    onOpened: timeout.start()
+                    onOpened: {
+                        timeout.start()
+                        opacity = 1.0
+                        y = parent.height / 2 - height / 2
+                    }
+                    Timer {
+                        id: relocateTimer
+                        interval: 300
+                        onTriggered: {
+                        loadingPopup.y = 0
+                        stop()
+                        loadingPopup.close()
+                        }
+                    }
+
+                    Timer {
+                        id: timeout
+                        onTriggered: {
+                        loadingPopup.y = root.height
+                        loadingPopup.opacity = 0
+                        stop()
+                        relocateTimer.start()
+                        }
+                        interval: 3000
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                        duration: 300
+                        easing: Easing.InOutCubic
+                        }
+                    }
+                    Behavior on y {
+                        SmoothedAnimation {
+                        velocity: 400
+                        easing: Easing.InOutCubic
+                        }
+                    }
+
+                    SoundEffect {
+                    id: downloadFinishedSound
+                    source: "qrc:/resources/sounds/success.wav"
+                    volume: 0.8
+                    }
+
 
                     onClosed: { counter = 0 }
 
                     Connections {
                         target: SerialProxy
-                        function onTimezoneReadFinished()     { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
-                        function onControlRangeReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSnReadFinished()           { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFwVersionReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
-                        function onInspectionsReadFinished()  { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
-                        function onLogsReadFinished()         { loadingPopup.counter++; console.log("logs read succesful") }
-                        function onFailedToConnect()          { loadingPopup.close();   console.log("closing popup, failed to connect") }
+                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
+                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
+                        function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
+                        function onControlRangeReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
+                        function onSnReadFinished()             { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
+                        function onFwVersionReadFinished()      { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
+                        function onInspectionsReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
+                        function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
+                        function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                     }
 
                     onCounterChanged: {
                         switch(counter) {
+<<<<<<< HEAD
                         case 1: popupText.text = qsTr("Читаем контрольный диапазон..."); break
                         case 2: popupText.text = qsTr("Читаем серийный номер...");       break
                         case 3: popupText.text = qsTr("Читаем версию прошивки...");      break
                         case 4: popupText.text = qsTr("Читаем данные инспекций...");     break
                         case 5:
+=======
+
+                        case 1: popupText.text = qsTr("Читаем интервал записи..."); 			break
+                        case 2: popupText.text = qsTr("Читаем задержку перед измерением...");	break
+                        case 3: popupText.text = qsTr("Читаем контрольный диапазон..."); 		break
+                        case 4: popupText.text = qsTr("Читаем серийный номер...");       		break
+                        case 5: popupText.text = qsTr("Читаем версию прошивки...");     		break
+                        case 6: popupText.text = qsTr("Читаем данные инспекций...");    		break
+                        case 7:
+>>>>>>> dev1
                             popupText.text = qsTr("Читаем логи...")
                             timeout.interval = 10000
                             timeout.start()
                             break
-                        case 6:
+                        case 8:
                             popupText.text = qsTr("Чтение завершено!")
                             timeout.interval = 2000
                             timeout.start()
+                            downloadFinishedSound.play()
                             break
                         }
                         console.log("counter value: " + loadingPopup.counter)
@@ -329,7 +414,11 @@ Item {
                                 height: 30
                                 x: 10
                                 opacity: value === 1.0 ? 0 : 1
+<<<<<<< HEAD
                                 value: loadingPopup.counter / 6.0
+=======
+                                value: loadingPopup.counter / 8.0	// !!! change the constant to the number of current info retrieval steps !!!
+>>>>>>> dev1
                                 Behavior on value {
                                     NumberAnimation {
                                         duration: 250
@@ -352,6 +441,7 @@ Item {
                             }
                         }
 
+<<<<<<< HEAD
                     }
 =======
 >>>>>>> dev1
@@ -501,6 +591,9 @@ Item {
                         }
 
                     }
+=======
+                    }
+>>>>>>> dev1
 
                 }
             }

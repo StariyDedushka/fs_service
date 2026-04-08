@@ -5,6 +5,7 @@ project(fs_service VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
+<<<<<<< HEAD
 # set(QT_PATH "~/Qt/6.11.0/gcc_64")
 # set(CMAKE_PREFIX_PATH ${QT_PATH})
 
@@ -12,14 +13,20 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Quick Qml Core PrintSupport Sql SerialPort Gui WebEngineQuick WebChannel Sql)
 
+=======
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/include/spdlog/build)
+
+find_package(Qt6 6.11 REQUIRED COMPONENTS Quick Qml Core PrintSupport SerialPort Gui WebEngineQuick WebChannel Sql GuiPrivate)
+
+qt_standard_project_setup(REQUIRES 6.11)
+>>>>>>> dev1
 add_subdirectory(src/utils)
 add_subdirectory(src/core)
 add_subdirectory(src/services)
 add_subdirectory(src/services/serial)
 add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
-
-qt_standard_project_setup(REQUIRES 6.10)
 add_subdirectory(src/ui)
 
 # Создаем исполняемый файл
@@ -43,6 +50,7 @@ target_link_libraries(${PROJECT_NAME}
     core
     utils
     ui
+
 )
 
 # Из-за проблем с путями в Qt6 нужно явно указать эти пути для некоторых модулей

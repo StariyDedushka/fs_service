@@ -1,7 +1,7 @@
 #ifndef SERIALPROXY_H
 #define SERIALPROXY_H
 
-#include "iserialmanager.h"
+#include "abstractserialmanager.h"
 #include "logging.h"
 
 // serialsignalproxy.h
@@ -10,25 +10,26 @@ class SerialSignalProxy : public QObject {
     QML_ELEMENT
 public:
     explicit SerialSignalProxy(QObject* parent = nullptr) : QObject(parent) {}
-     void connectTo(ISerialManager* manager) {
+     void connectTo(AbstractSerialManager* manager) {
          if (m_current)
             disconnect(m_current, nullptr, this, nullptr);
         m_current = manager;
         if (!manager) return;
         qDebug() << "connectTo called, manager thread:" << manager->thread()
                  << "this thread:" << this->thread(); // <-- добавь
-        connect(manager, &ISerialManager::timezoneReadFinished,
+        connect(manager, &AbstractSerialManager::timezoneReadFinished,
                 this, &SerialSignalProxy::timezoneReadFinished);
-        connect(manager, &ISerialManager::snReadFinished,
+        connect(manager, &AbstractSerialManager::snReadFinished,
                 this, &SerialSignalProxy::snReadFinished);
-        connect(manager, &ISerialManager::fwVersionReadFinished,
+        connect(manager, &AbstractSerialManager::fwVersionReadFinished,
                 this, &SerialSignalProxy::fwVersionReadFinished);
-        connect(manager, &ISerialManager::inspectionsReadFinished,
+        connect(manager, &AbstractSerialManager::inspectionsReadFinished,
                 this, &SerialSignalProxy::inspectionsReadFinished);
-        connect(manager, &ISerialManager::controlRangeReadFinished,
+        connect(manager, &AbstractSerialManager::controlRangeReadFinished,
                 this, &SerialSignalProxy::controlRangeReadFinished);
-        connect(manager, &ISerialManager::logsReadFinished,
+        connect(manager, &AbstractSerialManager::logsReadFinished,
                 this, &SerialSignalProxy::logsReadFinished);
+<<<<<<< HEAD
 <<<<<<< HEAD
         connect(manager, &ISerialManager::failedToConnect,
                 this, &SerialSignalProxy::failedToConnect);
@@ -47,6 +48,12 @@ public:
         connect(manager, &ISerialManager::startDelayReadFinished,
                 this, &SerialSignalProxy::startDelayReadFinished);
         connect(manager, &ISerialManager::intervalReadFinished,
+                this, &SerialSignalProxy::intervalReadFinished);
+>>>>>>> dev1
+=======
+        connect(manager, &AbstractSerialManager::startDelayReadFinished,
+                this, &SerialSignalProxy::startDelayReadFinished);
+        connect(manager, &AbstractSerialManager::intervalReadFinished,
                 this, &SerialSignalProxy::intervalReadFinished);
 >>>>>>> dev1
         qDebug() << "failedToConnect connection type:"
@@ -69,6 +76,7 @@ signals:
     void failedToConnect();
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     void startDelayReadFinished();
     void measureIntervalReadFinished();
 =======
@@ -81,9 +89,14 @@ signals:
     void startDelayReadFinished();
     void intervalReadFinished();
 >>>>>>> dev1
+=======
+    void deviceFound(const QString& id);
+    void startDelayReadFinished();
+    void intervalReadFinished();
+>>>>>>> dev1
 
 private:
-    ISerialManager* m_current = nullptr;
+    AbstractSerialManager* m_current = nullptr;
 };
 
 #endif

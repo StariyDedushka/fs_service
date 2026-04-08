@@ -4,6 +4,7 @@ Item {
     id: root
     property alias contentsText: contents.text
     property alias labelText: label.text
+    property alias labelWidth: label.width
     property alias rectBorderColor: contentsArea.border.color
     property alias rectColor: contentsArea.color
     property alias rectRadius: contentsArea.radius
@@ -15,6 +16,8 @@ Item {
             id: label
             height: contentsArea.height
             width: 120
+            font.pixelSize: 16
+            anchors.verticalCenter: parent.verticalCenter
             text: "placeholder"
         }
         Rectangle {

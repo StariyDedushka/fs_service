@@ -9,11 +9,6 @@ Rectangle {
     color: "transparent"
     property alias source: icon.source
 
-    // property Item topNeighbor: null
-    // anchors.top: topNeighbor ? topNeighbor.bottom : parent.top
-    // anchors.topMargin: topNeighbor ? 15 : 20
-    // anchors.horizontalCenter: parent.horizontalCenter
-
     Image {
         id: icon
         anchors.centerIn: parent
@@ -29,6 +24,13 @@ Rectangle {
         volume: 0.8
     }
 
+<<<<<<< HEAD
+=======
+    // HoverHandler {
+    //     cursorShape: Qt.PointingHandCursor
+    // }
+
+>>>>>>> dev1
     ShaderEffect {
         id: shader
         anchors.fill: icon
@@ -54,9 +56,11 @@ Rectangle {
         hoverEnabled: true
         onEntered: {
             shader.targetColor = "#CCCCCC"
+            cursorShape = Qt.PointingHandCursor
         }
         onExited: {
             shader.targetColor = "#FFFFFF"
+            cursorShape = Qt.ArrowCursor
         }
     }
 

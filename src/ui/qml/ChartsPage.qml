@@ -24,9 +24,14 @@ Item {
             interval: 300
             repeat: false
             onTriggered: {
+<<<<<<< HEAD
                 DeviceInfo.activeStorage().setLogDataStart(timeRange.fromValue)
                 DeviceInfo.activeStorage().setLogDataEnd(timeRange.toValue)
                 console.log("time range from changed")
+=======
+                DeviceInfo.storage.setLogDataRange(timeRange.fromValue, timeRange.toValue)
+                console.log("time range from-to changed")
+>>>>>>> dev1
             }
 
     }

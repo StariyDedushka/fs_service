@@ -1,10 +1,10 @@
 #ifndef SI3KINFOSTORAGE_H
 #define SI3KINFOSTORAGE_H
 
-#include "iinfostorage.h"
+#include "abstractinfostorage.h"
 #include "logging.h"
 
-class Si3kInfoStorage: public IInfoStorage
+class Si3kInfoStorage: public AbstractInfoStorage
 {
     Q_OBJECT
     QML_ELEMENT
@@ -27,6 +27,7 @@ public:
     QByteArray getDeviceInfo() const override { return deviceInfo; }
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     int getMeasureInterval() const override { return measureTimeInterval; }
     int getStartDelay() const override { return startDelay; }
 =======
@@ -35,11 +36,19 @@ public:
     QVector<Data::LogPoint> getLogData() override { return logs; }
 >>>>>>> dev1
 =======
+=======
+>>>>>>> dev1
     Q_INVOKABLE int getMeasureInterval() const override { return measureTimeInterval; }
     Q_INVOKABLE int getStartDelay() const override { return measureStartDelay; }
     QVector<Data::LogPoint> getLogData() override { return logs; }
     Q_INVOKABLE long getLogStartTime() override { return logStartTime; }
     Q_INVOKABLE long getLogEndTime() override { return logEndTime; }
+<<<<<<< HEAD
+>>>>>>> dev1
+=======
+    Q_INVOKABLE QString getLocation() const override { return location; }
+    Q_INVOKABLE QString getResponsible() const override { return responsible; }
+    Q_INVOKABLE QString getCompany() const override { return companyName; }
 >>>>>>> dev1
 
     /**
@@ -60,6 +69,7 @@ public:
     Q_INVOKABLE void setDateTimeNow() override;
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     Q_INVOKABLE void setMeasureInterval(int interval) override;
     Q_INVOKABLE void setStartDelay(int delay) override;
 =======
@@ -72,6 +82,15 @@ public:
     Q_INVOKABLE void setLogDataStart(double val) override;
     Q_INVOKABLE void setLogDataEnd(double val) override;
     Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
+>>>>>>> dev1
+=======
+    Q_INVOKABLE void setMeasureInterval(int minutes) override;
+    Q_INVOKABLE void setStartDelay(int minutes) override;
+    Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
+    Q_INVOKABLE void setLogDataRange(double from, double to) override;
+    Q_INVOKABLE void setLocation(const QString& place) override;
+    Q_INVOKABLE void setResponsible(const QString& name) override;
+    Q_INVOKABLE void setCompany(const QString& company) override;
 >>>>>>> dev1
     /**
      * @brief setTimeZone
@@ -89,6 +108,10 @@ private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;
     void decimateLogToSize(QVector<Data::LogPoint>& data) override;
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+    void cutLogData(QVector<Data::LogPoint>& data) override;
+>>>>>>> dev1
 =======
     void cutLogData(QVector<Data::LogPoint>& data) override;
 >>>>>>> dev1
@@ -103,9 +126,15 @@ private:
     int measureTimeInterval = 1;
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     int startDelay = 15;
 =======
     QVector<Data::LogPoint> logs;
+    int measureStartDelay = 15;
+>>>>>>> dev1
+=======
+    QVector<Data::LogPoint> logs;
+    QVector<Data::LogPoint> logsFiltered;
     int measureStartDelay = 15;
 >>>>>>> dev1
 =======
@@ -117,6 +146,9 @@ private:
     QString ModelDevice;
     QString fwVersion;
     QString snDevice;
+    QString responsible;
+    QString companyName;
+    QString location;
     QDateTime dateTime;
     QByteArray deviceInfo;
 };
