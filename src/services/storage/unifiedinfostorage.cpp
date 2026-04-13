@@ -1,0 +1,301 @@
+// unifiedinfostorage.cpp
+#include "unifiedinfostorage.h"
+#include "logprocessor1xx.h"
+#include "logprocessorsi3k.h"
+
+UnifiedInfoStorage::UnifiedInfoStorage()
+    : m_processor(std::make_unique<LogProcessorSi3k>())
+{
+}
+
+UnifiedInfoStorage::UnifiedInfoStorage(std::unique_ptr<AbstractLogProcessor> processor)
+    : m_processor(std::move(processor))
+{
+}
+
+void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<AbstractLogProcessor> processor)
+{
+    m_processor = std::move(processor);
+    updateFilteredLogs();
+}
+
+void UnifiedInfoStorage::autoSelectProcessor()
+{
+    if (m_modelDevice == "1xx" || m_modelDevice == "2xx") {
+        setLogProcessor(std::make_unique<LogProcessor1xx>());
+    } else if (m_modelDevice == "si3k") {
+        setLogProcessor(std::make_unique<LogProcessorSi3k>());
+    }
+}
+
+int UnifiedInfoStorage::getControlRangeLower(const QString& field) const
+{
+    auto it = m_currentRanges.find(field);
+    return it != m_currentRanges.end() ? it->first : 0;
+}
+
+int UnifiedInfoStorage::getControlRangeUpper(const QString& field) const
+{
+    auto it = m_currentRanges.find(field);
+    return it != m_currentRanges.end() ? it->second : 0;
+}
+
+std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>
+UnifiedInfoStorage::getRangeFor211()
+{
+    return std::make_tuple(
+        m_inTempLower, m_inTempUpper,
+        m_inHumidLower, m_inHumidUpper,
+        m_outTempLower, m_outTempUpper,
+        m_outHumidLower, m_outHumidUpper
+        );
+}
+
+void UnifiedInfoStorage::setTemperature(float t)
+{
+    m_temperature = t;
+}
+
+void UnifiedInfoStorage::setHumid(float h)
+{
+    m_humidity = h;
+}
+
+void UnifiedInfoStorage::setVerificationDate(const QDate& d)
+{
+    m_verificationDate = d;
+}
+
+void UnifiedInfoStorage::setModelDevice(const QString& deviceModel)
+{
+    m_modelDevice = deviceModel;
+    autoSelectProcessor();
+    emit activeDeviceChanged(deviceModel);
+}
+
+void UnifiedInfoStorage::setFwVersion(const QString& fw)
+{
+    m_fwVersion = fw;
+    emit fwVersionChanged();
+}
+
+void UnifiedInfoStorage::setSn(const QString& sn)
+{
+    m_serialNumber = sn;
+    emit snChanged();
+}
+
+void UnifiedInfoStorage::setControlRangeLower(const QString& field, int limit)
+{
+    m_currentRanges[field].first = limit;
+    emit controlRangesChanged(field, limit, getControlRangeUpper(field));
+}
+
+void UnifiedInfoStorage::setControlRangeUpper(const QString& field, int limit)
+{
+    m_currentRanges[field].second = limit;
+    emit controlRangesChanged(field, getControlRangeLower(field), limit);
+}
+
+void UnifiedInfoStorage::setControlRange(const QString& field, int min, int max)
+{
+    m_currentRanges[field] = {min, max};
+    emit controlRangesChanged(field, min, max);
+}
+
+void UnifiedInfoStorage::setDateTime(const QDateTime& dt)
+{
+    m_dateTime = dt;
+    emit dateTimeChanged();
+}
+
+void UnifiedInfoStorage::setDateTime(const QString& dt)
+{
+    QDate resultDate;
+    QTime resultTime;
+    QStringList dateTimeList = dt.split(" ");
+
+    if (dateTimeList.size() >= 2) {
+        QStringList date = dateTimeList[0].split("/");
+        if (date.size() >= 3) {
+            resultDate.setDate(date[0].toUInt(), date[1].toUInt(), date[2].toUInt());
+        }
+
+        QStringList time = dateTimeList[1].split(":");
+        if (time.size() >= 2) {
+            resultTime.setHMS(time[0].toUInt(), time[1].toUInt(), 0);
+        }
+
+        m_dateTime.setDate(resultDate);
+        m_dateTime.setTime(resultTime);
+        emit dateTimeChanged();
+    }
+}
+
+void UnifiedInfoStorage::setDate(const QString& date)
+{
+    QDate resultDate;
+    QStringList dateList = date.split("/");
+    if (dateList.size() >= 3) {
+        resultDate.setDate(dateList[2].toUInt(), dateList[1].toUInt(), dateList[0].toUInt());
+        m_dateTime.setDate(resultDate);
+        emit dateChanged();
+    }
+}
+
+void UnifiedInfoStorage::setTime(const QString& time)
+{
+    QTime resultTime;
+    QStringList timeList = time.split(":");
+    if (timeList.size() >= 2) {
+        resultTime.setHMS(timeList[0].toUInt(), timeList[1].toUInt(), 0);
+        m_dateTime.setTime(resultTime);
+        emit timeChanged();
+    }
+}
+
+void UnifiedInfoStorage::setDateTimeNow()
+{
+    m_dateTime.setDate(QDate::currentDate());
+    m_dateTime.setTime(QTime::currentTime());
+    emit dateTimeChanged();
+}
+
+void UnifiedInfoStorage::setMeasureInterval(int minutes)
+{
+    m_measureInterval = minutes;
+    emit intervalChanged();
+}
+
+void UnifiedInfoStorage::setStartDelay(int minutes)
+{
+    m_startDelay = minutes;
+    emit startDelayChanged();
+}
+
+void UnifiedInfoStorage::setLogTimePeriod(long start, long end)
+{
+    m_logStartTime = start;
+    m_logEndTime = end;
+    emit logsTimePeriodChanged();
+    updateFilteredLogs();
+}
+
+void UnifiedInfoStorage::setLogDataRange(double from, double to)
+{
+    m_logDataStart = from;
+    m_logDataEnd = to;
+    updateFilteredLogs();
+}
+
+void UnifiedInfoStorage::setLocation(const QString& place)
+{
+    m_location = place;
+}
+
+void UnifiedInfoStorage::setResponsible(const QString& name)
+{
+    m_responsible = name;
+}
+
+void UnifiedInfoStorage::setCompany(const QString& company)
+{
+    m_companyName = company;
+}
+
+void UnifiedInfoStorage::setTimezone(int shift)
+{
+    m_timezoneShift = shift;
+    emit timezoneChanged();
+}
+
+void UnifiedInfoStorage::setDeviceInfo(const QByteArray& info)
+{
+    m_deviceInfo = info;
+}
+
+void UnifiedInfoStorage::setVolumeLevel(uint8_t level)
+{
+    m_volumeLevel = level;
+}
+
+void UnifiedInfoStorage::setBlockSizeValue(uint32_t size)
+{
+    m_blockSizeValue = size;
+}
+
+void UnifiedInfoStorage::setDataBlock(const QByteArray& db)
+{
+    m_dataBlock = db;
+}
+
+void UnifiedInfoStorage::setRangeValue(uint8_t range)
+{
+    m_rangeValue = range;
+}
+
+void UnifiedInfoStorage::setControlSettings(bool* array)
+{
+    for (int i = 0; i < 9; ++i) {
+        m_controlSettings[i] = array[i];
+    }
+}
+
+void UnifiedInfoStorage::setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
+                                        uint8_t InHumidLower, uint8_t InHumidUpper,
+                                        int8_t OutTempLower, int8_t OutTempUpper,
+                                        uint8_t OutHumidLower, uint8_t OutHumidUpper)
+{
+    m_inTempLower = InTempLower;
+    m_inTempUpper = InTempUpper;
+    m_inHumidLower = InHumidLower;
+    m_inHumidUpper = InHumidUpper;
+    m_outTempLower = OutTempLower;
+    m_outTempUpper = OutTempUpper;
+    m_outHumidLower = OutHumidLower;
+    m_outHumidUpper = OutHumidUpper;
+}
+
+void UnifiedInfoStorage::setSensorType211(bool isInner)
+{
+    m_isInnerSensor = isInner;
+}
+
+void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
+{
+    m_logs = data;
+    updateFilteredLogs();
+}
+
+void UnifiedInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data)
+{
+    if (m_processor) {
+        m_processor->filterAnomalies(data);
+    }
+}
+
+void UnifiedInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data)
+{
+    if (m_processor) {
+        m_processor->decimateToSize(data);
+    }
+}
+
+void UnifiedInfoStorage::cutLogData(QVector<Data::LogPoint>& data)
+{
+    for (int i = data.size() - 1; i >= 0; --i) {
+        if (data[i].timestamp < m_logStartTime + (m_logEndTime - m_logStartTime) * m_logDataStart ||
+            data[i].timestamp > m_logStartTime + (m_logEndTime - m_logStartTime) * m_logDataEnd) {
+            data.remove(i);
+        }
+    }
+}
+
+void UnifiedInfoStorage::updateFilteredLogs()
+{
+    m_logsFiltered = m_logs;
+    filterLogRecords(m_logsFiltered);
+    cutLogData(m_logsFiltered);
+    decimateLogToSize(m_logsFiltered);
+    emit logsDataChanged(m_logsFiltered);
+}

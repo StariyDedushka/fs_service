@@ -36,7 +36,7 @@ function initWebChannel() {
         dataBridge.controlRangesUpdated.connect(function(ranges) {
             updateControlRanges(ranges);
         });
-       dataBridge.saveChartRequested.connect(saveAsPdf);
+       dataBridge.saveChartRequested.connect(saveAsImage);
 
         // Пробуем загрузить данные, которые уже есть (если страница открыта после чтения)
         dataBridge.getChartData(function(data) {
@@ -174,20 +174,16 @@ function updateControlRanges(ranges) {
     chart.update();
 }
 
-var saveAsPdf = () => {
-    console.log('saveAsPdf called');
+var saveAsImage = () => {
     const dpi = 150;
     html2canvas(document.getElementById("myChart"), { scale: dpi / 96 })
         .then(function(renderedCanvas) {
-            console.log('html2canvas done');
-            const { jsPDF } = window.jspdf;
-            var img = renderedCanvas.toDataURL('image/png');
-            var doc = new jsPDF();
-            doc.addImage(img, 'PNG', 10, 10, 190, 110);
-            doc.save('test.pdf');
-            console.log('PDF saved');
+            const link = document.createElement('a');
+            link.download = 'chart.png';
+            link.href = renderedCanvas.toDataURL('image/png');
+            link.click();
         })
         .catch(function(err) {
             console.error('html2canvas error: ' + err);
         });
-}
+};

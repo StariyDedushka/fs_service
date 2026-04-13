@@ -42,7 +42,7 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onSnChanged() {
-                    snDisplay.contentsText = DeviceInfo.storage.getSn()
+                    snDisplay.contentsText = DeviceInfo.getSn()
                     }
                 }
                 }
@@ -56,7 +56,7 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onFwVersionChanged() {
-                    fwDisplay.contentsText = DeviceInfo.storage.getFwVersion()
+                    fwDisplay.contentsText = DeviceInfo.getFwVersion()
                     }
                 }
                 }
@@ -70,7 +70,7 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onTimezoneChanged() {
-                    timezoneDisplay.contentsText = DeviceInfo.storage.getTimezone()
+                    timezoneDisplay.contentsText = DeviceInfo.getTimezone()
                     }
                 }
                 }
@@ -84,7 +84,7 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onStartDelayChanged() {
-                    delayDisplay.contentsText = DeviceInfo.storage.getStartDelay()
+                    delayDisplay.contentsText = DeviceInfo.getStartDelay()
                     }
                 }
                 }
@@ -98,7 +98,7 @@ Item {
                 Connections {
                     target: DeviceInfo
                     function onIntervalChanged() {
-                    intervalDisplay.contentsText = DeviceInfo.storage.getMeasureInterval()
+                    intervalDisplay.contentsText = DeviceInfo.getMeasureInterval()
                     }
                 }
                 }
@@ -142,8 +142,8 @@ Item {
                     id: slider
                     width: 400
                     checkpoints: {
-                        if(DeviceInfo.storage) {
-                            var device = DeviceInfo.storage.getModelDevice()
+                        if(DeviceInfo) {
+                            var device = DeviceInfo.getModelDevice()
                             if(device === "si3k")
                                 return [2, 8, 15, 25, 30]
                             else if(device === "1xx")
@@ -168,10 +168,10 @@ Item {
                     text: qsTr("Записать настройки")
                     anchors.horizontalCenter: parent.horizontalCenter
                     onClicked: {
-                        DeviceInfo.storage.setDateTimeNow()
-                        DeviceInfo.storage.setMeasureInterval(intervalField.contents)
-                        DeviceInfo.storage.setControlRange("temperature", slider.from, slider.to)
-                        DeviceInfo.storage.setStartDelay(delayField.contents)
+                        DeviceInfo.setDateTimeNow()
+                        DeviceInfo.setMeasureInterval(intervalField.contents)
+                        DeviceInfo.setControlRange("temperature", slider.from, slider.to)
+                        DeviceInfo.setStartDelay(delayField.contents)
                         SerialDispatcher.manager.writeAllSettings();
                     }
                 }

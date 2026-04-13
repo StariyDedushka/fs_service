@@ -108,19 +108,19 @@ Item {
             id: locationField
             labelText: qsTr("Месторасположение")
             labelWidth: 150
-            onEdited: DeviceInfo.storage.setLocation(contents)
+            onEdited: DeviceInfo.setLocation(contents)
         }
         LabeledField {
             id: companyField
             labelText: qsTr("Организация")
             labelWidth: locationField.labelWidth
-            onEdited: DeviceInfo.storage.setCompany(contents)
+            onEdited: DeviceInfo.setCompany(contents)
         }
         LabeledField {
             id: responsibleField
             labelText: qsTr("Ответственный")
             labelWidth: locationField.labelWidth
-            onEdited: DeviceInfo.storage.setResponsible(contents)
+            onEdited: DeviceInfo.setResponsible(contents)
         }
     }
 }

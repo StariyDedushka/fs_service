@@ -54,6 +54,7 @@ signals:
     void deviceFound(const QString& id);
     void startDelayReadFinished();
     void intervalReadFinished();
+    void connected();
 
 private:
     AbstractSerialManager* m_current = nullptr;

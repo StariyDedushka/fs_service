@@ -1,3 +1,4 @@
+// deviceinfodispatcher.h
 #ifndef DEVICEINFODISPATCHER_H
 #define DEVICEINFODISPATCHER_H
 
@@ -13,16 +14,19 @@ class DeviceInfoDispatcher : public QObject {
 
 public:
     explicit DeviceInfoDispatcher(SerialManagerDispatcher* factory = nullptr, QObject* parent = nullptr);
+
     void registerStorage(const QString& storageId, AbstractInfoStorage* storage);
     void unregisterStorage(const QString& storageId);
+
     Q_INVOKABLE AbstractInfoStorage* getStorage(const QString& storageId);
     Q_INVOKABLE void setActiveStorage(const QString& storageId);
+
     QStringList availableStorages() const;
     Q_INVOKABLE AbstractInfoStorage* activeStorage() const;
     Q_INVOKABLE QString activeStorageType() const;
 
 public slots:
-    void onActiveManagerChanged();
+    void onActiveProtocolChanged();
 
 signals:
     void storageRegistered(const QString& storageId);
@@ -30,40 +34,20 @@ signals:
     void activeStorageChanged(AbstractInfoStorage* storage);
     void availableStoragesChanged();
     void fwVersionChanged();
-    /**
-     * @brief signals change in the timezoneShift parameter
-     */
     void timezoneChanged();
-    /**
-     * @brief signals change in the current dateTime parameter
-     */
     void dateTimeChanged();
-    /**
-     * @brief signals change in the current dateTime.time parameter
-     */
     void timeChanged();
-    /**
-     * @brief signals change in the current dateTime.date parameter
-     */
     void dateChanged();
-    /**
-     * @brief signals change in the current temperature control interval
-     */
     void controlRangesChanged();
-
-    /**
-     * @brief signals change in the current serial number value
-     */
     void snChanged();
     void intervalChanged();
     void startDelayChanged();
 
 private:
-
     QMap<QString, AbstractInfoStorage*> m_storages;
     QString m_activeStorageId;
     AbstractInfoStorage* m_activeStorage = nullptr;
-    SerialManagerDispatcher* m_factory;
+    SerialManagerDispatcher* m_factory = nullptr;
 };
 
-#endif
+#endif // DEVICEINFODISPATCHER_H

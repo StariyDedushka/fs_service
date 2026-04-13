@@ -1,10 +1,15 @@
+// deviceinfodispatcher.cpp
 #include "deviceinfodispatcher.h"
 
 DeviceInfoDispatcher::DeviceInfoDispatcher(SerialManagerDispatcher* factory, QObject* parent)
     : QObject(parent)
     , m_factory(factory)
 {
-    connect(m_factory, &SerialManagerDispatcher::activeManagerChanged, this, &DeviceInfoDispatcher::onActiveManagerChanged);
+    if (m_factory) {
+        // Используем новый сигнал activeProtocolChanged
+        connect(m_factory, &SerialManagerDispatcher::activeProtocolChanged,
+                this, &DeviceInfoDispatcher::onActiveProtocolChanged);
+    }
 }
 
 void DeviceInfoDispatcher::registerStorage(const QString& storageId, AbstractInfoStorage* storage)
@@ -17,7 +22,6 @@ void DeviceInfoDispatcher::registerStorage(const QString& storageId, AbstractInf
         m_storages[storageId] = storage;
         emit storageRegistered(storageId);
         emit availableStoragesChanged();
-
     }
 }
 
@@ -43,7 +47,6 @@ void DeviceInfoDispatcher::unregisterStorage(const QString& storageId)
         emit storageUnregistered(storageId);
         emit availableStoragesChanged();
 
-        // Если больше нет менеджеров
         if (m_storages.isEmpty()) {
             emit activeStorageChanged(m_activeStorage);
         }
@@ -57,21 +60,23 @@ AbstractInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
 
 void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
 {
-    if (!m_storages.contains(storageId) || m_activeStorageId == storageId) {
-        Logger::logInfo(QString("Dispatcher tried setting a storage that is already set. Type: %1")
-                                .arg(storageId)
-                                .toStdString());
+    if (!m_storages.contains(storageId)) {
+        Logger::logInfo(QString("Storage not found: %1").arg(storageId).toStdString());
         return;
     }
 
-    // Отключаем старое хранилище
-    if (m_activeStorage)
+    if (m_activeStorageId == storageId) {
+        return;
+    }
+
+    if (m_activeStorage) {
         disconnect(m_activeStorage, nullptr, this, nullptr);
+    }
 
     m_activeStorageId = storageId;
     m_activeStorage = m_storages[storageId];
 
-    // Пробрасываем сигналы нового хранилища
+    // Проксируем сигналы
     connect(m_activeStorage, &AbstractInfoStorage::snChanged,
             this, &DeviceInfoDispatcher::snChanged);
     connect(m_activeStorage, &AbstractInfoStorage::timezoneChanged,
@@ -87,7 +92,7 @@ void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
     connect(m_activeStorage, &AbstractInfoStorage::startDelayChanged,
             this, &DeviceInfoDispatcher::startDelayChanged);
 
-    Logger::logInfo(QString("Storage dispatcher set a new storage: %1").arg(storageId).toStdString());
+    Logger::logInfo(QString("Storage dispatcher set new storage: %1").arg(storageId).toStdString());
     emit activeStorageChanged(m_activeStorage);
 }
 
@@ -106,8 +111,18 @@ QString DeviceInfoDispatcher::activeStorageType() const
     return m_activeStorageId;
 }
 
-void DeviceInfoDispatcher::onActiveManagerChanged() {
-    Logger::logInfo(">>> onActiveManagerChanged called, setting: " + m_factory->activeManagerType().toStdString());
-    setActiveStorage(m_factory->activeManagerType());
-    m_activeStorage->setModelDevice(m_factory->activeManagerType());
+void DeviceInfoDispatcher::onActiveProtocolChanged()
+{
+    if (!m_factory) return;
+
+    // Используем новый метод activeProtocol() вместо activeManagerType()
+    QString activeProtocol = m_factory->activeProtocol();
+
+    Logger::logInfo(">>> onActiveProtocolChanged called, setting: " + activeProtocol.toStdString());
+
+    setActiveStorage(activeProtocol);
+
+    if (m_activeStorage) {
+        m_activeStorage->setModelDevice(activeProtocol);
+    }
 }

@@ -1,0 +1,85 @@
+#ifndef PROTOCOLSI3K_H
+#define PROTOCOLSI3K_H
+
+#include "abstractserialprotocol.h"
+
+class ProtocolSi3k : public AbstractSerialProtocol
+{
+    Q_OBJECT
+
+public:
+    explicit ProtocolSi3k(QObject *parent = nullptr);
+    ~ProtocolSi3k() override = default;
+
+    // AbstractSerialProtocol interface
+    QByteArray buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const override;
+
+    // Handshake
+    uint8_t getHandshakeCommand() const override { return 57; }
+    bool isValidHandshakeResponse(const QByteArray &response) const override;
+    QString parseDeviceType(const QByteArray &response) const override;
+
+    // Дата/время
+    QByteArray encodeDateTime(const QDateTime &dateTime) const override;
+    QDateTime decodeDateTime(const QByteArray &data) const override;
+    uint8_t getWriteDateTimeCommand() const override { return 50; }
+    uint8_t getReadDateTimeCommand() const override { return 0x3E; }
+    uint8_t getApplyDateTimeCommand() const override { return 51; }
+    QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
+
+    // EEPROM
+    uint8_t getReadEepromCommand() const override { return 7; }
+    uint8_t getWriteEepromCommand() const override { return 8; }
+    QByteArray buildReadEepromCommand(uint8_t address) const override;
+    QByteArray buildWriteEepromCommand(uint8_t address, uint8_t value) const override;
+
+    // Логи
+    uint8_t getReadLogsCommand() const override { return 56; }
+    uint8_t getReadLogSizeCommand() const override { return 55; }
+    QByteArray buildReadLogsCommand() const override;
+    QByteArray buildReadLogSizeCommand() const override;
+    QVector<Data::LogPoint> parseLogs(const QByteArray &data) const override;
+    uint32_t parseLogSize(const QByteArray &data) const override;
+
+    // Инспекции
+    uint8_t getReadInspectionsCommand() const override { return 59; }
+    uint8_t getReadInspectionsSizeCommand() const override { return 58; }
+    QByteArray buildReadInspectionsCommand() const override;
+    QByteArray buildReadInspectionsSizeCommand() const override;
+    int parseInspectionsSize(const QByteArray &data) const override;
+
+    // Firmware
+    uint8_t getReadFirmwareCommand() const override { return 7; }
+    uint8_t getFirmwareEepromStart() const override { return 0x30; }
+    uint8_t getFirmwareEepromLength() const override { return 3; }
+    QString parseFirmwareVersion(const QByteArray &data) const override;
+
+    // Serial Number
+    uint8_t getSerialNumberEepromStart() const override { return 0x28; }
+    uint8_t getSerialNumberEepromLength() const override { return 4; }
+    QString parseSerialNumber(const QByteArray &data) const override;
+
+    // Timezone
+    uint8_t getTimezoneEepromStart() const override { return 0x50; }
+    uint8_t getTimezoneEepromLength() const override { return 6; }
+    int parseTimezone(const QByteArray &data) const override;
+    QByteArray encodeTimezone(int timezone) const override;
+
+    // Control Range
+    uint8_t getControlRangeEepromStart() const override { return 0x44; }
+    uint8_t getControlRangeEepromLength() const override { return 4; }
+    void parseControlRange(const QByteArray &data, int &lower, int &upper) const override;
+    QByteArray buildControlRangeCommands(int lower, int upper) const override;
+
+    // Интервал и задержка
+    uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
+    uint8_t getStartDelayEeprom() const override { return 0x21; }
+
+    // Температура/Влажность
+    uint8_t getReadTempHumidCommand() const override { return 0x14; }
+    void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
+
+    QString protocolType() const override { return QStringLiteral("si3k"); }
+};
+
+#endif // PROTOCOLSI3K_H

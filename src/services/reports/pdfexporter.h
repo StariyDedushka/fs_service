@@ -1,5 +1,5 @@
-#ifndef JOURNAL_H
-#define JOURNAL_H
+#ifndef PDFEXPORTER_H
+#define PDFEXPORTER_H
 
 #include <QObject>
 #include <QPdfWriter>
@@ -15,34 +15,29 @@
 #include "exportdatafrombytes.h"
 #include "deviceinfodispatcher.h"
 #include "globaldefines.h"
+#include "unifiedinfostorage.h"
 
 /**
-* @brief The Journal class
+* @brief The PdfExporter class
 *
-* @details The Journal class is responsible for analyzing temperature and humidity data by calculating the middle values for specific periods of the day.
+* @details The PdfExporter class is responsible for analyzing temperature and humidity data by calculating the middle values for specific periods of the day.
 * It aggregates this processed data and generates a detailed PDF journal, providing an insightful summary of daily environmental conditions.
 * This class ensures precise data handling and offers an easy-to-read report format for comprehensive review.
 */
-class Journal : public QObject
+class PdfExporter : public QObject
 {
   Q_OBJECT
 
 public:
-  Journal(DeviceInfoDispatcher *storage, const QString &location, const QString &organization, const QString &responsiblePerson, QVector<ExportDataFromBytes::Data> &exp);
+  PdfExporter();
 
-  struct DayAverage{
-    QDateTime date;
-    float middleTempFirstHalf;
-    float middleTempSecondHalf;
-    float middleHumidFirstHalf;
-    float middleHumidSecondHalf;
-  };
 
 public slots:
- void createJournal(const QString &fileName);
+ void createPdf(const QString &fileName);
+
 
 signals:
- void JournalCreateDone();
+ void pdfCreated();
 
 private:
      QString location;
@@ -52,12 +47,10 @@ private:
      QString sensorType;
      QString serialNumber;
      QString nextCheckDate;
-     DeviceInfoDispatcher *storage;
-     QVector<ExportDataFromBytes::Data> &entries;
-     QVector<DayAverage> reportData;
+     UnifiedInfoStorage *storage;
      void drawHeader(QTextDocument &document) const;
      void drawEntries(QTextTable &table) const;
      void calculateRangeOfEachDay();
 };
 
-#endif // JOURNAL_H
+#endif // PDFEXPORTER_H

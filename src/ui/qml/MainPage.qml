@@ -10,7 +10,7 @@ Item {
     property bool dataReceived: false
     property bool connected: false
     Connections {
-        target: SerialProxy
+        target: SerialDispatcher
         function onLogsReadFinished() {
             dataReceived = true;
         }
@@ -203,7 +203,7 @@ Item {
                         }
                     }
                     Connections {
-                        target: SerialProxy
+                        target: SerialDispatcher
                         function onFailedToConnect() {
                             btnLoad.btnState = false
                         }
@@ -241,7 +241,7 @@ Item {
                         SerialDispatcher.connectToDevice()
                     }
                     Connections {
-                        target: SerialProxy
+                        target: SerialDispatcher
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
                         }
@@ -315,13 +315,13 @@ Item {
 
 
                     Connections {
-                        target: SerialProxy
+                        target: SerialDispatcher
                         function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
                         function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
                         function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
                         function onControlRangeReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSnReadFinished()             { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFwVersionReadFinished()      { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
+                        function onSerialNumberReadFinished()             { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
+                        function onFirmwareVersionReadFinished()      { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
                         function onInspectionsReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
                         function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
                         function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }

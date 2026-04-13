@@ -5,10 +5,10 @@ DaemonCore::DaemonCore(SerialManagerDispatcher *factory, QObject *parent)
     , factory(factory)
 {
     // Коннекты один раз — оба менеджера сигнализируют в одни слоты
-    connect(factory->getManager("si3k"), &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
-    connect(factory->getManager("si3k"), &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
-    connect(factory->getManager("1xx"),  &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
-    connect(factory->getManager("1xx"),  &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
+    // connect(factory->manager("si3k"), &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
+    // connect(factory->manager("si3k"), &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
+    // connect(factory->manager("1xx"),  &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
+    // connect(factory->manager("1xx"),  &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
 
     // activeManagerChanged намеренно НЕ подключаем к scanForDevices — это создаёт петлю
     scanTimer.setInterval(10000);
@@ -18,8 +18,8 @@ DaemonCore::DaemonCore(SerialManagerDispatcher *factory, QObject *parent)
 
 void DaemonCore::scanForDevices() {
     if (connected) return;
-    factory->getManager("si3k")->auto_search_com_ports();
-    factory->getManager("1xx")->auto_search_com_ports();
+    // factory->getManager("si3k")->auto_search_com_ports();
+    // factory->getManager("1xx")->auto_search_com_ports();
 }
 
 void DaemonCore::deviceConnected(const QString& device) {
@@ -27,10 +27,10 @@ void DaemonCore::deviceConnected(const QString& device) {
     scanTimer.stop(); // нет смысла продолжать скан после нахождения устройства
 
     // Определяем какой менеджер нашёл устройство и выставляем активным
-    if (sender() == factory->getManager("si3k"))
-        factory->setActiveManager("si3k");
-    else if (sender() == factory->getManager("1xx"))
-        factory->setActiveManager("1xx");
+    // if (sender() == factory->getManager("si3k"))
+    //     factory->setActiveManager("si3k");
+    // else if (sender() == factory->getManager("1xx"))
+    //     factory->setActiveManager("1xx");
 }
 
 void DaemonCore::deviceDisconnected(const QString& device) {

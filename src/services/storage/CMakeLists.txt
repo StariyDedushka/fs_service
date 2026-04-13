@@ -1,13 +1,18 @@
 add_library(storage STATIC
-    1xxstorage.cpp
-    1xxstorage.h
-    si3kstorage.cpp
-    si3kstorage.h
+    # 1xxstorage.cpp
+    # 1xxstorage.h
+    # si3kstorage.cpp
+    # si3kstorage.h
     abstractinfostorage.h
     deviceinfodispatcher.cpp
     deviceinfodispatcher.h
-    # databasemanager.cpp
-    # databasemanager.h
+    unifiedinfostorage.h
+    unifiedinfostorage.cpp
+    abstractlogprocessor.h
+    logprocessor1xx.cpp
+    logprocessor1xx.h
+    logprocessorsi3k.cpp
+    logprocessorsi3k.h
 )
 
 target_include_directories(storage

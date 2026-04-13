@@ -1,37 +1,18 @@
-#include "journal.h"
+#include "pdfexporter.h"
 
-Journal::Journal(DeviceInfoDispatcher *storage, const QString &location, const QString &organization,
-                 const QString &responsiblePerson,QVector<ExportDataFromBytes::Data> &exp)
-    : location(location)
-    , organization(organization)
-    , responsiblePerson(responsiblePerson)
-    , storage(storage)
-    , entries(exp)
-{
-  QString innerSensor = "Внутренний датчик";
-  QString externalSensor = "Внешний датчик";
-  calculateRangeOfEachDay();
-  // product = storage->activeStorage()->getModelDevice();
+PdfExporter::PdfExporter() {
 
-  if(product == DEV_1XX){
-      sensorType = innerSensor;
-    }
-  else{
-      // if(storage->activeStorage()->isInnerSensor()){
-      //     sensorType = innerSensor;
-      //   }
-      // else{
-      //     sensorType = externalSensor;
-      //   }
-    }
-
-  serialNumber = storage->activeStorage()->getSn();
-  QDate last_Verification = storage->activeStorage()->getVerificationDate();
-  QDate last_Verification2 =  last_Verification.addYears(2);
-  nextCheckDate = last_Verification2.toString("dd.MM.yyyy");
 }
 
-void Journal::createJournal(const QString &fileName) {
+void PdfExporter::createPdf(const QString& filename) {
+    QTextDocument document;
+    QTextCursor cursor(&document);
+    drawHeader(document);
+
+}
+
+
+void PdfExporter::createPdf(const QString &fileName) {
   QTextDocument document;
   // Create a QTextCursor to navigate and modify the document
   QTextCursor cursor(&document);
@@ -108,12 +89,12 @@ void Journal::createJournal(const QString &fileName) {
 
   // Print the QTextDocument to the PDF
   document.print(&writer);
-  emit JournalCreateDone();
+  emit PdfExporterCreateDone();
   QUrl fileUrl = QUrl::fromLocalFile(fileN);
   QDesktopServices::openUrl(fileUrl);
 }
 
-void Journal::drawHeader(QTextDocument &document) const {
+void PdfExporter::drawHeader(QTextDocument &document) const {
   QString dirDevice = "Местоположение Изделия\n";
   QString org = "Организация\n";
   QString dev = "Изделие: ";
@@ -198,7 +179,7 @@ void Journal::drawHeader(QTextDocument &document) const {
 
 }
 
-void Journal::drawEntries(QTextTable& table) const {
+void PdfExporter::drawEntries(QTextTable& table) const {
   int row = 2; // Starting from the third row, assuming the first two rows are headers
 
   for (int it = 0; it < reportData.size(); ++it) {
@@ -257,73 +238,5 @@ void Journal::drawEntries(QTextTable& table) const {
 
       // Move to the next set of rows
       row += 2;
-    }
-}
-
-
-void Journal::calculateRangeOfEachDay() {
-  QTime startTimeF(00, 00, 00);
-  QTime endTimeF(11, 59, 00);
-  QTime startTimeS(12, 00, 00);
-  QTime endTimeS(23, 59, 00);
-  QDateTime currentDay;
-  std::vector<float> tempFirstHalf;
-  std::vector<float> tempSecondHalf;
-  std::vector<float> humidFirstHalf;
-  std::vector<float> humidSecondHalf;
-
-  for (auto &entry : entries) {
-      if (!currentDay.isValid()) {
-          currentDay = entry.date;
-          qDebug()<<"no valid date";
-        }
-
-      if (entry.date.date()  !=  currentDay.date()) {
-          float tempFirst = tempFirstHalf.empty() ? 1000 : std::accumulate(tempFirstHalf.begin(), tempFirstHalf.end(), 0.0f) / tempFirstHalf.size();
-          float tempSecond = tempSecondHalf.empty() ? 1000 : std::accumulate(tempSecondHalf.begin(), tempSecondHalf.end(), 0.0f) / tempSecondHalf.size();
-          float humidFirst = humidFirstHalf.empty() ? 1000 : std::accumulate(humidFirstHalf.begin(), humidFirstHalf.end(), 0.0f) / humidFirstHalf.size();
-          float humidSecond = humidSecondHalf.empty() ? 1000 : std::accumulate(humidSecondHalf.begin(), humidSecondHalf.end(), 0.0f) / humidSecondHalf.size();
-
-          DayAverage middle{currentDay, tempFirst, tempSecond, humidFirst, humidSecond};
-          reportData.push_back(middle);
-
-          // Clear the temporary data for the new day
-          tempFirstHalf.clear();
-          tempSecondHalf.clear();
-          humidFirstHalf.clear();
-          humidSecondHalf.clear();
-
-          currentDay = entry.date;
-        }
-
-      // Add entry values to the correct half-day based on the time
-    //   if (entry.date.time() >=  startTimeF  &&  entry.date.time()  <=  endTimeF) {
-    //       if(storage->activeStorage()->isInnerSensor()){
-    //           tempFirstHalf.push_back(entry.values[2]);
-    //           humidFirstHalf.push_back(entry.values[3]);
-    //         }else{
-    //           tempFirstHalf.push_back(entry.values[0]);
-    //           humidFirstHalf.push_back(entry.values[1]);
-    //         }
-    //     } else if (entry.date.time() >=  startTimeS  &&  entry.date.time()  <=  endTimeS) {
-    //       if(storage->activeStorage()->isInnerSensor()){
-    //           tempSecondHalf.push_back(entry.values[2]);
-    //           humidSecondHalf.push_back(entry.values[3]);
-    //         }else{
-    //           tempSecondHalf.push_back(entry.values[0]);
-    //           humidSecondHalf.push_back(entry.values[1]);
-    //         }
-    //     }
-    }
-
-  // Handle the last day (if it hasn't been processed inside the loop)
-  if (!tempFirstHalf.empty() || !tempSecondHalf.empty() || !humidFirstHalf.empty() || !humidSecondHalf.empty()) {
-      float tempFirst = tempFirstHalf.empty() ? 1000 : std::accumulate(tempFirstHalf.begin(), tempFirstHalf.end(), 0.0f) / tempFirstHalf.size();
-      float tempSecond = tempSecondHalf.empty() ? 1000 : std::accumulate(tempSecondHalf.begin(), tempSecondHalf.end(), 0.0f) / tempSecondHalf.size();
-      float humidFirst = humidFirstHalf.empty() ? 1000 : std::accumulate(humidFirstHalf.begin(), humidFirstHalf.end(), 0.0f) / humidFirstHalf.size();
-      float humidSecond = humidSecondHalf.empty() ? 1000 : std::accumulate(humidSecondHalf.begin(), humidSecondHalf.end(), 0.0f) / humidSecondHalf.size();
-
-      DayAverage middle{currentDay, tempFirst, tempSecond, humidFirst, humidSecond};
-      reportData.push_back(middle);
     }
 }
