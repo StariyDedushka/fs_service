@@ -25,7 +25,7 @@
 #include "globaldefines.h"
 #include "data_structures.h"
 #include "abstractserialmanager.h"
-#include "abstractinfostorage.h"
+
 
 class SerialSi3kManager : public AbstractSerialManager
 {
@@ -33,7 +33,7 @@ class SerialSi3kManager : public AbstractSerialManager
 
 public:
 
-  SerialSi3kManager(AbstractInfoStorage* storage);
+  SerialSi3kManager(UnifiedInfoStorage* storage);
 
   ~SerialSi3kManager();
 
@@ -129,7 +129,7 @@ private slots:
   void handlePortError(QSerialPort::SerialPortError error);
 
 private:
-  std::pair<QDateTime, QDateTime> readLogStartEndTime();
+  std::pair<QDateTime, QDateTime> parseLogStartEndTime();
   bool isConnected; // Indicates the connection status of the serial port.
   void dumpLogs(const QVector<Data::LogPoint>& data);
   void dumpLogsBinary(const QByteArray& data);
@@ -149,7 +149,7 @@ private:
 
   QSerialPort *serial;
   QByteArray responseBuffer; // Holds received data.
-  AbstractInfoStorage *storage;
+  UnifiedInfoStorage *storage;
   QTimer interPacketTimer;
   QTimer globalTimeoutTimer;
   QTimer readDelayTimer; // polls incoming data buffer to lower CPU load

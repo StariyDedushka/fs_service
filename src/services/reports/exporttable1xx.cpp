@@ -1,6 +1,6 @@
 #include "exporttable1xx.h"
 
-ExportTable1xx::ExportTable1xx(AbstractInfoStorage *storage)
+ExportTable1xx::ExportTable1xx(UnifiedInfoStorage *storage)
     : m_storage(storage) {
 }
 
@@ -119,7 +119,7 @@ void ExportTable1xx::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
 }
 
-void ExportTable1xx::onStorageChanged(AbstractInfoStorage *storage) {
+void ExportTable1xx::onStorageChanged(UnifiedInfoStorage *storage) {
     if (m_storage != storage) {
         m_storage = storage;
         Logger::logInfo("Changed active storage in ExportTable");

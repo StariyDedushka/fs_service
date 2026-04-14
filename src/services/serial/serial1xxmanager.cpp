@@ -3,7 +3,7 @@
 #include <QDebug>//for debug
 
 
-Serial1xxManager::Serial1xxManager(AbstractInfoStorage* storage)
+Serial1xxManager::Serial1xxManager(UnifiedInfoStorage* storage)
     : serial(new QSerialPort(this))
     , storage(storage)
 {

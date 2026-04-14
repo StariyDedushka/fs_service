@@ -1,7 +1,5 @@
 // unifiedinfostorage.cpp
 #include "unifiedinfostorage.h"
-#include "logprocessor1xx.h"
-#include "logprocessorsi3k.h"
 
 UnifiedInfoStorage::UnifiedInfoStorage()
     : m_processor(std::make_unique<LogProcessorSi3k>())

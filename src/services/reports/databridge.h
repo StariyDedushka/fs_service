@@ -8,7 +8,6 @@
 #include <QtSql/QSqlQuery>
 #include <QDateTime>
 #include "data_structures.h"
-#include "deviceinfodispatcher.h"
 
 class DataBridge : public QObject
 {

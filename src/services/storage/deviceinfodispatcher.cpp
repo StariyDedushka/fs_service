@@ -12,7 +12,7 @@ DeviceInfoDispatcher::DeviceInfoDispatcher(SerialManagerDispatcher* factory, QOb
     }
 }
 
-void DeviceInfoDispatcher::registerStorage(const QString& storageId, AbstractInfoStorage* storage)
+void DeviceInfoDispatcher::registerStorage(const QString& storageId, UnifiedInfoStorage* storage)
 {
     if (!storage || storageId.isEmpty()) {
         return;
@@ -53,7 +53,7 @@ void DeviceInfoDispatcher::unregisterStorage(const QString& storageId)
     }
 }
 
-AbstractInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
+UnifiedInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
 {
     return m_storages.value(storageId, nullptr);
 }
@@ -77,19 +77,19 @@ void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
     m_activeStorage = m_storages[storageId];
 
     // Проксируем сигналы
-    connect(m_activeStorage, &AbstractInfoStorage::snChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::snChanged,
             this, &DeviceInfoDispatcher::snChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::timezoneChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::timezoneChanged,
             this, &DeviceInfoDispatcher::timezoneChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::controlRangesChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::controlRangesChanged,
             this, &DeviceInfoDispatcher::controlRangesChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::dateTimeChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::dateTimeChanged,
             this, &DeviceInfoDispatcher::dateTimeChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::fwVersionChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::fwVersionChanged,
             this, &DeviceInfoDispatcher::fwVersionChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::intervalChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::intervalChanged,
             this, &DeviceInfoDispatcher::intervalChanged);
-    connect(m_activeStorage, &AbstractInfoStorage::startDelayChanged,
+    connect(m_activeStorage, &UnifiedInfoStorage::startDelayChanged,
             this, &DeviceInfoDispatcher::startDelayChanged);
 
     Logger::logInfo(QString("Storage dispatcher set new storage: %1").arg(storageId).toStdString());
@@ -101,7 +101,7 @@ QStringList DeviceInfoDispatcher::availableStorages() const
     return m_storages.keys();
 }
 
-AbstractInfoStorage* DeviceInfoDispatcher::activeStorage() const
+UnifiedInfoStorage* DeviceInfoDispatcher::activeStorage() const
 {
     return m_activeStorage;
 }

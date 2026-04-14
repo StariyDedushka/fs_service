@@ -12,12 +12,12 @@
 #include "data_structures.h"
 #include "logging.h"
 
-class AbstractInfoStorage: public QObject
+class UnifiedInfoStorage: public QObject
 {
     Q_OBJECT
 
 public:
-    virtual ~AbstractInfoStorage() = default;
+    virtual ~UnifiedInfoStorage() = default;
 
     // Getters
     Q_INVOKABLE virtual uint getTimezone() const = 0;

@@ -1,14 +1,13 @@
 // applicationcontext.cpp
 #include "applicationcontext.h"
 #include "logging.h"
-#include "applicationconfiguration.h"
+// #include "applicationconfiguration.h"
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
 #include "serialmanagerdispatcher.h"
-#include "deviceinfodispatcher.h"
 #include "exportersignalproxy.h"
 #include "daemoncore.h"
-#include "serialsignalproxy.h"
+
 #include "unifiedinfostorage.h"
 #include "logprocessor1xx.h"
 #include "logprocessorsi3k.h"
@@ -21,7 +20,6 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_logger = std::make_unique<Logger>();
     m_unifiedStorage = std::make_unique<UnifiedInfoStorage>();
     m_exportDispatcher = std::make_unique<ExportDispatcher>();
-    m_serialProxy = std::make_unique<SerialSignalProxy>(this);
     m_exporterProxy = std::make_unique<ExporterSignalProxy>();
     m_dataBridge = std::make_unique<DataBridge>(this);
     m_exportTable1xx = std::make_unique<ExportTable1xx>();
@@ -114,7 +112,7 @@ void ApplicationContext::registerExporters()
 }
 
 void ApplicationContext::registerStorage() {
-    if(!m_infoDispatcher) return;
+    // if(!m_infoDispatcher) return;
     // m_infoDispatcher->registerStorage("1xx", m_)
 }
 
@@ -174,13 +172,13 @@ void ApplicationContext::initializeQmlTypes()
     // Синглтоны для QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher.get());
-    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", m_serialProxy.get());
+    // qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", m_serialProxy.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "TableExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
 
     // Интерфейсы (не создаваемые)
-    // qmlRegisterUncreatableType<AbstractInfoStorage>("fs_service.Storage", 1, 0, "AbstractInfoStorage", "Interface");
-    qmlRegisterUncreatableType<AbstractSerialManager>("fs_service.Services", 1, 0, "AbstractSerialManager", "Interface");
+    // qmlRegisterUncreatableType<UnifiedInfoStorage>("fs_service.Storage", 1, 0, "UnifiedInfoStorage", "Interface");
+    // qmlRegisterUncreatableType<AbstractSerialManager>("fs_service.Services", 1, 0, "AbstractSerialManager", "Interface");
 
     // Настройка DataBridge для WebChannel
     setupDataBridge();

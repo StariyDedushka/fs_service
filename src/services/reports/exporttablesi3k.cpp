@@ -1,6 +1,6 @@
 #include "exporttablesi3k.h"
 
-ExportTableSi3k::ExportTableSi3k(AbstractInfoStorage *storage)
+ExportTableSi3k::ExportTableSi3k(UnifiedInfoStorage *storage)
     : m_storage(storage) {
 }
 
@@ -121,7 +121,7 @@ void ExportTableSi3k::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
 }
 
-void ExportTableSi3k::onStorageChanged(AbstractInfoStorage *storage) {
+void ExportTableSi3k::onStorageChanged(UnifiedInfoStorage *storage) {
     if (m_storage != storage) {
         m_storage = storage;
         Logger::logInfo("Changed active storage in ExportTableSi3k");

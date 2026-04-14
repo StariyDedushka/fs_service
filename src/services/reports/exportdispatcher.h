@@ -59,7 +59,7 @@ public:
      */
     Q_INVOKABLE QString activeExporterType() const;
 
-    // void onActiveStorageChanged(AbstractInfoStorage *storage);
+    // void onActiveStorageChanged(UnifiedInfoStorage *storage);
 
 
 signals:
@@ -67,7 +67,7 @@ signals:
     void exporterUnregistered(const QString& exporterId);
     void activeExporterChanged();
     void availableExportersChanged();
-    void activeStorageChanged(AbstractInfoStorage *storage);
+    void activeStorageChanged(UnifiedInfoStorage *storage);
 
 private:
 

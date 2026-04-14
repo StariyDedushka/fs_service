@@ -2,11 +2,14 @@
 #ifndef UNIFIEDINFOSTORAGE_H
 #define UNIFIEDINFOSTORAGE_H
 
-#include "abstractinfostorage.h"
+//
 #include "abstractlogprocessor.h"
 #include <memory>
+#include <QtQml/QtQml>
+#include "logprocessor1xx.h"
+#include "logprocessorsi3k.h"
 
-class UnifiedInfoStorage : public AbstractInfoStorage
+class UnifiedInfoStorage : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
@@ -16,30 +19,30 @@ class UnifiedInfoStorage : public AbstractInfoStorage
 public:
     UnifiedInfoStorage();
     explicit UnifiedInfoStorage(std::unique_ptr<AbstractLogProcessor> processor);
-    ~UnifiedInfoStorage() override = default;
+    ~UnifiedInfoStorage() = default;
 
     // Управление процессором логов (Bridge)
     void setLogProcessor(std::unique_ptr<AbstractLogProcessor> processor);
     AbstractLogProcessor* logProcessor() const { return m_processor.get(); }
 
-    // Getters (полностью совместимые с AbstractInfoStorage)
-    Q_INVOKABLE uint getTimezone() const override { return m_timezoneShift; }
-    Q_INVOKABLE int getControlRangeLower(const QString& field) const override;
-    Q_INVOKABLE int getControlRangeUpper(const QString& field) const override;
-    QDate getVerificationDate() const override { return m_verificationDate; }
-    Q_INVOKABLE QString getModelDevice() const override { return m_modelDevice; }
-    Q_INVOKABLE QString getFwVersion() const override { return m_fwVersion; }
-    Q_INVOKABLE QString getSn() const override { return m_serialNumber; }
-    Q_INVOKABLE QDateTime getDateTime() const override { return m_dateTime; }
-    Q_INVOKABLE QByteArray getDeviceInfo() const override { return m_deviceInfo; }
-    Q_INVOKABLE int getMeasureInterval() const override { return m_measureInterval; }
-    Q_INVOKABLE int getStartDelay() const override { return m_startDelay; }
-    QVector<Data::LogPoint> getLogData() override { return m_logsFiltered; }
-    Q_INVOKABLE long getLogStartTime() override { return m_logStartTime; }
-    Q_INVOKABLE long getLogEndTime() override { return m_logEndTime; }
-    QString getLocation() const override { return m_location; }
-    QString getResponsible() const override { return m_responsible; }
-    QString getCompany() const override { return m_companyName; }
+    // Getters (полностью совместимые с UnifiedInfoStorage)
+    Q_INVOKABLE uint getTimezone() const { return m_timezoneShift; }
+    Q_INVOKABLE int getControlRangeLower(const QString& field) const;
+    Q_INVOKABLE int getControlRangeUpper(const QString& field) const;
+    QDate getVerificationDate() const { return m_verificationDate; }
+    Q_INVOKABLE QString getModelDevice() const { return m_modelDevice; }
+    Q_INVOKABLE QString getFwVersion() const { return m_fwVersion; }
+    Q_INVOKABLE QString getSn() const { return m_serialNumber; }
+    Q_INVOKABLE QDateTime getDateTime() const { return m_dateTime; }
+    Q_INVOKABLE QByteArray getDeviceInfo() const { return m_deviceInfo; }
+    Q_INVOKABLE int getMeasureInterval() const { return m_measureInterval; }
+    Q_INVOKABLE int getStartDelay() const { return m_startDelay; }
+    QVector<Data::LogPoint> getLogData() { return m_logsFiltered; }
+    Q_INVOKABLE long getLogStartTime() { return m_logStartTime; }
+    Q_INVOKABLE long getLogEndTime() { return m_logEndTime; }
+    QString getLocation() const { return m_location; }
+    QString getResponsible() const { return m_responsible; }
+    QString getCompany() const { return m_companyName; }
 
     // Специфичные для 1xx методы (для обратной совместимости с InfoStorage1xx)
     float getTemperature() const { return m_temperature; }
@@ -54,27 +57,27 @@ public:
     std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t> getRangeFor211();
 
     // Setters (полностью совместимые)
-    void setTemperature(float t) override;
+    void setTemperature(float t);
     void setHumid(float h);
-    void setVerificationDate(const QDate& d) override;
-    void setModelDevice(const QString& deviceModel) override;
-    void setFwVersion(const QString& fw) override;
-    void setSn(const QString& sn) override;
-    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit) override;
-    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit) override;
-    Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
-    Q_INVOKABLE void setDateTime(const QString& dt) override;
-    Q_INVOKABLE void setDate(const QString& date) override;
-    Q_INVOKABLE void setTime(const QString& time) override;
-    Q_INVOKABLE void setDateTimeNow() override;
-    Q_INVOKABLE void setMeasureInterval(int minutes) override;
-    Q_INVOKABLE void setStartDelay(int minutes) override;
-    Q_INVOKABLE void setLogTimePeriod(long start, long end) override;
-    Q_INVOKABLE void setLogDataRange(double from, double to) override;
-    Q_INVOKABLE void setLocation(const QString& place) override;
-    Q_INVOKABLE void setResponsible(const QString& name) override;
-    Q_INVOKABLE void setCompany(const QString& company) override;
-    void setTimezone(int shift) override;
+    void setVerificationDate(const QDate& d);
+    void setModelDevice(const QString& deviceModel);
+    void setFwVersion(const QString& fw);
+    void setSn(const QString& sn);
+    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit);
+    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit);
+    Q_INVOKABLE void setDateTime(const QDateTime& dt);
+    Q_INVOKABLE void setDateTime(const QString& dt);
+    Q_INVOKABLE void setDate(const QString& date);
+    Q_INVOKABLE void setTime(const QString& time);
+    Q_INVOKABLE void setDateTimeNow();
+    Q_INVOKABLE void setMeasureInterval(int minutes);
+    Q_INVOKABLE void setStartDelay(int minutes);
+    Q_INVOKABLE void setLogTimePeriod(long start, long end);
+    Q_INVOKABLE void setLogDataRange(double from, double to);
+    Q_INVOKABLE void setLocation(const QString& place);
+    Q_INVOKABLE void setResponsible(const QString& name);
+    Q_INVOKABLE void setCompany(const QString& company);
+    void setTimezone(int shift);
 
     // Специфичные для 1xx сеттеры
     void setDeviceInfo(const QByteArray& info);
@@ -90,16 +93,28 @@ public:
     void setSensorType211(bool isInner);
 
 public slots:
-    void setLogData(const QVector<Data::LogPoint>& data) override;
-    Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
+    void setLogData(const QVector<Data::LogPoint>& data);
+    Q_INVOKABLE void setControlRange(const QString& field, int min, int max);
 
 protected:
-    void filterLogRecords(QVector<Data::LogPoint>& data) override;
-    void decimateLogToSize(QVector<Data::LogPoint>& data) override;
-    void cutLogData(QVector<Data::LogPoint>& data) override;
+    void filterLogRecords(QVector<Data::LogPoint>& data);
+    void decimateLogToSize(QVector<Data::LogPoint>& data);
+    void cutLogData(QVector<Data::LogPoint>& data);
 
 signals:
     void activeDeviceChanged(QString device);
+    void timezoneChanged();
+    void dateTimeChanged();
+    void timeChanged();
+    void dateChanged();
+    void controlRangesChanged(const QString& field, int min, int max);
+    void snChanged();
+    void intervalChanged();
+    void startDelayChanged();
+    void fwVersionChanged();
+    void logsDataChanged(const QVector<Data::LogPoint>& logs);
+    void logsTimePeriodChanged();
+
 
 private:
     void updateFilteredLogs();

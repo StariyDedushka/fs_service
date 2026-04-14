@@ -38,15 +38,11 @@ public:
     uint8_t getReadLogSizeCommand() const override { return 55; }
     QByteArray buildReadLogsCommand() const override;
     QByteArray buildReadLogSizeCommand() const override;
-    QVector<Data::LogPoint> parseLogs(const QByteArray &data) const override;
+    QVector<Data::LogPoint> parseLogs(const QByteArray &data, int interval) override;
     uint32_t parseLogSize(const QByteArray &data) const override;
+    std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
-    void readLogsAsync(SerialManager* manager) override;
-    void readInspectionsAsync(SerialManager* manager) override;
-    void readControlRangeAsync(SerialManager* manager) override;
-    void readTimezoneAsync(SerialManager* manager) override;
-
-    QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
+    // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
 
     // Инспекции
     uint8_t getReadInspectionsCommand() const override { return 59; }
@@ -89,7 +85,7 @@ public:
     QString protocolType() const override { return QStringLiteral("si3k"); }
 
 private:
-    std::pair<QDateTime, QDateTime> readLogStartEndTime(SerialManager* manager);
+    // std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data);
     Data::LogPoint decodeRecord(quint8 b0, quint8 b1, int lower, int upper);
     QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset, int measureInterval, int lower, int upper);
     int scoreRecords(const QVector<Data::LogPoint>& v);

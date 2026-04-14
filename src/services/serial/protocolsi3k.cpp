@@ -90,21 +90,9 @@ QByteArray ProtocolSi3k::buildReadLogSizeCommand() const
     return buildCommand(getReadLogSizeCommand(), 0, 0);
 }
 
-QVector<Data::LogPoint> ProtocolSi3k::parseLogs(const QByteArray &data) const
+QVector<Data::LogPoint> ProtocolSi3k::parseLogs(const QByteArray &data, int interval)
 {
-    QVector<Data::LogPoint> logs;
-    for (int i = 0; i < data.size() - 1; i += 2) {
-        Data::LogPoint point;
-        quint16 raw = static_cast<uint8_t>(data[i]) | (static_cast<uint8_t>(data[i + 1]) << 8);
-        point.amount = (raw >> 12) & 0xF;
-        qint16 tempRaw = raw & 0x07FF;
-        if (tempRaw & 0x0400) {
-            tempRaw |= 0xF800;
-        }
-        point.tempC = tempRaw / 10.0f;
-        logs.append(point);
-    }
-    return logs;
+    return decodeWithAutoAlign(data, interval, -40, 50);
 }
 
 uint32_t ProtocolSi3k::parseLogSize(const QByteArray &data) const
@@ -118,40 +106,6 @@ uint32_t ProtocolSi3k::parseLogSize(const QByteArray &data) const
     return 0;
 }
 
-// ==================== АСИНХРОННЫЕ МЕТОДЫ ДЛЯ SI3K ====================
-
-std::pair<QDateTime, QDateTime> ProtocolSi3k::readLogStartEndTime(SerialManager* manager)
-{
-    auto unpackDateTime = [](quint32 pd) -> QDateTime {
-        int day   =  pd        & 0x1F;
-        int month = (pd >> 5)  & 0x0F;
-        int year  = (pd >> 9)  & 0x7F;
-        int hour  = (pd >> 16) & 0x1F;
-        int min   = (pd >> 21) & 0x3F;
-        return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
-    };
-
-    auto readAndDecode = [&](int baseOffset) -> QDateTime {
-        QByteArray raw;
-        raw.reserve(4);
-        for (int i = 0; i < 4; ++i) {
-            QByteArray cmd = buildReadEepromCommand(getSerialNumberEepromStart() + baseOffset + i);
-            QByteArray response = manager->sendCommandAndWait(cmd, 100, 2000);
-            raw.append(response);
-        }
-        std::swap(raw[0], raw[1]);
-        std::swap(raw[2], raw[3]);
-        quint32 packed = qFromLittleEndian<quint32>(
-            reinterpret_cast<const quint8*>(raw.constData())
-            );
-        return unpackDateTime(packed);
-    };
-
-    auto startDt = readAndDecode(4);
-    auto endDt   = readAndDecode(8);
-
-    return {startDt, endDt};
-}
 
 Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int upper)
 {
@@ -172,13 +126,43 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
     return p;
 }
 
+std::pair<QDateTime, QDateTime> ProtocolSi3k::parseLogStartEndTime(const QByteArray& data)
+{
+    auto unpackDateTime = [](quint32 pd) -> QDateTime {
+        int day   =  pd        & 0x1F;
+        int month = (pd >> 5)  & 0x0F;
+        int year  = (pd >> 9)  & 0x7F;
+        int hour  = (pd >> 16) & 0x1F;
+        int min   = (pd >> 21) & 0x3F;
+        return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
+    };
+
+    auto readAndDecode = [&](int baseOffset) -> QDateTime {
+        QByteArray raw = data;
+
+        // change endianess
+        std::swap(raw[0], raw[1]);
+        std::swap(raw[2], raw[3]);
+
+        quint32 packed = qFromLittleEndian<quint32>(
+            reinterpret_cast<const quint8*>(raw.constData())
+            );
+        return unpackDateTime(packed);
+    };
+    auto startDt = readAndDecode(4);
+    auto endDt   = readAndDecode(8);
+    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()).toStdString());
+    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()).toStdString());
+    return {startDt, endDt};
+}
+
 QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int byteOffset,
                                                       int measureInterval, int lower, int upper)
 {
     QVector<Data::LogPoint> out;
     if (byteOffset < 0 || byteOffset > 1) return out;
 
-    auto [startDt, endDt] = readLogStartEndTime(nullptr);
+    auto [startDt, endDt] = parseLogStartEndTime(raw);
     if (!startDt.isValid() || !endDt.isValid()) {
         return out;
     }
@@ -220,86 +204,11 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeWithAutoAlign(const QByteArray& raw,
     return (s1 > s0) ? r1 : r0;
 }
 
-void ProtocolSi3k::readLogsAsync(SerialManager* manager)
-{
-    QByteArray response = manager->sendCommandAndWait(buildReadLogsCommand(), 70, 30000);
-
-    if (response.isEmpty()) {
-        Logger::logWarning("Received log data is empty");
-        return;
-    }
-
-    int measureInterval = manager->getStorage()->getMeasureInterval();
-    int lower = manager->getStorage()->getControlRangeLower("temperature");
-    int upper = manager->getStorage()->getControlRangeUpper("temperature");
-
-    QVector<Data::LogPoint> logs = decodeWithAutoAlign(response, measureInterval, lower, upper);
-    manager->getStorage()->setLogData(logs);
-    emit manager->logDataReady(logs);
-}
-
-void ProtocolSi3k::readInspectionsAsync(SerialManager* manager)
-{
-    QByteArray sizeResponse = manager->sendCommandAndWait(buildReadInspectionsSizeCommand(), 100, 2000);
-    int size = parseInspectionsSize(sizeResponse);
-
-    if (size <= 0) {
-        Logger::logInfo("No inspections data available");
-        return;
-    }
-
-    QByteArray response = manager->sendCommandAndWait(buildReadInspectionsCommand(), 100, 5000);
-    emit manager->inspectionsReadFinished();
-}
-
-void ProtocolSi3k::readControlRangeAsync(SerialManager* manager)
-{
-    constexpr int TOTAL_BYTES = 12;
-    QByteArray buf;
-
-    for (int i = 0; i < TOTAL_BYTES; i++) {
-        QByteArray cmd = buildReadEepromCommand(getControlRangeEepromStart() + i);
-        QByteArray response = manager->sendCommandAndWait(cmd, 80, 6000);
-        if (response.isEmpty()) {
-            Logger::logError("Failed to read control range byte " + std::to_string(i));
-            return;
-        }
-        buf.append(response);
-    }
-
-    int lowerLimit = 0, upperLimit = 0;
-    for (int i = 0; i < 6; i++) {
-        qint16 value = static_cast<qint16>((static_cast<quint8>(buf[i * 2]) << 8) |
-                                           static_cast<quint8>(buf[i * 2 + 1]));
-        if (i == 1) lowerLimit = value / 10;
-        if (i == 2) upperLimit = value / 10;
-    }
-
-    manager->getStorage()->setControlRange("temperature", lowerLimit, upperLimit);
-    emit manager->controlRangeReadFinished("temperature", lowerLimit, upperLimit);
-}
-
-void ProtocolSi3k::readTimezoneAsync(SerialManager* manager)
-{
-    QByteArray allData;
-    for (int i = 0; i < getTimezoneEepromLength(); ++i) {
-        QByteArray cmd = buildReadEepromCommand(getTimezoneEepromStart() + i);
-        QByteArray response = manager->sendCommandAndWait(cmd, 100, 2000);
-        allData.append(response);
-    }
-
-    if (!allData.isEmpty()) {
-        int tz = parseTimezone(allData);
-        manager->getStorage()->setTimezone(tz);
-        emit manager->timezoneReadFinished();
-    }
-}
-
-QVector<Data::LogPoint> ProtocolSi3k::parseLogsWithTimestamp(const QByteArray& data, int measureInterval)
-{
-    Q_UNUSED(measureInterval)
-    return parseLogs(data);
-}
+// QVector<Data::LogPoint> ProtocolSi3k::parseLogsWithTimestamp(const QByteArray& data, int measureInterval)
+// {
+//     Q_UNUSED(measureInterval)
+//     return parseLogs(data);
+// }
 
 // ==================== ОСТАЛЬНЫЕ МЕТОДЫ SI3K ====================
 

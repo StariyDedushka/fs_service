@@ -1,14 +1,8 @@
 // serialmanager.cpp
 #include "serialmanager.h"
-#include "abstractserialprotocol.h"
-#include "abstractinfostorage.h"
-#include <QSerialPortInfo>
-#include <QDeadlineTimer>
-#include <QtEndian>
 
-SerialManager::SerialManager(AbstractInfoStorage *storage, QObject *parent)
-    : AbstractSerialManager(parent)
-    , m_serialPort(nullptr)
+SerialManager::SerialManager(UnifiedInfoStorage *storage, QObject *parent)
+    : m_serialPort(nullptr)
     , m_storage(storage)
 {
     connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialManager::handlePortError);
@@ -315,7 +309,6 @@ void SerialManager::readTimezone()
             m_protocol->getTimezoneEepromStart() + i);
         QByteArray response = sendCommandAndWait(cmd, 100, 2000);
         allData.append(response);
-        QThread::msleep(20);
     }
 
     if (!allData.isEmpty()) {
@@ -418,7 +411,6 @@ void SerialManager::readSerialNumber()
 
     Logger::logInfo("Reading serial number...");
 
-    // ТОЧНО КАК В СТАРОМ КОДЕ: читаем в обратном порядке!
     QByteArray snBytes;
     snBytes.resize(4);
     for (int i = 0; i < 4; i++) {
@@ -431,7 +423,6 @@ void SerialManager::readSerialNumber()
         }
         // КЛЮЧЕВО: обратный порядок! [3 - i]
         snBytes[3 - i] = response[0];
-        QThread::msleep(20);
     }
 
     quint32 snNum = qFromLittleEndian<quint32>(
@@ -453,7 +444,7 @@ void SerialManager::readLogs()
     QByteArray response = sendCommandAndWait(command, 100, 30000);
 
     if (!response.isEmpty()) {
-        QVector<Data::LogPoint> logs = m_protocol->parseLogs(response);
+        QVector<Data::LogPoint> logs = m_protocol->parseLogs(response, m_storage->getMeasureInterval());
         m_storage->setLogData(logs);
         emit logDataReady(logs);
     }

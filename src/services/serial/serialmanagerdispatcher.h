@@ -3,36 +3,37 @@
 #define SERIALMANAGERDISPATCHER_H
 
 #include <QObject>
+#include <QtQml/QtQml>
 #include <QMap>
 #include <QStringList>
 #include <functional>
 #include <memory>
-#include "abstractserialmanager.h"
+#include "data_structures.h"
+#include "abstractserialprotocol.h"
+#include "serialmanager.h"
 
-class AbstractSerialProtocol;
-class AbstractInfoStorage;
-class SerialManager;
+class UnifiedInfoStorage;
 
 class SerialManagerDispatcher : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QStringList availableProtocols READ availableProtocols NOTIFY availableProtocolsChanged)
     Q_PROPERTY(QString activeProtocol READ activeProtocol NOTIFY activeProtocolChanged)
-    Q_PROPERTY(AbstractSerialManager* manager READ manager CONSTANT)
+    Q_PROPERTY(SerialManager* manager READ manager CONSTANT)
     QML_ELEMENT
     QML_SINGLETON
 
 public:
     // Менеджер создаётся и владеется в ApplicationContext,
     // диспетчер получает только указатель
-    explicit SerialManagerDispatcher(AbstractSerialManager *manager,
-                                     AbstractInfoStorage *storage,
+    explicit SerialManagerDispatcher(SerialManager *manager,
+                                     UnifiedInfoStorage *storage,
                                      QObject *parent = nullptr);
     ~SerialManagerDispatcher() = default;
 
     QStringList availableProtocols() const { return m_protocolTypes; }
     QString activeProtocol() const { return m_activeProtocol; }
-    AbstractSerialManager *manager() const { return m_manager; }
+    SerialManager *manager() const { return m_manager; }
 
     void registerProtocolFactory(const QString &protocolType,
                                  std::function<std::unique_ptr<AbstractSerialProtocol>()> factory);
@@ -73,8 +74,8 @@ private:
     std::unique_ptr<AbstractSerialProtocol> createProtocol(const QString &type);
 
     // Не владеем — владелец ApplicationContext
-    AbstractSerialManager *m_manager = nullptr;
-    AbstractInfoStorage *m_storage = nullptr;
+    SerialManager *m_manager = nullptr;
+    UnifiedInfoStorage *m_storage = nullptr;
 
     QMap<QString, std::function<std::unique_ptr<AbstractSerialProtocol>()>> m_protocolFactories;
     QStringList m_protocolTypes;

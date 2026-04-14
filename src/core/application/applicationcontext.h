@@ -12,8 +12,6 @@
 #include "serialmanager.h"
 #include "protocol1xx.h"
 #include "protocolsi3k.h"
-#include "abstractserialmanager.h"
-#include "abstractinfostorage.h"
 #include "abstractexporttable.h"
 #include "exportdispatcher.h"
 #include "unifiedinfostorage.h"
@@ -22,14 +20,11 @@
 #include "exporttable2xx.h"
 #include "exporttablesi3k.h"
 
-class ApplicationConfiguration;
-class DeviceInfoDispatcher;
 class Logger;
 class TableModelIntervals;
 class SerialManagerDispatcher;
 class DataBridge;
 class DaemonCore;
-class SerialSignalProxy;
 class ExporterSignalProxy;
 
 class ApplicationContext : public QObject {
@@ -60,7 +55,6 @@ private:
 
     // Диспетчеры
     std::unique_ptr<SerialManagerDispatcher> m_serialDispatcher;
-    std::unique_ptr<DeviceInfoDispatcher> m_infoDispatcher;
     std::unique_ptr<ExportDispatcher> m_exportDispatcher;
 
     // Экспортёры (остаются специфичными для типов устройств)
@@ -72,12 +66,11 @@ private:
     std::unique_ptr<SerialManager> m_serialManager;
 
     // Прокси для QML
-    std::unique_ptr<SerialSignalProxy> m_serialProxy;
     std::unique_ptr<ExporterSignalProxy> m_exporterProxy;
     std::unique_ptr<DataBridge> m_dataBridge;
 
     // Конфигурация и вспомогательные компоненты
-    std::unique_ptr<ApplicationConfiguration> m_config;
+    // std::unique_ptr<ApplicationConfiguration> m_config;
     std::unique_ptr<Logger> m_logger;
     std::unique_ptr<DaemonCore> m_daemon;
 

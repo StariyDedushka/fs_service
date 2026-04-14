@@ -6,7 +6,6 @@
 #include <QObject>
 #include <QVector>
 #include <QDateTime>
-#include "deviceinfodispatcher.h"
 
 
 class ExportDataFromBytes: public QObject

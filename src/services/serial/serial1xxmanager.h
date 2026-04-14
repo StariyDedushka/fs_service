@@ -20,14 +20,14 @@
 #include "logging.h"
 #include "globaldefines.h"
 #include "abstractserialmanager.h"
-#include "abstractinfostorage.h"
+
 
 class Serial1xxManager : public AbstractSerialManager
 {
   Q_OBJECT
 
 public:
-  Serial1xxManager(AbstractInfoStorage* storage);
+  Serial1xxManager(UnifiedInfoStorage* storage);
 
   ~Serial1xxManager();
 
@@ -127,7 +127,7 @@ private:
   QByteArray receivedData; // Holds received data.
   bool dataDownloaded;
   QByteArray createCommand(uint8_t cmd, uint8_t data_1, uint8_t data_2);
-  AbstractInfoStorage *storage;
+  UnifiedInfoStorage *storage;
 };
 
 #endif // SERIALPORTMANAGER_H

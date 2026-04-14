@@ -3,26 +3,25 @@
 #define DEVICEINFODISPATCHER_H
 
 #include <QObject>
-#include "abstractinfostorage.h"
-#include "../serial/serialmanagerdispatcher.h"
+#include "unifiedinfostorage.h"
 
 class DeviceInfoDispatcher : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList availableStorages READ availableStorages NOTIFY availableStoragesChanged)
     Q_PROPERTY(QString activeType READ activeStorageType NOTIFY activeStorageChanged)
-    Q_PROPERTY(AbstractInfoStorage* storage READ activeStorage NOTIFY activeStorageChanged)
+    Q_PROPERTY(UnifiedInfoStorage* storage READ activeStorage NOTIFY activeStorageChanged)
 
 public:
-    explicit DeviceInfoDispatcher(SerialManagerDispatcher* factory = nullptr, QObject* parent = nullptr);
+    explicit DeviceInfoDispatcher(QObject* parent = nullptr);
 
-    void registerStorage(const QString& storageId, AbstractInfoStorage* storage);
+    void registerStorage(const QString& storageId, UnifiedInfoStorage* storage);
     void unregisterStorage(const QString& storageId);
 
-    Q_INVOKABLE AbstractInfoStorage* getStorage(const QString& storageId);
+    Q_INVOKABLE UnifiedInfoStorage* getStorage(const QString& storageId);
     Q_INVOKABLE void setActiveStorage(const QString& storageId);
 
     QStringList availableStorages() const;
-    Q_INVOKABLE AbstractInfoStorage* activeStorage() const;
+    Q_INVOKABLE UnifiedInfoStorage* activeStorage() const;
     Q_INVOKABLE QString activeStorageType() const;
 
 public slots:
@@ -31,7 +30,7 @@ public slots:
 signals:
     void storageRegistered(const QString& storageId);
     void storageUnregistered(const QString& storageId);
-    void activeStorageChanged(AbstractInfoStorage* storage);
+    void activeStorageChanged(UnifiedInfoStorage* storage);
     void availableStoragesChanged();
     void fwVersionChanged();
     void timezoneChanged();
@@ -44,10 +43,9 @@ signals:
     void startDelayChanged();
 
 private:
-    QMap<QString, AbstractInfoStorage*> m_storages;
+    QMap<QString, UnifiedInfoStorage*> m_storages;
     QString m_activeStorageId;
-    AbstractInfoStorage* m_activeStorage = nullptr;
-    SerialManagerDispatcher* m_factory = nullptr;
+    UnifiedInfoStorage* m_activeStorage = nullptr;
 };
 
 #endif // DEVICEINFODISPATCHER_H

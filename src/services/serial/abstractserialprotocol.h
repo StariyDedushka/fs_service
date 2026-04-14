@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QVector>
 #include "data_structures.h"
+#include "globaldefines.h"
 
 class SerialManager;
 
@@ -44,17 +45,12 @@ public:
     virtual uint8_t getReadLogSizeCommand() const = 0;
     virtual QByteArray buildReadLogsCommand() const = 0;
     virtual QByteArray buildReadLogSizeCommand() const = 0;
-    virtual QVector<Data::LogPoint> parseLogs(const QByteArray &data) const = 0;
+    virtual QVector<Data::LogPoint> parseLogs(const QByteArray& raw, int interval) = 0;
     virtual uint32_t parseLogSize(const QByteArray &data) const = 0;
-
-    // Асинхронное чтение логов (для 1xx)
-    virtual void readLogsAsync(SerialManager* manager) = 0;
-    virtual void readInspectionsAsync(SerialManager* manager) = 0;
-    virtual void readControlRangeAsync(SerialManager* manager) = 0;
-    virtual void readTimezoneAsync(SerialManager* manager) = 0;
+    virtual std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) = 0;
 
     // Парсинг логов с timestamp
-    virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
+    // virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
 
     // Инспекции
     virtual uint8_t getReadInspectionsCommand() const = 0;

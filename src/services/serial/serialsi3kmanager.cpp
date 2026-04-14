@@ -3,7 +3,7 @@
 #include <QtEndian>
 
 
-SerialSi3kManager::SerialSi3kManager(AbstractInfoStorage* storage)
+SerialSi3kManager::SerialSi3kManager(UnifiedInfoStorage* storage)
     : serial(new QSerialPort(this))
     , storage(storage)
 {
@@ -169,7 +169,7 @@ void SerialSi3kManager::readLogs() {
     emit logsReadFinished();
 }
 
-std::pair<QDateTime, QDateTime> SerialSi3kManager::readLogStartEndTime()
+std::pair<QDateTime, QDateTime> SerialSi3kManager::parseLogStartEndTime()
 {
     auto unpackDateTime = [](quint32 pd) -> QDateTime {
         int day   =  pd        & 0x1F;
@@ -238,7 +238,7 @@ QVector<Data::LogPoint> SerialSi3kManager::decodeLogOffset(const QByteArray& raw
     QVector<Data::LogPoint> out;
     if (byteOffset < 0 || byteOffset > 1) return out;
 
-    auto [startDt, endDt] = readLogStartEndTime();
+    auto [startDt, endDt] = parseLogStartEndTime();
     if (!startDt.isValid() || !endDt.isValid()) {
         Logger::logError("Invalid log start/end time from device");
         return out;

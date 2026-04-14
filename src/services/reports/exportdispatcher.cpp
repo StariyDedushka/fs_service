@@ -5,7 +5,7 @@ ExportDispatcher::ExportDispatcher(QObject* parent)
 {
 }
 
-// void ExportDispatcher::onActiveStorageChanged(AbstractInfoStorage *storage) {
+// void ExportDispatcher::onActiveStorageChanged(UnifiedInfoStorage *storage) {
 //     emit activeStorageChanged(storage);
 //     Logger::logInfo("ExportDispatcher emits an activeStorageChanged() signal");
 // }

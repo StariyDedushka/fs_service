@@ -2,8 +2,8 @@ add_library(core STATIC
     # Application
     application/applicationcontext.cpp
     application/applicationcontext.h
-    application/applicationconfiguration.cpp
-    application/applicationconfiguration.h
+    # application/applicationconfiguration.cpp
+    # application/applicationconfiguration.h
     application/daemoncore.cpp
     application/daemoncore.h
 

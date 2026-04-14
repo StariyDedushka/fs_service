@@ -3,9 +3,9 @@ add_library(storage STATIC
     # 1xxstorage.h
     # si3kstorage.cpp
     # si3kstorage.h
-    abstractinfostorage.h
-    deviceinfodispatcher.cpp
-    deviceinfodispatcher.h
+    # abstractinfostorage.h
+    # deviceinfodispatcher.cpp
+    # deviceinfodispatcher.h
     unifiedinfostorage.h
     unifiedinfostorage.cpp
     abstractlogprocessor.h

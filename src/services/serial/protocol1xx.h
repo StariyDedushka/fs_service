@@ -38,15 +38,11 @@ public:
     uint8_t getReadLogSizeCommand() const override { return 0x37; }
     QByteArray buildReadLogsCommand() const override;
     QByteArray buildReadLogSizeCommand() const override;
-    QVector<Data::LogPoint> parseLogs(const QByteArray &data) const override;
+    QVector<Data::LogPoint> parseLogs(const QByteArray &data, int interval) override;
     uint32_t parseLogSize(const QByteArray &data) const override;
+    std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
-    void readLogsAsync(SerialManager* manager) override;
-    void readInspectionsAsync(SerialManager* manager) override;
-    void readControlRangeAsync(SerialManager* manager) override;
-    void readTimezoneAsync(SerialManager* manager) override;
-
-    QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
+    // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
 
     // Инспекции
     uint8_t getReadInspectionsCommand() const override { return 0x3B; }

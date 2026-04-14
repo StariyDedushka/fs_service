@@ -13,7 +13,6 @@
 #include <QUrl>
 #include <QString>
 #include "exportdatafrombytes.h"
-#include "deviceinfodispatcher.h"
 #include "globaldefines.h"
 #include "unifiedinfostorage.h"
 

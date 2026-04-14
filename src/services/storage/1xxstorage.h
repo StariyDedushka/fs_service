@@ -1,9 +1,9 @@
 #ifndef INFO1XX_H
 #define INFO1XX_H
 
-#include "abstractinfostorage.h"
 
-class InfoStorage1xx: public AbstractInfoStorage
+
+class InfoStorage1xx: public UnifiedInfoStorage
 {
     Q_OBJECT
     QML_ELEMENT

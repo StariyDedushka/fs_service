@@ -1,12 +1,9 @@
 // serialmanagerdispatcher.cpp
 #include "serialmanagerdispatcher.h"
-#include "serialmanager.h"
-#include "abstractserialprotocol.h"
-#include "abstractinfostorage.h"
 #include <QTimer>
 
-SerialManagerDispatcher::SerialManagerDispatcher(AbstractSerialManager *manager,
-                                                 AbstractInfoStorage *storage,
+SerialManagerDispatcher::SerialManagerDispatcher(SerialManager *manager,
+                                                 UnifiedInfoStorage *storage,
                                                  QObject *parent)
     : QObject(parent)
     , m_manager(manager)
@@ -14,15 +11,14 @@ SerialManagerDispatcher::SerialManagerDispatcher(AbstractSerialManager *manager,
 {
     Q_ASSERT(m_manager != nullptr);
 
-    auto *concreteManager = static_cast<SerialManager *>(m_manager);
 
-    connect(concreteManager, &SerialManager::deviceFound,
+    connect(m_manager, &SerialManager::deviceFound,
             this, &SerialManagerDispatcher::onDeviceFound,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::connected,
+    connect(m_manager, &SerialManager::connected,
             this, &SerialManagerDispatcher::onConnected,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::failedToConnect,
+    connect(m_manager, &SerialManager::failedToConnect,
             this, &SerialManagerDispatcher::onFailedToConnect,
             Qt::QueuedConnection);
 
@@ -54,14 +50,13 @@ void SerialManagerDispatcher::setActiveProtocol(const QString &protocolType)
     if (!m_protocolFactories.contains(protocolType) || m_activeProtocol == protocolType)
         return;
 
-    auto *concreteManager = static_cast<SerialManager *>(m_manager);
 
     auto protocol = createProtocol(protocolType);
     if (!protocol)
         return;
 
-    QMetaObject::invokeMethod(concreteManager, [concreteManager, p = std::move(protocol)]() mutable {
-        concreteManager->setProtocol(std::move(p));
+    QMetaObject::invokeMethod(m_manager, [this, p = std::move(protocol)]() mutable {
+        m_manager->setProtocol(std::move(p));
     }, Qt::BlockingQueuedConnection);
 
     m_activeProtocol = protocolType;
@@ -145,33 +140,31 @@ void SerialManagerDispatcher::onFailedToConnect()
 
 void SerialManagerDispatcher::connectManagerSignals()
 {
-    auto *concreteManager = static_cast<SerialManager *>(m_manager);
-
-    connect(concreteManager, &SerialManager::serialNumberReadFinished,
+    connect(m_manager, &SerialManager::serialNumberReadFinished,
             this, &SerialManagerDispatcher::serialNumberReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::firmwareVersionReadFinished,
+    connect(m_manager, &SerialManager::firmwareVersionReadFinished,
             this, &SerialManagerDispatcher::firmwareVersionReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::controlRangeReadFinished,
+    connect(m_manager, &SerialManager::controlRangeReadFinished,
             this, &SerialManagerDispatcher::controlRangeReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::logDataReady,
+    connect(m_manager, &SerialManager::logDataReady,
             this, &SerialManagerDispatcher::logDataReady,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::logsReadFinished,
+    connect(m_manager, &SerialManager::logsReadFinished,
             this, &SerialManagerDispatcher::logsReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::timezoneReadFinished,
+    connect(m_manager, &SerialManager::timezoneReadFinished,
             this, &SerialManagerDispatcher::timezoneReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::inspectionsReadFinished,
+    connect(m_manager, &SerialManager::inspectionsReadFinished,
             this, &SerialManagerDispatcher::inspectionsReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::startDelayReadFinished,
+    connect(m_manager, &SerialManager::startDelayReadFinished,
             this, &SerialManagerDispatcher::startDelayReadFinished,
             Qt::QueuedConnection);
-    connect(concreteManager, &SerialManager::intervalReadFinished,
+    connect(m_manager, &SerialManager::intervalReadFinished,
             this, &SerialManagerDispatcher::intervalReadFinished,
             Qt::QueuedConnection);
 }

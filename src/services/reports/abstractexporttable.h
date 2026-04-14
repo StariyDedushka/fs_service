@@ -5,8 +5,9 @@
 #include <QLocale>
 #include <QDesktopServices>
 #include "logging.h"
-#include "abstractinfostorage.h"
 #include <QDateTime>
+#include <QtQml/QtQml>
+#include "unifiedinfostorage.h"
 #include "xlsxdocument.h"
 #include <xlsxformat.h>
 
@@ -19,7 +20,7 @@ class AbstractExportTable: public QObject
 
 public slots:
     virtual void generateTable() = 0;
-    virtual void onStorageChanged(AbstractInfoStorage *storage) = 0;
+    virtual void onStorageChanged(UnifiedInfoStorage *storage) = 0;
 
 signals:
     void tableGenerated();

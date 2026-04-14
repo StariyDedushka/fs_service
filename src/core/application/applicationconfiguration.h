@@ -11,7 +11,6 @@
 
 #include "ini.h"
 #include "logging.h"
-#include "deviceinfodispatcher.h"
 
 /**
  * @class ApplicationConfiguration

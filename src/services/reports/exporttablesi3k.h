@@ -9,18 +9,18 @@ class ExportTableSi3k: public AbstractExportTable
     Q_OBJECT
 
 public:
-    ExportTableSi3k(AbstractInfoStorage *storage = nullptr);
+    ExportTableSi3k(UnifiedInfoStorage *storage = nullptr);
 
 
 public slots:
     Q_INVOKABLE void generateTable() override;
-    void onStorageChanged(AbstractInfoStorage *storage) override;
+    void onStorageChanged(UnifiedInfoStorage *storage) override;
 
 
 private:
     bool createFile() override;
     QString m_defaultPath = "si3k_table.xlsx";
-    AbstractInfoStorage *m_storage;
+    UnifiedInfoStorage *m_storage;
     QXlsx::Document m_xlsx;
 };
 
