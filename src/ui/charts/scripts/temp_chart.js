@@ -159,7 +159,7 @@ function updateChart(data) {
     chart.data.datasets[2].data = makeConstantArray(length, controlRanges.lower);
 
     chart.update();
-    saveAsPdf();
+    saveAsImage();
 }
 
 function updateControlRanges(ranges) {

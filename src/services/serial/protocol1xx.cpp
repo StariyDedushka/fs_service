@@ -1,4 +1,5 @@
 #include "protocol1xx.h"
+#include "serialmanager.h"
 
 Protocol1xx::Protocol1xx(QObject *parent)
     : AbstractSerialProtocol(parent)
@@ -102,7 +103,6 @@ QVector<Data::LogPoint> Protocol1xx::parseLogs(const QByteArray &data) const
 {
     QVector<Data::LogPoint> logs;
     Q_UNUSED(data)
-    // Специфичный парсинг для 1xx
     return logs;
 }
 
@@ -116,6 +116,67 @@ uint32_t Protocol1xx::parseLogSize(const QByteArray &data) const
     }
     return 0;
 }
+
+// ==================== АСИНХРОННЫЕ МЕТОДЫ ДЛЯ 1XX ====================
+
+void Protocol1xx::readLogsAsync(SerialManager* manager)
+{
+    // Для 1xx используем асинхронное чтение через readFlashAddr
+    manager->readFlashAddr(getReadLogsCommand(), 0x00, 0x00,
+                           manager->getStorage()->getBlockSizeValue());
+
+    QByteArray response = manager->getReceivedData();
+    QVector<Data::LogPoint> logs = parseLogsWithTimestamp(response, 0);
+    manager->getStorage()->setLogData(logs);
+    emit manager->logDataReady(logs);
+}
+
+void Protocol1xx::readInspectionsAsync(SerialManager* manager)
+{
+    manager->sendCommand(buildReadInspectionsSizeCommand());
+    manager->waitForAnswer();
+
+    QByteArray sizeResponse = manager->getReceivedData();
+    int size = parseInspectionsSize(sizeResponse);
+
+    if (size <= 0) {
+        Logger::logInfo("No inspections data available");
+        return;
+    }
+
+    manager->sendCommand(buildReadInspectionsCommand());
+    manager->waitForAnswer();
+
+    emit manager->inspectionsReadFinished();
+}
+
+void Protocol1xx::readControlRangeAsync(SerialManager* manager)
+{
+    manager->readFlashAddr(0x0A, 0x04, getControlRangeEepromStart(), 8);
+
+    QByteArray data = manager->getReceivedData();
+    if (data.size() >= 1) {
+        int upper = static_cast<uint8_t>(data[1]);
+        int lower = 0;
+        manager->getStorage()->setControlRange("temperature", lower, upper);
+        emit manager->controlRangeReadFinished("temperature", lower, upper);
+    }
+}
+
+void Protocol1xx::readTimezoneAsync(SerialManager* manager)
+{
+    // 1xx не поддерживает timezone
+    Q_UNUSED(manager)
+    Logger::logInfo("1xx protocol doesn't support timezone");
+}
+
+QVector<Data::LogPoint> Protocol1xx::parseLogsWithTimestamp(const QByteArray& data, int measureInterval)
+{
+    Q_UNUSED(measureInterval)
+    return parseLogs(data);
+}
+
+// ==================== ОСТАЛЬНЫЕ МЕТОДЫ 1XX ====================
 
 QByteArray Protocol1xx::buildReadInspectionsCommand() const
 {
@@ -162,7 +223,6 @@ QByteArray Protocol1xx::encodeTimezone(int timezone) const
 
 void Protocol1xx::parseControlRange(const QByteArray &data, int &lower, int &upper) const
 {
-    Q_UNUSED(lower)
     if (data.size() >= 1) {
         upper = static_cast<uint8_t>(data[0]);
         lower = 0;

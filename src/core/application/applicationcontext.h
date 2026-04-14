@@ -53,6 +53,7 @@ private:
     void registerProtocols();
     void registerExporters();
     void registerStorage();
+    void initSerialManager();
 
     // Единое хранилище (теперь одно вместо двух)
     std::unique_ptr<UnifiedInfoStorage> m_unifiedStorage;

@@ -320,8 +320,8 @@ Item {
                         function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
                         function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
                         function onControlRangeReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSerialNumberReadFinished()             { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFirmwareVersionReadFinished()      { loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
+                        function onSerialNumberReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
+                        function onFirmwareVersionReadFinished(){ loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
                         function onInspectionsReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
                         function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
                         function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }

@@ -24,7 +24,7 @@ public:
     QDateTime decodeDateTime(const QByteArray &data) const override;
     uint8_t getWriteDateTimeCommand() const override { return 0x27; }
     uint8_t getReadDateTimeCommand() const override { return 0x3E; }
-    uint8_t getApplyDateTimeCommand() const override { return 0x00; }  // 1xx не требует apply
+    uint8_t getApplyDateTimeCommand() const override { return 0x00; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
 
     // EEPROM
@@ -40,6 +40,13 @@ public:
     QByteArray buildReadLogSizeCommand() const override;
     QVector<Data::LogPoint> parseLogs(const QByteArray &data) const override;
     uint32_t parseLogSize(const QByteArray &data) const override;
+
+    void readLogsAsync(SerialManager* manager) override;
+    void readInspectionsAsync(SerialManager* manager) override;
+    void readControlRangeAsync(SerialManager* manager) override;
+    void readTimezoneAsync(SerialManager* manager) override;
+
+    QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
 
     // Инспекции
     uint8_t getReadInspectionsCommand() const override { return 0x3B; }
@@ -80,6 +87,9 @@ public:
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
     QString protocolType() const override { return QStringLiteral("1xx"); }
+
+private:
+    void controlSettings(const QByteArray& data, bool* settings);
 };
 
 #endif // PROTOCOL1XX_H

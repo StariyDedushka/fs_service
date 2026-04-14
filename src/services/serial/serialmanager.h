@@ -20,26 +20,26 @@ public:
     explicit SerialManager(AbstractInfoStorage *storage, QObject *parent = nullptr);
     ~SerialManager() override;
 
-    // Bridge: установка протокола
     void setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol);
     AbstractSerialProtocol* protocol() const { return m_protocol.get(); }
     QString protocolType() const;
 
-    // AbstractSerialManager interface
     bool isConnected() const override { return m_serialPort->isOpen(); }
     QString portName() const override { return m_serialPort->portName(); }
     uint8_t portNumber() const override;
 
-    // Доступ к serialPort для протоколов
     QSerialPort* serialPort() const { return m_serialPort; }
+    QByteArray getReceivedData() const { return m_receivedData; }
+    AbstractInfoStorage* getStorage() const { return m_storage; }
+    void readFlashAddr(uint8_t cmd, uint8_t lng, uint8_t addr, int byteCount);
+    void waitForAnswer(int timeoutMs = 500);
 
 public slots:
-    // Управление подключением
     bool autoSearchComPorts() override;
     void manualPortConnect() override;
     void closeSerialPort() override;
+    void initComPort() override;
 
-    // Запись настроек
     void writeDateTime() override;
     void writeControlRange() override;
     void writeAcceptableViolationTime() override;
@@ -47,16 +47,21 @@ public slots:
     void writeStartDelay() override;
     void writeAllSettings() override;
 
-    // Чтение настроек
     void readMeasureInterval() override;
     void readStartDelay() override;
     void readDateTimeFromDevice() override;
     void readFirmwareVersion() override;
     void readLogs() override;
+    void readControlRange();
+    void readTimezone();
+    void readInspections();
 
-    // Идентификация и обновление
+private slots:
+    // void readInspectionsSize();
+
     bool identifyDevice() override;
     void updateAllData() override;
+
 
 private slots:
     void readSerialNumber() override;
@@ -64,17 +69,14 @@ private slots:
     void handlePortError(QSerialPort::SerialPortError error);
 
 private:
-    void initComPort() override;
     void sendCommand(const QByteArray &command);
     QByteArray sendCommandAndWait(const QByteArray &command,
                                   int interPacketTimeoutMs = 100,
                                   int globalTimeoutMs = 20000);
     void delay(int milliseconds);
-
-    // Приватные утилиты
     void updateDeviceInfo();
 
-    QSerialPort *m_serialPort = nullptr;
+    QSerialPort *m_serialPort = nullptr;  // ← инициализируем nullptr
     std::unique_ptr<AbstractSerialProtocol> m_protocol;
     AbstractInfoStorage *m_storage = nullptr;
 
@@ -85,7 +87,6 @@ private:
     bool m_waitingForResponse = false;
     bool m_responseReady = false;
 
-    // Таймеры для контроля потока данных
     QTimer m_interPacketTimer;
     QTimer m_globalTimeoutTimer;
     QMutex m_mutex;
@@ -101,6 +102,6 @@ signals:
     void inspectionsReadFinished();
     void startDelayReadFinished();
     void intervalReadFinished();
+    void dataReady();
 };
-
-#endif // SERIALMANAGER_H
+#endif

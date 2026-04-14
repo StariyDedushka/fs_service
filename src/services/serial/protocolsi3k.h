@@ -41,6 +41,13 @@ public:
     QVector<Data::LogPoint> parseLogs(const QByteArray &data) const override;
     uint32_t parseLogSize(const QByteArray &data) const override;
 
+    void readLogsAsync(SerialManager* manager) override;
+    void readInspectionsAsync(SerialManager* manager) override;
+    void readControlRangeAsync(SerialManager* manager) override;
+    void readTimezoneAsync(SerialManager* manager) override;
+
+    QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
+
     // Инспекции
     uint8_t getReadInspectionsCommand() const override { return 59; }
     uint8_t getReadInspectionsSizeCommand() const override { return 58; }
@@ -80,6 +87,13 @@ public:
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
     QString protocolType() const override { return QStringLiteral("si3k"); }
+
+private:
+    std::pair<QDateTime, QDateTime> readLogStartEndTime(SerialManager* manager);
+    Data::LogPoint decodeRecord(quint8 b0, quint8 b1, int lower, int upper);
+    QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset, int measureInterval, int lower, int upper);
+    int scoreRecords(const QVector<Data::LogPoint>& v);
+    QVector<Data::LogPoint> decodeWithAutoAlign(const QByteArray& raw, int measureInterval, int lower, int upper);
 };
 
 #endif // PROTOCOLSI3K_H

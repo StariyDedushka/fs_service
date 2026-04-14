@@ -8,11 +8,9 @@
 
 SerialManager::SerialManager(AbstractInfoStorage *storage, QObject *parent)
     : AbstractSerialManager(parent)
-    , m_serialPort(new QSerialPort())
+    , m_serialPort(nullptr)
     , m_storage(storage)
 {
-    initComPort();
-    // connect(m_serialPort, &QSerialPort::readyRead, this, &SerialManager::handleReadyRead);
     connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialManager::handlePortError);
 }
 
@@ -47,11 +45,29 @@ uint8_t SerialManager::portNumber() const
 
 void SerialManager::initComPort()
 {
+    // Проверяем, что мы в правильном потоке
+    if (thread() != QThread::currentThread()) {
+        qWarning() << "initComPort called from wrong thread! Current:" << QThread::currentThread()
+        << "Expected:" << thread();
+        // Переносим вызов в правильный поток
+        QMetaObject::invokeMethod(this, &SerialManager::initComPort, Qt::QueuedConnection);
+        return;
+    }
+
+    if (m_serialPort) {
+        qDebug() << "Serial port already initialized";
+        return;
+    }
+
+    m_serialPort = new QSerialPort(this);
     m_serialPort->setBaudRate(QSerialPort::Baud9600);
     m_serialPort->setDataBits(QSerialPort::Data8);
     m_serialPort->setParity(QSerialPort::NoParity);
     m_serialPort->setStopBits(QSerialPort::TwoStop);
     m_serialPort->setFlowControl(QSerialPort::NoFlowControl);
+
+    connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialManager::handlePortError);
+
     Logger::logInfo("Initialized COM port");
 }
 
@@ -126,8 +142,8 @@ QByteArray SerialManager::sendCommandAndWait(const QByteArray &command,
         return {};
     }
 
-    // Очищаем буфер перед отправкой
-    // m_serialPort->clear(QSerialPort::Input);
+    // КРИТИЧЕСКИ ВАЖНО: очищаем входной буфер перед отправкой
+    m_serialPort->clear(QSerialPort::Input);
 
     // Отправляем команду
     qint64 written = m_serialPort->write(command);
@@ -140,42 +156,31 @@ QByteArray SerialManager::sendCommandAndWait(const QByteArray &command,
         Logger::logWarning("Bytes written timeout");
     }
 
-    Logger::logInfo(QString("Command sent. Waiting (global: %1ms, inter-packet: %2ms)")
-                        .arg(globalTimeoutMs).arg(interPacketTimeoutMs).toStdString());
+    // Даём устройству время на подготовку ответа
+    QThread::msleep(20);
 
     QByteArray result;
     QDeadlineTimer deadline(globalTimeoutMs);
 
-    // Ждём первый байт
-    int firstByteTimeout = qMin(globalTimeoutMs, (int)deadline.remainingTime());
-    if (!m_serialPort->waitForReadyRead(firstByteTimeout)) {
-        Logger::logWarning("No response received (global timeout)");
+    // Ждём первый байт с правильным таймаутом
+    if (!m_serialPort->waitForReadyRead(globalTimeoutMs)) {
+        Logger::logWarning("No response received");
         return {};
     }
 
-    // Читаем пока данные поступают
+    // Читаем ровно столько, сколько нужно для этой команды
+    // Для EEPROM команд это 1 байт, но мы не знаем заранее
+    // Поэтому читаем с таймаутом между пакетами
     while (!deadline.hasExpired()) {
         result.append(m_serialPort->readAll());
 
-        int remaining = (int)deadline.remainingTime();
-        int waitMs = qMin(interPacketTimeoutMs, remaining);
-
-        if (!m_serialPort->waitForReadyRead(waitMs)) {
+        // Если после паузы нет новых данных - выходим
+        if (!m_serialPort->waitForReadyRead(interPacketTimeoutMs)) {
             break;
         }
     }
 
-    if (m_serialPort->bytesAvailable() > 0) {
-        result.append(m_serialPort->readAll());
-    }
-
-    if (result.isEmpty()) {
-        Logger::logWarning("No response received");
-    } else {
-        Logger::logInfo(QString("Response received: %1 bytes").arg(result.size()).toStdString());
-        Logger::logInfo(QString("Response contents: ").append(result.toStdString()).toStdString());
-    }
-
+    Logger::logInfo(QString("Response: %1 bytes").arg(result.size()).toStdString());
     return result;
 }
 
@@ -184,6 +189,7 @@ void SerialManager::sendCommand(const QByteArray &command)
     if (m_serialPort->isOpen()) {
         m_serialPort->write(command);
         m_serialPort->waitForBytesWritten(500);
+        QThread::sleep(command.size() * 7);
     }
 }
 
@@ -253,6 +259,93 @@ void SerialManager::writeAllSettings()
     writeStartDelay();
 }
 
+void SerialManager::readControlRange()
+{
+    if (!m_protocol) return;
+
+    Logger::logInfo("Reading control ranges...");
+
+    constexpr int RANGE_COUNT = 6;
+    constexpr int BYTES_PER_RANGE = 2;
+    constexpr int TOTAL_BYTES = RANGE_COUNT * BYTES_PER_RANGE;
+
+    QByteArray buf;
+    buf.reserve(TOTAL_BYTES);
+
+    for (int i = 0; i < TOTAL_BYTES; i++) {
+        QByteArray cmd = m_protocol->buildReadEepromCommand(
+            m_protocol->getControlRangeEepromStart() + i);
+        QByteArray response = sendCommandAndWait(cmd, 80, 6000);
+        if (response.isEmpty()) {
+            Logger::logError("Failed to read temperature range byte " + std::to_string(i));
+            return;
+        }
+        buf.append(response);
+        QThread::msleep(20);
+    }
+
+    int lowerLimit = 0;
+    int upperLimit = 0;
+
+    // В старом коде: i == 1 - это нижний диапазон, i == 2 - верхний
+    for (int i = 0; i < RANGE_COUNT; i++) {
+        qint16 value = static_cast<qint16>((static_cast<quint8>(buf[i * 2]) << 8) |
+                                           static_cast<quint8>(buf[i * 2 + 1]));
+        if (i == 1) lowerLimit = value / 10;
+        if (i == 2) upperLimit = value / 10;
+    }
+
+    m_storage->setControlRange("temperature", lowerLimit, upperLimit);
+    emit controlRangeReadFinished("temperature", lowerLimit, upperLimit);
+    Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit).toStdString());
+}
+
+void SerialManager::readTimezone()
+{
+    if (!m_protocol) return;
+
+    if (m_protocol->getTimezoneEepromLength() == 0) {
+        Logger::logInfo("Protocol doesn't support timezone");
+        return;
+    }
+
+    QByteArray allData;
+    for (int i = 0; i < m_protocol->getTimezoneEepromLength(); ++i) {
+        QByteArray cmd = m_protocol->buildReadEepromCommand(
+            m_protocol->getTimezoneEepromStart() + i);
+        QByteArray response = sendCommandAndWait(cmd, 100, 2000);
+        allData.append(response);
+        QThread::msleep(20);
+    }
+
+    if (!allData.isEmpty()) {
+        int tz = m_protocol->parseTimezone(allData);
+        m_storage->setTimezone(tz);
+        emit timezoneReadFinished();
+    }
+}
+
+void SerialManager::readInspections()
+{
+    if (!m_protocol) return;
+
+    QByteArray sizeCmd = m_protocol->buildReadInspectionsSizeCommand();
+    QByteArray sizeResponse = sendCommandAndWait(sizeCmd, 100, 2000);
+
+    int size = m_protocol->parseInspectionsSize(sizeResponse);
+    if (size <= 0) {
+        Logger::logInfo("No inspections data available");
+        return;
+    }
+
+    QByteArray cmd = m_protocol->buildReadInspectionsCommand();
+    QByteArray response = sendCommandAndWait(cmd, 100, 5000);
+
+    // TODO: Parse inspections data
+
+    emit inspectionsReadFinished();
+}
+
 void SerialManager::readMeasureInterval()
 {
     if (!m_protocol) return;
@@ -319,23 +412,35 @@ void SerialManager::readSerialNumber()
     if (!m_protocol) return;
 
     if (m_protocol->getSerialNumberEepromLength() == 0) {
-        // 1xx не имеет serial number в EEPROM
+        Logger::logInfo("Device has no serial number in EEPROM");
         return;
     }
 
-    QByteArray allData;
-    for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
+    Logger::logInfo("Reading serial number...");
+
+    // ТОЧНО КАК В СТАРОМ КОДЕ: читаем в обратном порядке!
+    QByteArray snBytes;
+    snBytes.resize(4);
+    for (int i = 0; i < 4; i++) {
         QByteArray cmd = m_protocol->buildReadEepromCommand(
             m_protocol->getSerialNumberEepromStart() + i);
         QByteArray response = sendCommandAndWait(cmd, 100, 2000);
-        allData.append(response);
+        if (response.isEmpty()) {
+            Logger::logError("Failed to read serial number byte " + std::to_string(i));
+            return;
+        }
+        // КЛЮЧЕВО: обратный порядок! [3 - i]
+        snBytes[3 - i] = response[0];
+        QThread::msleep(20);
     }
 
-    if (!allData.isEmpty()) {
-        QString sn = m_protocol->parseSerialNumber(allData);
-        m_storage->setSn(sn);
-        emit serialNumberReadFinished(sn);
-    }
+    quint32 snNum = qFromLittleEndian<quint32>(
+        reinterpret_cast<const uchar*>(snBytes.constData()));
+    QString sn = QString::number(snNum);
+
+    m_storage->setSn(sn);
+    emit serialNumberReadFinished(sn);
+    Logger::logInfo(QString("Serial number: %1").arg(sn).toStdString());
 }
 
 void SerialManager::readLogs()
@@ -360,11 +465,14 @@ void SerialManager::updateAllData()
 {
     if (!m_serialPort->isOpen()) return;
 
-    readSerialNumber();
-    readFirmwareVersion();
-    readDateTimeFromDevice();
-    readMeasureInterval();
-    readStartDelay();
+    readTimezone();        // 1. Сначала timezone
+    readMeasureInterval(); // 2. Интервал измерения
+    readStartDelay();      // 3. Задержка старта
+    readControlRange();    // 4. Диапазоны температур (аналог readTempRanges)
+    readSerialNumber();    // 5. Серийный номер
+    readFirmwareVersion(); // 6. Версия прошивки
+    readInspections();     // 7. Инспекции
+    readLogs();
 
     emit readingFinished();
 }
@@ -375,3 +483,4 @@ void SerialManager::delay(int milliseconds)
     QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
     loop.exec();
 }
+

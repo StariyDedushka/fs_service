@@ -18,40 +18,52 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     : QObject(parent)
     , m_daemonMode(daemonMode)
 {
-    m_logger        = std::make_unique<Logger>();
+    m_logger = std::make_unique<Logger>();
     m_unifiedStorage = std::make_unique<UnifiedInfoStorage>();
-
-    // Менеджер + поток — один раз
-    m_serialManager = std::make_unique<SerialManager>(m_unifiedStorage.get());
-    m_serialThread  = new QThread(this);
-    m_serialManager->moveToThread(m_serialThread);
-    m_serialThread->start();
-
-    // Диспетчеры — после moveToThread, чтобы connect выбрал QueuedConnection
-    m_serialDispatcher = std::make_unique<SerialManagerDispatcher>(
-    m_serialManager.get(), m_unifiedStorage.get());
-    // m_infoDispatcher   = std::make_unique<DeviceInfoDispatcher>(m_serialDispatcher.get());
     m_exportDispatcher = std::make_unique<ExportDispatcher>();
-
-    // Прокси и бридж — до initConnections
-    m_serialProxy    = std::make_unique<SerialSignalProxy>(this);
-    m_exporterProxy  = std::make_unique<ExporterSignalProxy>();
-    m_dataBridge     = std::make_unique<DataBridge>(this);
-
-    // Экспортёры
-    m_exportTable1xx  = std::make_unique<ExportTable1xx>();
-    m_exportTable2xx  = std::make_unique<ExportTable2xx>();
+    m_serialProxy = std::make_unique<SerialSignalProxy>(this);
+    m_exporterProxy = std::make_unique<ExporterSignalProxy>();
+    m_dataBridge = std::make_unique<DataBridge>(this);
+    m_exportTable1xx = std::make_unique<ExportTable1xx>();
+    m_exportTable2xx = std::make_unique<ExportTable2xx>();
     m_exportTableSi3k = std::make_unique<ExportTableSi3k>();
 
-    registerProtocols();
-    registerExporters();
-    registerStorage();
-    initConnections();
+    initSerialManager();  // ← асинхронный вызов
+    registerExporters();  // ← это можно делать сразу, т.к. exportDispatcher уже есть
+    // registerProtocols() и initConnections() теперь внутри initSerialManager() после создания диспетчера
 
     if (!m_daemonMode)
         initializeQmlTypes();
     else
         m_daemon = std::make_unique<DaemonCore>(m_serialDispatcher.get(), this);
+}
+
+void ApplicationContext::initSerialManager()
+{
+    m_serialThread = new QThread(this);
+
+    // Создаём менеджер
+    auto* manager = new SerialManager(m_unifiedStorage.get());
+
+    // Перемещаем в поток
+    manager->moveToThread(m_serialThread);
+
+    // Сохраняем указатель
+    m_serialManager.reset(manager);
+
+    // Создаём диспетчер (в главном потоке)
+    m_serialDispatcher = std::make_unique<SerialManagerDispatcher>(
+        m_serialManager.get(), m_unifiedStorage.get());
+
+    // Запускаем поток
+    m_serialThread->start();
+
+    // Инициализируем COM-порт в рабочем потоке
+    QMetaObject::invokeMethod(m_serialManager.get(), &SerialManager::initComPort, Qt::QueuedConnection);
+
+    // Регистрируем протоколы и соединения
+    registerProtocols();
+    initConnections();
 }
 
 ApplicationContext::~ApplicationContext()
@@ -75,18 +87,20 @@ ApplicationContext::~ApplicationContext()
 
 void ApplicationContext::registerProtocols()
 {
-    // Регистрируем фабрики протоколов (а не сами протоколы!)
-    // Это решает проблему с unique_ptr в QMap
+    if (!m_serialDispatcher) return;
 
     m_serialDispatcher->registerProtocolFactory("1xx", [this]() {
-        return std::make_unique<Protocol1xx>(m_serialManager->serialPort());
+        auto protocol = std::make_unique<Protocol1xx>();
+        protocol->setParent(m_serialManager.get());  // Важно для правильного parent
+        return protocol;
     });
 
     m_serialDispatcher->registerProtocolFactory("si3k", [this]() {
-        return std::make_unique<ProtocolSi3k>(m_serialManager->serialPort());
+        auto protocol = std::make_unique<ProtocolSi3k>();
+        protocol->setParent(m_serialManager.get());
+        return protocol;
     });
 
-    // Устанавливаем протокол по умолчанию
     m_serialDispatcher->setActiveProtocol("si3k");
 }
 
@@ -106,13 +120,6 @@ void ApplicationContext::registerStorage() {
 
 void ApplicationContext::initConnections()
 {
-    // === Соединения для поиска устройств ===
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
-            m_serialProxy.get(), &SerialSignalProxy::onDeviceFoundProxy);
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::failedToConnect,
-            m_serialProxy.get(), &SerialSignalProxy::failedToConnect);
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::connected,
-            m_serialProxy.get(), &SerialSignalProxy::connected);
 
     // === Соединения для данных от устройства ===
     connect(m_serialDispatcher.get(), &SerialManagerDispatcher::controlRangeReadFinished,
