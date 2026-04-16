@@ -19,6 +19,10 @@
 #include "exporttable1xx.h"
 #include "exporttable2xx.h"
 #include "exporttablesi3k.h"
+#include "pdfexportersi3k.h"
+#include "pdfexporter1xx.h"
+#include "pdfexporter2xx.h"
+#include "pdfexporterdispatcher.h"
 
 class Logger;
 class TableModelIntervals;
@@ -56,11 +60,16 @@ private:
     // Диспетчеры
     std::unique_ptr<SerialManagerDispatcher> m_serialDispatcher;
     std::unique_ptr<ExportDispatcher> m_exportDispatcher;
+    std::unique_ptr<PdfExporterDispatcher> m_pdfExportDispatcher;
 
     // Экспортёры (остаются специфичными для типов устройств)
     std::unique_ptr<ExportTable1xx> m_exportTable1xx;
     std::unique_ptr<ExportTable2xx> m_exportTable2xx;
     std::unique_ptr<ExportTableSi3k> m_exportTableSi3k;
+
+    std::unique_ptr<PdfExporterSi3k> m_pdfExporterSi3k;
+    std::unique_ptr<PdfExporter1xx> m_pdfExporter1xx;
+    std::unique_ptr<PdfExporter2xx> m_pdfExporter2xx;
 
     // Единый менеджер (один вместо двух)
     std::unique_ptr<SerialManager> m_serialManager;

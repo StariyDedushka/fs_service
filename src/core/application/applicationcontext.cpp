@@ -9,8 +9,6 @@
 #include "daemoncore.h"
 
 #include "unifiedinfostorage.h"
-#include "logprocessor1xx.h"
-#include "logprocessor.h"
 #include <QtWebChannel/QWebChannel>
 
 ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
@@ -20,11 +18,16 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_logger = std::make_unique<Logger>();
     m_unifiedStorage = std::make_unique<UnifiedInfoStorage>();
     m_exportDispatcher = std::make_unique<ExportDispatcher>();
+    m_pdfExportDispatcher = std::make_unique<PdfExporterDispatcher>();
     m_exporterProxy = std::make_unique<ExporterSignalProxy>();
     m_dataBridge = std::make_unique<DataBridge>(this);
     m_exportTable1xx = std::make_unique<ExportTable1xx>();
     m_exportTable2xx = std::make_unique<ExportTable2xx>();
     m_exportTableSi3k = std::make_unique<ExportTableSi3k>();
+
+    m_pdfExporterSi3k = std::make_unique<PdfExporterSi3k>(m_unifiedStorage.get());
+    m_pdfExporter1xx = std::make_unique<PdfExporter1xx>(m_unifiedStorage.get());
+    m_pdfExporter2xx = std::make_unique<PdfExporter2xx>(m_unifiedStorage.get());
 
     initSerialManager();  // ← асинхронный вызов
     registerExporters();  // ← это можно делать сразу, т.к. exportDispatcher уже есть
@@ -104,11 +107,15 @@ void ApplicationContext::registerProtocols()
 
 void ApplicationContext::registerExporters()
 {
-    if (!m_exportDispatcher) return;
+    if (!m_exportDispatcher || !m_pdfExportDispatcher) return;
 
     m_exportDispatcher->registerExporter("si3k", m_exportTableSi3k.get());
     m_exportDispatcher->registerExporter("1xx", m_exportTable1xx.get());
     m_exportDispatcher->registerExporter("2xx", m_exportTable2xx.get());
+
+    m_pdfExportDispatcher->registerExporter("si3k", m_pdfExporterSi3k.get());
+    m_pdfExportDispatcher->registerExporter("1xx", m_pdfExporter1xx.get());
+    m_pdfExportDispatcher->registerExporter("2xx", m_pdfExporter2xx.get());
 }
 
 void ApplicationContext::registerStorage() {
@@ -168,13 +175,11 @@ void ApplicationContext::initializeQmlTypes()
     // Синглтоны для QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher.get());
-    // qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialProxy", m_serialProxy.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "TableExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
+    qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "PdfExportDispatcher", m_pdfExportDispatcher.get());
 
     // Интерфейсы (не создаваемые)
-    // qmlRegisterUncreatableType<UnifiedInfoStorage>("fs_service.Storage", 1, 0, "UnifiedInfoStorage", "Interface");
-    // qmlRegisterUncreatableType<AbstractSerialManager>("fs_service.Services", 1, 0, "AbstractSerialManager", "Interface");
 
     // Настройка DataBridge для WebChannel
     setupDataBridge();

@@ -103,7 +103,7 @@ void ExportTable1xx::generateTable() {
                    QString::number(entry.tempC, 'f', 1),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 3,
-                   entry.outofbounds ? "Да" : "Нет",
+                   entry.tooHot || entry.tooCold ? "Да" : "Нет",
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 4,
                    "Да",

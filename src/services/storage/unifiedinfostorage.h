@@ -8,6 +8,7 @@
 #include "logging.h"
 #include <QtQml/QtQml>
 #include "logprocessor.h"
+// #include "../reports/abstractpdfexporter.h"
 
 class UnifiedInfoStorage : public QObject
 {
@@ -41,10 +42,10 @@ public:
     Q_INVOKABLE QString getLogStartTimeString();
     Q_INVOKABLE QString getLogEndTimeString();
     Q_INVOKABLE QString getLogDurationString();
-    int getMinTemperature();
-    int getMaxTemperature();
-    int getAverageTemperature();
-    int getMedianTemperature();
+    float getMinTemperature();
+    float getMaxTemperature();
+    float getAverageTemperature();
+    float getMedianTemperature();
     QString getViolationTimeString();
     QString getOvercoolingTimeString();
     QString getOverheatingTimeString();
@@ -131,6 +132,7 @@ private:
 
     // Bridge: процессор логов
     std::unique_ptr<LogProcessor> m_processor;
+    // AbstractPdfExporter *m_exporter;
 
     // Общие поля (как в Si3kInfoStorage)
     uint m_timezoneShift = 0;
@@ -141,14 +143,10 @@ private:
     double m_logDataStart = 0;
     double m_logDataEnd = 1;
 
-    // int m_minTemperature = 0;
-    // int m_maxTemperature = 0;
-    // int m_medianTemperature = 0;
-    // int m_averageTemperature = 0;
-
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsFiltered;
+    QVector<Data::LogPoint> m_logsCut;
     QDate m_verificationDate;
     QString m_modelDevice;
     QString m_fwVersion;

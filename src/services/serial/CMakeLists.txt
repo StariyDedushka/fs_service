@@ -1,14 +1,4 @@
 add_library(serial STATIC
-    # serial1xxmanager.cpp
-    # serial1xxmanager.h
-    # serialsi3kmanager.cpp
-    # serialsi3kmanager.h
-
-
-
-    # serialsignalproxy.h
-
-    # abstractserialmanager.h
     abstractserialprotocol.h
     serialmanagerdispatcher.cpp
     serialmanagerdispatcher.h
@@ -18,9 +8,6 @@ add_library(serial STATIC
     protocolsi3k.h
     serialmanager.cpp
     serialmanager.h
-
-    # exportdatafrombytes.cpp
-    # exportdatafrombytes.h
 )
 
 

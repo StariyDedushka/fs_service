@@ -31,7 +31,6 @@ void PdfExporterSi3k::createPdf(const QString &filePath)
     // --- Тело ---
     QFont bodyFont("Arial", 12);
     painter.setFont(bodyFont);
-    painter.drawText(QRect(0, 0, pageWidth, 200), Qt::AlignLeft, createBody());
 
 
     QRect bodyRect(0, 250, pageWidth, 600);
@@ -66,7 +65,15 @@ QString PdfExporterSi3k::createBody() {
         .arg(m_storage->getLogStartTimeString())
         .arg(m_storage->getLogEndTimeString())
         .arg(m_storage->getLogDurationString())
-        .arg()
+        .arg(m_storage->getNormTimeString())
+        .arg(m_storage->getOvercoolingTimeString())
+        .arg(m_storage->getOverheatingTimeString())
+        .arg(m_storage->getViolationTimeString())
+        .arg(m_storage->getMaxTemperature())
+        .arg(m_storage->getMinTemperature())
+        .arg(m_storage->getAverageTemperature())
+        .arg(m_storage->getMedianTemperature())
+        .arg("ВСТАВИТЬ ТЕКСТ");
 
 }
 

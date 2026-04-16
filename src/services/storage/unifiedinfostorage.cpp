@@ -41,6 +41,43 @@ QString UnifiedInfoStorage::getLogDurationString() {
     return QDateTime::fromMSecsSinceEpoch(m_logEndTime - m_logStartTime).toString("hh:mm:ss");
 }
 
+
+float UnifiedInfoStorage::getMinTemperature() {
+    return m_processor->calculateMinTemperature(m_logsFiltered);
+}
+
+float UnifiedInfoStorage::getMaxTemperature() {
+    return m_processor->calculateMaxTemperature(m_logsFiltered);
+}
+
+float UnifiedInfoStorage::getAverageTemperature() {
+    return m_processor->calculateAverageTemperature(m_logsFiltered);
+}
+
+float UnifiedInfoStorage::getMedianTemperature() {
+    return m_processor->calculateMedianTemperature(m_logsFiltered);
+}
+
+QString UnifiedInfoStorage::getViolationTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateViolationTime(m_logsFiltered, m_measureInterval))
+        .toString("dd дней hh часов и mm минут");
+}
+
+QString UnifiedInfoStorage::getOvercoolingTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateOvercoolTime(m_logsFiltered, m_measureInterval))
+        .toString("dd дней hh часов и mm минут");
+}
+
+QString UnifiedInfoStorage::getOverheatingTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateOverheatTime(m_logsFiltered, m_measureInterval))
+        .toString("dd дней hh часов и mm минут");
+}
+
+QString UnifiedInfoStorage::getNormTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateNormTime(m_logsFiltered, m_measureInterval))
+        .toString("dd дней hh часов и mm минут");
+}
+
 std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>
 UnifiedInfoStorage::getRangeFor211()
 {
@@ -70,7 +107,6 @@ void UnifiedInfoStorage::setVerificationDate(const QDate& d)
 void UnifiedInfoStorage::setModelDevice(const QString& deviceModel)
 {
     m_modelDevice = deviceModel;
-    autoSelectProcessor();
     emit activeDeviceChanged(deviceModel);
 }
 
@@ -303,7 +339,8 @@ void UnifiedInfoStorage::updateFilteredLogs()
 {
     m_logsFiltered = m_logs;
     filterLogRecords(m_logsFiltered);
-    cutLogData(m_logsFiltered);
-    decimateLogToSize(m_logsFiltered);
-    emit logsDataChanged(m_logsFiltered);
+    m_logsCut = m_logsFiltered;
+    cutLogData(m_logsCut);
+    decimateLogToSize(m_logsCut);
+    emit logsDataChanged(m_logsCut);
 }

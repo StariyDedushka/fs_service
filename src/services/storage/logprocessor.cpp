@@ -72,7 +72,7 @@ float LogProcessor::calculateMedianTemperature(const QVector<Data::LogPoint>& da
 long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     long time = 0;
     for(auto& point : data)
-        if(point.outofbounds)
+        if(point.tooHot || point.tooCold)
             time += timeStep;
     return time;
 }
@@ -80,15 +80,24 @@ long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, i
 long LogProcessor::calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     long time = 0;
     for(auto& point : data) {
-        if(!point.outofbounds)
+        if(!point.tooHot || point.tooCold)
             time += timeStep;
     }
     return time;
 }
 
 long LogProcessor::calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    long time = 0;
+    for(auto& point : data)
+        if(point.tooHot)
+            time += timeStep;
+    return time;
 }
 
 long LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-
+    long time = 0;
+    for(auto& point : data)
+        if(point.tooCold)
+            time += timeStep;
+    return time;
 }

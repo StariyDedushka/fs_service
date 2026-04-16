@@ -7,16 +7,18 @@ import fs_service.Storage
 
 Item {
     id: root
-    BouncyButton {
+    Column {
+        BouncyButton {
         id: generateTableBtn
         text: qsTr("Сгенерировать таблицу")
         width: 200
         onClicked: {
-            TableExportDispatcher.activeExporter().generateTable()
+            TableExportDispatcher.exporter.generateTable()
+            PdfExportDispatcher.exporter.createPdf()
         }
-    }
+        }
 
-    Popup {
+        Popup {
         id: popup
         height: 150
         width: 350
@@ -37,33 +39,33 @@ Item {
             id: relocateTimer
             interval: 300
             onTriggered: {
-                popup.y = 0
-                stop()
-                popup.close()
+            popup.y = 0
+            stop()
+            popup.close()
             }
         }
 
         Timer {
             id: timeout
             onTriggered: {
-                popup.y = root.height
-                popup.opacity = 0
-                stop()
-                relocateTimer.start()
+            popup.y = root.height
+            popup.opacity = 0
+            stop()
+            relocateTimer.start()
             }
             interval: 1500
         }
 
         Behavior on opacity {
             NumberAnimation {
-                duration: 300
-                easing: Easing.InOutCubic
+            duration: 300
+            easing: Easing.InOutCubic
             }
         }
         Behavior on y {
             SmoothedAnimation {
-                velocity: 400
-                easing: Easing.InOutCubic
+            velocity: 400
+            easing: Easing.InOutCubic
             }
         }
 
@@ -83,26 +85,26 @@ Item {
         Connections {
             target: TableExporterProxy
             function onTableGenerated() {
-                popup.open()
-                successSound.play()
+            popup.open()
+            successSound.play()
         }
             function onGenerationError() {
-                popup.open()
-                errorSound.play()
+            popup.open()
+            errorSound.play()
             }
         }
 
         Rectangle {
             id: contentsRect
             Text {
-                id: popupText
-                anchors.fill: parent
-                font.pointSize: 16
-                text: qsTr("Отчёт сформирован успешно!")
+            id: popupText
+            anchors.fill: parent
+            font.pointSize: 16
+            text: qsTr("Отчёт сформирован успешно!")
             }
         }
-    }
-    Column {
+        }
+        Column {
         id: columnR
         LabeledField {
             id: locationField
@@ -122,5 +124,6 @@ Item {
             labelWidth: locationField.labelWidth
             onEdited: DeviceInfo.setResponsible(contents)
         }
+    }
     }
 }
