@@ -33,12 +33,14 @@ public:
     virtual uint8_t getReadDateTimeCommand() const = 0;
     virtual uint8_t getApplyDateTimeCommand() const = 0;
     virtual QByteArray buildSetDateTimeCommands(const QDateTime &dt) const = 0;
+    virtual uint8_t getLogTimestampEepromStart() const = 0;
+    virtual uint8_t getLogTimestampEepromLength() const = 0;
 
     // EEPROM
     virtual uint8_t getReadEepromCommand() const = 0;
     virtual uint8_t getWriteEepromCommand() const = 0;
     virtual QByteArray buildReadEepromCommand(uint8_t address) const = 0;
-    virtual QByteArray buildWriteEepromCommand(uint8_t address, uint8_t value) const = 0;
+    virtual QByteArray buildWriteEepromCommand(uint8_t value, uint8_t address) const = 0;
 
     // Логи
     virtual uint8_t getReadLogsCommand() const = 0;

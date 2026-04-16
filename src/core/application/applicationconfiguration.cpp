@@ -39,38 +39,38 @@ ApplicationConfiguration::ApplicationConfiguration(DeviceInfoDispatcher *storage
 
   //AdobePath = settings2->value("eARPath.text").toString();
   AdobePath = QString::fromStdString(ini["General"]["eARPath.text"]);
-  Logger::logInfo("AdobePath "  + AdobePath.toStdString());
+  Logger::logInfo("AdobePath "  + AdobePath);
   qDebug()<<"AdobePath"<<AdobePath;
 
   //DBasePath = settings2->value("eDataDir.text").toString();
   DBasePath = QString::fromStdString(ini["General"]["eDataDir.text"]);
-  Logger::logInfo("DBasePath " + DBasePath.toStdString());
+  Logger::logInfo("DBasePath " + DBasePath);
   // storage.setDataBasePath(DBasePath);
   qDebug()<<"DBasePath"<<DBasePath;
 
  // CsvPath = settings2->value("eXlsxDir.text").toString();
   CsvPath = QString::fromStdString(ini["General"]["eXlsxDir.text"]);
-  Logger::logInfo("CsvPath " + CsvPath.toStdString());
+  Logger::logInfo("CsvPath " + CsvPath);
   // storage.setCsvPath(CsvPath);
   qDebug()<<"CsvPath"<<CsvPath;
 
  // PdfPath = settings2->value("ePdfDir.text").toString();
   PdfPath = QString::fromStdString(ini["General"]["ePdfDir.text"]);
-  Logger::logInfo("PdfPath " + PdfPath.toStdString());
+  Logger::logInfo("PdfPath " + PdfPath);
   // storage.setPdfPath(PdfPath);
   qDebug()<<"PdfPath"<<PdfPath;
 
 
   ResPerson =  QString::fromStdString(ini["General"]["eRespPersonN.text"]);
-  Logger::logInfo("RespPerson " + ResPerson.toStdString());
+  Logger::logInfo("RespPerson " + ResPerson);
   qDebug()<<ResPerson;
 
   CompanyN =  QString::fromStdString(ini["General"]["eCompanyN.text"]);
-  Logger::logInfo("CompanyN " + CompanyN.toStdString());
+  Logger::logInfo("CompanyN " + CompanyN);
   qDebug()<<CompanyN;
 
   CityN = QString::fromStdString(ini["General"]["eTHLocationN.text"]);
-  Logger::logInfo("CityN " + CityN.toStdString());
+  Logger::logInfo("CityN " + CityN);
   qDebug()<<CityN;
 }
 
@@ -87,9 +87,9 @@ void ApplicationConfiguration::saveSettings() {
   file.read(ini);
 
   // Update values and write them to the INI file
-  ini["General"]["eRespPersonN.text"] = ResPerson.toStdString();
-  ini["General"]["eCompanyN.text"] = CompanyN.toStdString();
-  ini["General"]["eTHLocationN.text"] = CityN.toStdString();
+  ini["General"]["eRespPersonN.text"] = ResPerson;
+  ini["General"]["eCompanyN.text"] = CompanyN;
+  ini["General"]["eTHLocationN.text"] = CityN;
   file.write(ini);
 }
 

@@ -13,17 +13,17 @@ void Si3kInfoStorage::setTimezone(int shift) {
 
 void Si3kInfoStorage::setLocation(const QString& place) {
     location = place;
-    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+    Logger::logInfo("Set location of device in SI3K storage: " + location);
 }
 
 void Si3kInfoStorage::setResponsible(const QString& name) {
     responsible = name;
-    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name);
 }
 
 void Si3kInfoStorage::setCompany(const QString& company) {
     companyName = company;
-    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+    Logger::logInfo("Set company name in SI3K storage: " + company);
 }
 
 void Si3kInfoStorage::setDateTime(const QDateTime& dt){
@@ -32,13 +32,13 @@ void Si3kInfoStorage::setDateTime(const QDateTime& dt){
 
 void Si3kInfoStorage::setMeasureInterval(int minutes) {
     measureTimeInterval = minutes;
-    Logger::logInfo(QString("Set measure interval in storage: %1").arg(minutes).toStdString());
+    Logger::logInfo(QString("Set measure interval in storage: %1").arg(minutes));
     emit intervalChanged();
 }
 
 void Si3kInfoStorage::setStartDelay(int minutes) {
     measureStartDelay = minutes;
-    Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes).toStdString());
+    Logger::logInfo(QString("Set start delay in storage: %1").arg(minutes));
     emit startDelayChanged();
 }
 
@@ -66,7 +66,7 @@ void Si3kInfoStorage::setDate(const QString& date){
         resultDate.setDate(dateList[2].toUInt(), dateList[1].toUInt(), dateList[0].toUInt());
 
         dateTime.setDate(resultDate);
-        Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()).toStdString());
+        Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()));
         emit dateChanged();
     }
 
@@ -80,7 +80,7 @@ void Si3kInfoStorage::setTime(const QString& time){
         resultTime.setHMS(timeList[0].toUInt(), timeList[1].toUInt(), 0);
 
         dateTime.setTime(resultTime);
-        Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()).toStdString());
+        Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()));
         emit timeChanged();
     }
 
@@ -98,7 +98,7 @@ void Si3kInfoStorage::setFwVersion(const QString& fw){
 };
 
 void Si3kInfoStorage::setSn(const QString& sn){
-    Logger::logInfo(QString("Settings serial number in si3k storage: %1").arg(sn).toStdString());
+    Logger::logInfo(QString("Settings serial number in si3k storage: %1").arg(sn));
   snDevice = sn;
     emit snChanged();
 };
@@ -197,7 +197,7 @@ void Si3kInfoStorage::cutLogData(QVector<Data::LogPoint>& data) {
             || data.at(i).timestamp > logStartTime + (logEndTime - logStartTime) * logDataEnd)
             data.remove(i);
     }
-    Logger::logInfo(QString("Cut log data chart vector to size. Remaining: %1").arg(data.size()).toStdString());
+    Logger::logInfo(QString("Cut log data chart vector to size. Remaining: %1").arg(data.size()));
 }
 
 void Si3kInfoStorage::setLogTimePeriod(long start, long end) {

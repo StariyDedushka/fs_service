@@ -69,7 +69,7 @@ void PdfExporterDispatcher::setActiveExporter(const QString& exporterId)
         m_activeExporter = m_exporters[exporterId];
         emit activeExporterChanged();
     }
-    Logger::logInfo(QString("Current exporter id is %1").arg(exporterId).toStdString());
+    Logger::logInfo(QString("Current exporter id is %1").arg(exporterId));
 }
 
 QStringList PdfExporterDispatcher::availableExporters() const

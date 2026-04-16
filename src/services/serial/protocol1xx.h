@@ -26,12 +26,14 @@ public:
     uint8_t getReadDateTimeCommand() const override { return 0x3E; }
     uint8_t getApplyDateTimeCommand() const override { return 0x00; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
+    uint8_t getLogTimestampEepromStart() const override { return EEPROM_SN_SHIFT; }
+    uint8_t getLogTimestampEepromLength() const override { return 8; }
 
     // EEPROM
     uint8_t getReadEepromCommand() const override { return 0x07; }
     uint8_t getWriteEepromCommand() const override { return 0x08; }
     QByteArray buildReadEepromCommand(uint8_t address) const override;
-    QByteArray buildWriteEepromCommand(uint8_t address, uint8_t value) const override;
+    QByteArray buildWriteEepromCommand(uint8_t value, uint8_t address) const override;
 
     // Логи
     uint8_t getReadLogsCommand() const override { return 0x38; }

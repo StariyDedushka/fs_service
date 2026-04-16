@@ -75,7 +75,7 @@ QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t address) const
     return buildCommand(getReadEepromCommand(), 0, address);
 }
 
-QByteArray ProtocolSi3k::buildWriteEepromCommand(uint8_t address, uint8_t value) const
+QByteArray ProtocolSi3k::buildWriteEepromCommand(uint8_t value, uint8_t address) const
 {
     return buildCommand(getWriteEepromCommand(), value, address);
 }
@@ -121,13 +121,19 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
     Data::LogPoint p;
     p.tempC = tempDeci / 10.0f;
     p.amount = amount;
-    p.outofbounds = (p.tempC <= lower || p.tempC >= upper);
+    p.tooCold = p.tempC < lower;
+    p.tooHot = p.tempC > upper;
 
     return p;
 }
 
 std::pair<QDateTime, QDateTime> ProtocolSi3k::parseLogStartEndTime(const QByteArray& data)
 {
+    if (data.size() < 8) {
+        Logger::logWarning("parseLogStartEndTime: not enough data");
+        return {};
+    }
+
     auto unpackDateTime = [](quint32 pd) -> QDateTime {
         int day   =  pd        & 0x1F;
         int month = (pd >> 5)  & 0x0F;
@@ -137,22 +143,21 @@ std::pair<QDateTime, QDateTime> ProtocolSi3k::parseLogStartEndTime(const QByteAr
         return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
     };
 
-    auto readAndDecode = [&](int baseOffset) -> QDateTime {
-        QByteArray raw = data;
-
-        // change endianess
+    auto readAndDecode = [&](int byteOffset) -> QDateTime {
+        if (byteOffset + 4 > data.size()) return {};
+        QByteArray raw = data.mid(byteOffset, 4);
         std::swap(raw[0], raw[1]);
         std::swap(raw[2], raw[3]);
-
         quint32 packed = qFromLittleEndian<quint32>(
-            reinterpret_cast<const quint8*>(raw.constData())
-            );
+            reinterpret_cast<const quint8*>(raw.constData()));
         return unpackDateTime(packed);
     };
-    auto startDt = readAndDecode(4);
-    auto endDt   = readAndDecode(8);
-    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()).toStdString());
-    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()).toStdString());
+
+    auto startDt = readAndDecode(0);
+    auto endDt   = readAndDecode(4);
+
+    Logger::logInfo(QString("Log start: %1").arg(startDt.toString()));
+    Logger::logInfo(QString("Log end: %1").arg(endDt.toString()));
     return {startDt, endDt};
 }
 
@@ -162,19 +167,26 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     QVector<Data::LogPoint> out;
     if (byteOffset < 0 || byteOffset > 1) return out;
 
-    auto [startDt, endDt] = parseLogStartEndTime(raw);
-    if (!startDt.isValid() || !endDt.isValid()) {
+    const int sepIdx = raw.indexOf(';');
+    if (sepIdx < 0 || sepIdx + 8 >= raw.size()) {
+        Logger::logWarning("decodeLogOffset: invalid data format");
         return out;
     }
 
-    const int m = (raw.size() - byteOffset) / 2;
+    QByteArray logs = raw.left(sepIdx);
+    QByteArray dateTime = raw.mid(sepIdx + 1, 8); // ровно 8 байт
+
+    auto [startDt, endDt] = parseLogStartEndTime(dateTime);
+    if (!startDt.isValid() || !endDt.isValid()) return out;
+
+    const int m = (logs.size() - byteOffset) / 2;
     if (m <= 0) return out;
 
     qint64 startSecs = startDt.toSecsSinceEpoch();
 
     for (int i = 0; i < m; ++i) {
-        quint8 b0 = quint8(raw[byteOffset + 2*i]);
-        quint8 b1 = quint8(raw[byteOffset + 2*i + 1]);
+        quint8 b0 = quint8(logs[byteOffset + 2*i]);
+        quint8 b1 = quint8(logs[byteOffset + 2*i + 1]);
         Data::LogPoint record = decodeRecord(b0, b1, lower, upper);
         record.timestamp = startSecs + qint64(60) * i * measureInterval;
         out.push_back(record);
@@ -263,11 +275,33 @@ QByteArray ProtocolSi3k::encodeTimezone(int timezone) const
 
 void ProtocolSi3k::parseControlRange(const QByteArray &data, int &lower, int &upper) const
 {
+    // Ожидаем 4 байта: 2 для lower, 2 для upper (big-endian)
     if (data.size() >= 4) {
-        lower = static_cast<int16_t>((static_cast<uint8_t>(data[0]) << 8) |
-                                     static_cast<uint8_t>(data[1])) / 10;
-        upper = static_cast<int16_t>((static_cast<uint8_t>(data[2]) << 8) |
-                                     static_cast<uint8_t>(data[3])) / 10;
+        // SI3K хранит данные в big-endian (старший байт первый)
+        qint16 lowerRaw = static_cast<qint16>(
+            (static_cast<quint8>(data[0]) << 8) |
+            static_cast<quint8>(data[1])
+            );
+        qint16 upperRaw = static_cast<qint16>(
+            (static_cast<quint8>(data[2]) << 8) |
+            static_cast<quint8>(data[3])
+            );
+
+        lower = lowerRaw / 10;
+        upper = upperRaw / 10;
+
+        Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
+                            .arg(static_cast<quint8>(data[0]))
+                            .arg(static_cast<quint8>(data[1]))
+                            .arg(static_cast<quint8>(data[2]))
+                            .arg(static_cast<quint8>(data[3]))
+                            .arg(lowerRaw).arg(upperRaw)
+                            .arg(lower).arg(upper));
+    } else {
+        Logger::logError(QString("parseControlRange: insufficient data size: %1 (expected 4)")
+                             .arg(data.size()));
+        lower = 0;
+        upper = 0;
     }
 }
 
@@ -277,14 +311,14 @@ QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper) const
     int16_t lowerRaw = lower * 10;
     int16_t upperRaw = upper * 10;
 
-    commands.append(buildWriteEepromCommand(getControlRangeEepromStart(),
-                                            static_cast<uint8_t>(lowerRaw >> 8)));
-    commands.append(buildWriteEepromCommand(getControlRangeEepromStart() + 1,
-                                            static_cast<uint8_t>(lowerRaw & 0xFF)));
-    commands.append(buildWriteEepromCommand(getControlRangeEepromStart() + 2,
-                                            static_cast<uint8_t>(upperRaw >> 8)));
-    commands.append(buildWriteEepromCommand(getControlRangeEepromStart() + 3,
-                                            static_cast<uint8_t>(upperRaw & 0xFF)));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw >> 8),
+                                            getControlRangeEepromStart()));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw & 0xFF),
+                                            getControlRangeEepromStart() + 1));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw >> 8),
+                                            getControlRangeEepromStart() + 2));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw & 0xFF),
+                                            getControlRangeEepromStart() + 3));
     return commands;
 }
 

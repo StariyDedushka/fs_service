@@ -17,17 +17,17 @@ void InfoStorage1xx::setDeviceInfo(const QByteArray& Info){
 
 void InfoStorage1xx::setLocation(const QString& place) {
     location = place;
-    Logger::logInfo("Set location of device in SI3K storage: " + location.toStdString());
+    Logger::logInfo("Set location of device in SI3K storage: " + location);
 }
 
 void InfoStorage1xx::setResponsible(const QString& name) {
     responsible = name;
-    Logger::logInfo("Set responsible person's name in SI3K storage: " + name.toStdString());
+    Logger::logInfo("Set responsible person's name in SI3K storage: " + name);
 }
 
 void InfoStorage1xx::setCompany(const QString& company) {
     companyName = company;
-    Logger::logInfo("Set company name in SI3K storage: " + company.toStdString());
+    Logger::logInfo("Set company name in SI3K storage: " + company);
 }
 
 void InfoStorage1xx::setTimezone(int shift) {
@@ -71,7 +71,7 @@ void InfoStorage1xx::setDate(const QString& date){
         resultDate.setDate(dateList[2].toUInt(), dateList[1].toUInt(), dateList[0].toUInt());
 
         dateTime.setDate(resultDate);
-        Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()).toStdString());
+        Logger::logInfo(QString("Set date in storage to %1").arg(resultDate.toString()));
         emit dateChanged();
     }
 
@@ -85,7 +85,7 @@ void InfoStorage1xx::setTime(const QString& time){
         resultTime.setHMS(timeList[0].toUInt(), timeList[1].toUInt(), 0);
 
         dateTime.setTime(resultTime);
-        Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()).toStdString());
+        Logger::logInfo(QString("Set time in storage to %1").arg(resultTime.toString()));
         emit timeChanged();
     }
 

@@ -70,9 +70,9 @@ void ExportTableSi3k::generateTable() {
     // Строка 3: Период
     xlsx.write(row, 1, "Промежуток", fmtLabel);
     const QString period = "с " +
-                           QDateTime::fromSecsSinceEpoch(m_storage->getLogStartTime()).toString("dd.MM.yy hh:mm") +
+                           m_storage->getLogStartTimeString() +
                            " по " +
-                           QDateTime::fromSecsSinceEpoch(m_storage->getLogEndTime()).toString("dd.MM.yy hh:mm");
+                           m_storage->getLogEndTimeString();
     xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
     xlsx.write(row, 2, period, fmtCell);
     ++row;
@@ -112,13 +112,13 @@ void ExportTableSi3k::generateTable() {
     }
 
     if (!xlsx.saveAs(m_defaultPath)) {
-        Logger::logError("Failed to save xlsx: " + m_defaultPath.toStdString());
+        Logger::logError("Failed to save xlsx: " + m_defaultPath);
         emit generationError();
         return;
     }
 
     emit tableGenerated();
-    Logger::logInfo("Finished generating report: " + m_defaultPath.toStdString());
+    Logger::logInfo("Finished generating report: " + m_defaultPath);
 }
 
 void ExportTableSi3k::onStorageChanged(UnifiedInfoStorage *storage) {
@@ -130,6 +130,6 @@ void ExportTableSi3k::onStorageChanged(UnifiedInfoStorage *storage) {
 
 bool ExportTableSi3k::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";
-    Logger::logInfo("Set report path: " + m_defaultPath.toStdString());
+    Logger::logInfo("Set report path: " + m_defaultPath);
     return true;
 }

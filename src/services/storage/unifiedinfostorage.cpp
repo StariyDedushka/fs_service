@@ -2,28 +2,19 @@
 #include "unifiedinfostorage.h"
 
 UnifiedInfoStorage::UnifiedInfoStorage()
-    : m_processor(std::make_unique<LogProcessorSi3k>())
+    : m_processor(std::make_unique<LogProcessor>())
 {
 }
 
-UnifiedInfoStorage::UnifiedInfoStorage(std::unique_ptr<AbstractLogProcessor> processor)
+UnifiedInfoStorage::UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor)
     : m_processor(std::move(processor))
 {
 }
 
-void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<AbstractLogProcessor> processor)
+void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<LogProcessor> processor)
 {
     m_processor = std::move(processor);
     updateFilteredLogs();
-}
-
-void UnifiedInfoStorage::autoSelectProcessor()
-{
-    if (m_modelDevice == "1xx" || m_modelDevice == "2xx") {
-        setLogProcessor(std::make_unique<LogProcessor1xx>());
-    } else if (m_modelDevice == "si3k") {
-        setLogProcessor(std::make_unique<LogProcessorSi3k>());
-    }
 }
 
 int UnifiedInfoStorage::getControlRangeLower(const QString& field) const
@@ -36,6 +27,18 @@ int UnifiedInfoStorage::getControlRangeUpper(const QString& field) const
 {
     auto it = m_currentRanges.find(field);
     return it != m_currentRanges.end() ? it->second : 0;
+}
+
+QString UnifiedInfoStorage::getLogStartTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_logStartTime).toString("dd.MM.yyyy hh:mm:ss");
+}
+
+QString UnifiedInfoStorage::getLogEndTimeString() {
+    return QDateTime::fromMSecsSinceEpoch(m_logEndTime).toString("dd.MM.yyyy hh:mm:ss");
+}
+
+QString UnifiedInfoStorage::getLogDurationString() {
+    return QDateTime::fromMSecsSinceEpoch(m_logEndTime - m_logStartTime).toString("hh:mm:ss");
 }
 
 std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>
@@ -261,7 +264,14 @@ void UnifiedInfoStorage::setSensorType211(bool isInner)
 
 void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
 {
+    if (data.isEmpty()) {
+        Logger::logWarning("setLogData: empty data, skipping");
+        return;
+    }
+
     m_logs = data;
+    m_logStartTime = data.first().timestamp;
+    m_logEndTime = data.last().timestamp;
     updateFilteredLogs();
 }
 

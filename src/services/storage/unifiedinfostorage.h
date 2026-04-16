@@ -5,9 +5,9 @@
 //
 #include "abstractlogprocessor.h"
 #include <memory>
+#include "logging.h"
 #include <QtQml/QtQml>
-#include "logprocessor1xx.h"
-#include "logprocessorsi3k.h"
+#include "logprocessor.h"
 
 class UnifiedInfoStorage : public QObject
 {
@@ -18,12 +18,12 @@ class UnifiedInfoStorage : public QObject
 
 public:
     UnifiedInfoStorage();
-    explicit UnifiedInfoStorage(std::unique_ptr<AbstractLogProcessor> processor);
+    explicit UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor);
     ~UnifiedInfoStorage() = default;
 
     // Управление процессором логов (Bridge)
-    void setLogProcessor(std::unique_ptr<AbstractLogProcessor> processor);
-    AbstractLogProcessor* logProcessor() const { return m_processor.get(); }
+    void setLogProcessor(std::unique_ptr<LogProcessor> processor);
+    LogProcessor* logProcessor() const { return m_processor.get(); }
 
     // Getters (полностью совместимые с UnifiedInfoStorage)
     Q_INVOKABLE uint getTimezone() const { return m_timezoneShift; }
@@ -38,8 +38,18 @@ public:
     Q_INVOKABLE int getMeasureInterval() const { return m_measureInterval; }
     Q_INVOKABLE int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logsFiltered; }
-    Q_INVOKABLE long getLogStartTime() { return m_logStartTime; }
-    Q_INVOKABLE long getLogEndTime() { return m_logEndTime; }
+    Q_INVOKABLE QString getLogStartTimeString();
+    Q_INVOKABLE QString getLogEndTimeString();
+    Q_INVOKABLE QString getLogDurationString();
+    int getMinTemperature();
+    int getMaxTemperature();
+    int getAverageTemperature();
+    int getMedianTemperature();
+    QString getViolationTimeString();
+    QString getOvercoolingTimeString();
+    QString getOverheatingTimeString();
+    QString getNormTimeString();
+
     QString getLocation() const { return m_location; }
     QString getResponsible() const { return m_responsible; }
     QString getCompany() const { return m_companyName; }
@@ -118,10 +128,9 @@ signals:
 
 private:
     void updateFilteredLogs();
-    void autoSelectProcessor();
 
     // Bridge: процессор логов
-    std::unique_ptr<AbstractLogProcessor> m_processor;
+    std::unique_ptr<LogProcessor> m_processor;
 
     // Общие поля (как в Si3kInfoStorage)
     uint m_timezoneShift = 0;
@@ -131,6 +140,12 @@ private:
     long m_logEndTime = 0;
     double m_logDataStart = 0;
     double m_logDataEnd = 1;
+
+    // int m_minTemperature = 0;
+    // int m_maxTemperature = 0;
+    // int m_medianTemperature = 0;
+    // int m_averageTemperature = 0;
+
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsFiltered;

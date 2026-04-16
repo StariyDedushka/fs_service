@@ -8,7 +8,8 @@ namespace Data {
         float tempC;
         float humidity;
         quint8 amount;
-        bool outofbounds;
+        bool tooCold;
+        bool tooHot;
     };
 }
 

@@ -10,9 +10,9 @@
 class Logger
 {
 public:
-  static void logInfo(const std::string& message);
-  static void logError(const std::string& message);
-  static void logWarning(const std::string& message);
+  static void logInfo(const QString& message);
+  static void logError(const QString& message);
+  static void logWarning(const QString& message);
 
 private:
  static std::shared_ptr<spdlog::logger> getLogger();

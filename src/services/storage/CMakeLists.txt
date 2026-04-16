@@ -8,11 +8,11 @@ add_library(storage STATIC
     # deviceinfodispatcher.h
     unifiedinfostorage.h
     unifiedinfostorage.cpp
-    abstractlogprocessor.h
-    logprocessor1xx.cpp
-    logprocessor1xx.h
-    logprocessorsi3k.cpp
-    logprocessorsi3k.h
+    # abstractlogprocessor.h
+    # logprocessor1xx.cpp
+    # logprocessor1xx.h
+    logprocessor.cpp
+    logprocessor.h
 )
 
 target_include_directories(storage

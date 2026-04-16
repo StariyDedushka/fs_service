@@ -10,7 +10,7 @@
 
 #include "unifiedinfostorage.h"
 #include "logprocessor1xx.h"
-#include "logprocessorsi3k.h"
+#include "logprocessor.h"
 #include <QtWebChannel/QWebChannel>
 
 ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
@@ -122,10 +122,6 @@ void ApplicationContext::initConnections()
     // === Соединения для данных от устройства ===
     connect(m_serialDispatcher.get(), &SerialManagerDispatcher::controlRangeReadFinished,
             m_dataBridge.get(), &DataBridge::onControlRangeReady, Qt::QueuedConnection);
-    // connect(m_serialDispatcher.get(), &SerialManagerDispatcher::serialNumberReadFinished,
-    //         m_dataBridge.get(), &DataBridge::onSerialNumberReady, Qt::QueuedConnection);
-    // connect(m_serialDispatcher.get(), &SerialManagerDispatcher::firmwareVersionReadFinished,
-    //         m_dataBridge.get(), &DataBridge::onFirmwareVersionReady, Qt::QueuedConnection);
 
     // Логи идут в хранилище
     connect(m_serialDispatcher.get(), &SerialManagerDispatcher::logDataReady,

@@ -84,7 +84,7 @@ QByteArray Protocol1xx::buildReadEepromCommand(uint8_t address) const
     return buildCommand(getReadEepromCommand(), 0, address);
 }
 
-QByteArray Protocol1xx::buildWriteEepromCommand(uint8_t address, uint8_t value) const
+QByteArray Protocol1xx::buildWriteEepromCommand(uint8_t value, uint8_t address) const
 {
     return buildCommand(getWriteEepromCommand(), value, address);
 }
@@ -187,8 +187,8 @@ std::pair<QDateTime, QDateTime> Protocol1xx::parseLogStartEndTime(const QByteArr
     };
     auto startDt = readAndDecode(4);
     auto endDt   = readAndDecode(8);
-    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()).toStdString());
-    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()).toStdString());
+    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()));
+    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()));
     return {startDt, endDt};
 }
 
@@ -203,7 +203,7 @@ void Protocol1xx::parseControlRange(const QByteArray &data, int &lower, int &upp
 QByteArray Protocol1xx::buildControlRangeCommands(int lower, int upper) const
 {
     Q_UNUSED(lower)
-    return buildWriteEepromCommand(getControlRangeEepromStart(), static_cast<uint8_t>(upper));
+    return buildWriteEepromCommand(static_cast<uint8_t>(upper), getControlRangeEepromStart());
 }
 
 void Protocol1xx::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const

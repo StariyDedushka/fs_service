@@ -25,17 +25,17 @@ std::shared_ptr<spdlog::logger> Logger::getLogger() {
     return logger;
 }
 
-void Logger::logInfo(const std::string &message) {
-    getLogger()->info(message);
-    qDebug() << QString::fromStdString(message);
+void Logger::logInfo(const QString &message) {
+    getLogger()->info(message.toStdString());
+    qDebug() << message;
 }
 
-void Logger::logError(const std::string &message) {
-    getLogger()->error(message);
-    qDebug() << QString::fromStdString(message);
+void Logger::logError(const QString &message) {
+    getLogger()->error(message.toStdString());
+    qDebug() << message;
 }
 
-void Logger::logWarning(const std::string &message) {
-    getLogger()->warn(message);
-    qDebug() << QString::fromStdString(message);
+void Logger::logWarning(const QString& message) {
+    getLogger()->warn(message.toStdString());
+    qDebug() << message;
 }

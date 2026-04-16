@@ -61,7 +61,7 @@ UnifiedInfoStorage* DeviceInfoDispatcher::getStorage(const QString& storageId)
 void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
 {
     if (!m_storages.contains(storageId)) {
-        Logger::logInfo(QString("Storage not found: %1").arg(storageId).toStdString());
+        Logger::logInfo(QString("Storage not found: %1").arg(storageId));
         return;
     }
 
@@ -92,7 +92,7 @@ void DeviceInfoDispatcher::setActiveStorage(const QString& storageId)
     connect(m_activeStorage, &UnifiedInfoStorage::startDelayChanged,
             this, &DeviceInfoDispatcher::startDelayChanged);
 
-    Logger::logInfo(QString("Storage dispatcher set new storage: %1").arg(storageId).toStdString());
+    Logger::logInfo(QString("Storage dispatcher set new storage: %1").arg(storageId));
     emit activeStorageChanged(m_activeStorage);
 }
 
@@ -118,7 +118,7 @@ void DeviceInfoDispatcher::onActiveProtocolChanged()
     // Используем новый метод activeProtocol() вместо activeManagerType()
     QString activeProtocol = m_factory->activeProtocol();
 
-    Logger::logInfo(">>> onActiveProtocolChanged called, setting: " + activeProtocol.toStdString());
+    Logger::logInfo(">>> onActiveProtocolChanged called, setting: " + activeProtocol);
 
     setActiveStorage(activeProtocol);
 

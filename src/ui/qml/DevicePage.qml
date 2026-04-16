@@ -141,18 +141,25 @@ Item {
                 SnapSlider {
                     id: slider
                     width: 400
+                    property var device
+                    Connections {
+                        target: DeviceInfo
+                        function onActiveDeviceChanged() {
+                            slider.device = DeviceInfo.getModelDevice()
+                        }
+                    }
+
                     checkpoints: {
                         if(DeviceInfo) {
-                            var device = DeviceInfo.getModelDevice()
-                            if(device === "si3k")
+                            if(slider.device === "si3k")
                                 return [2, 8, 15, 25, 30]
-                            else if(device === "1xx")
+                            else if(slider.device === "1xx")
                                 return [1, 2]
-                            else if(device === "2xx")
+                            else if(slider.device === "2xx")
                                 return [1, 2]
-                            else return [1, 2]
+                            else return [-1, 0]
                         } else {
-                            return [1, 2, 3]
+                            return [-1, -2, -3]
                         }
                     }
                 }

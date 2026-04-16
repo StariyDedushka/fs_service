@@ -71,7 +71,7 @@ int Serial1xxManager::askLogSize() {
         int progress = logSize / 100;
         if(progress <= 0)
             progress = 1;
-        Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize).toStdString());
+        Logger::logInfo(QString("Received SI-3K's log size: %1").arg(logSize));
         return logSize;
     }
     Logger::logError("Serial port is not open");
@@ -85,7 +85,7 @@ int Serial1xxManager::readTimezone() {
         writeData(createCommand(7, 0, storage->getTimezone() + i));
         waitForAnswer();
         timezoneBytes.append(receivedData);
-        Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData).toStdString());
+        Logger::logInfo(QString("Received timezone byte №%1: %2").arg(timezoneBytes[i]).arg(receivedData));
     }
 
     return timezoneBytes.toInt();
@@ -117,7 +117,7 @@ int Serial1xxManager::readInspections() {
         std::swap(inspectionsBuffer[i * 5 + 3], inspectionsBuffer[i * 5 + 4]);
     }
 
-    Logger::logInfo(QString("Returned SI-3K's inspections size: %1").arg(inspectionsSize).toStdString());
+    Logger::logInfo(QString("Returned SI-3K's inspections size: %1").arg(inspectionsSize));
     return inspectionsSize;
 }
 
@@ -176,14 +176,14 @@ bool Serial1xxManager::askSerialPort()
       if(deviceName != DEV_1XX && deviceName != DEV_2XX){
 
           qDebug() << serial->portName() << "received no valid answer";
-          Logger::logWarning(serial->portName().toStdString() + " received no valid answer");
+          Logger::logWarning(serial->portName() + " received no valid answer");
           closeSerialPort();
 
           return false;
 
         } else {
           qDebug() << "hello " << deviceName << "\n";
-          Logger::logInfo(serial->portName().toStdString() + " connected device " + deviceName.toStdString());
+          Logger::logInfo(serial->portName() + " connected device " + deviceName);
           QString PortName = serial->portName();
           QString numberPort = "";
 
@@ -258,7 +258,7 @@ void Serial1xxManager::closeSerialPort(){
         // Закрываем порт
         serial->close();
 
-        Logger::logInfo(serial->portName().toStdString() + " was closed");
+        Logger::logInfo(serial->portName() + " was closed");
         emit deviceDisconnected("si3k");
         dataDownloaded = false;
     }
@@ -269,11 +269,11 @@ void Serial1xxManager::writeData(const QByteArray &data){
   const qint64 written = serial->write(data);//maybe we can use less capacity value
   if (written  ==  data.size()) {
       qDebug()<<written<<" bytes were written";
-      Logger::logInfo(QString::number(written).toStdString() + " bytes written to port");
+      Logger::logInfo(QString::number(written) + " bytes written to port");
     } else {
       qDebug()<<"Failed to write all data to port %1.\n"
                 "Error: " << serial->errorString()<< "\n";
-      Logger::logError("Failed to write all data to" + serial->portName().toStdString() + "Error: " + serial->errorString().toStdString());
+      Logger::logError("Failed to write all data to" + serial->portName() + "Error: " + serial->errorString());
     }
 };
 
@@ -493,7 +493,7 @@ void Serial1xxManager::getTempHumid(){
           storage->setTemperature(temp*0.1);
           // storage->setHumid(humid*0.1);
           qDebug()<<"temp: "<<temp*0.1<<"humid"<<humid*0.1;
-          Logger::logInfo("temp: " + QString::number(temp*0.1).toStdString() + ", humid: " + QString::number(humid*0.1).toStdString());
+          Logger::logInfo("temp: " + QString::number(temp*0.1) + ", humid: " + QString::number(humid*0.1));
           repeatTimes = 0;
         }else{
           if(repeatTimes<10){
@@ -680,12 +680,12 @@ void Serial1xxManager::getVerificationDate(){
   // VerificationDate.setDate(year.toInt(), mounth.toInt(),day.toInt());
   // if(!VerificationDate.isValid()||VerificationDate.isNull()){
   //     qDebug()<<"no valid ver date, getted "<<deviceInfo;
-  //     Logger::logError("no valid ver date, getted " + deviceInfo.toStdString());
+  //     Logger::logError("no valid ver date, getted " + deviceInfo);
   //     // askSerialPort(); without repeat request, healfing in future
   //   }
   // storage->setVerificationDate(VerificationDate);
   // qDebug()<<"VerificationDate "<<VerificationDate.toString("dd.MM.yyyy");
-  // Logger::logInfo("VerificationDate " + VerificationDate.toString("dd.MM.yyyy").toStdString());
+  // Logger::logInfo("VerificationDate " + VerificationDate.toString("dd.MM.yyyy"));
 };
 
 //write new current verification date to device
@@ -743,7 +743,7 @@ void Serial1xxManager::setHighBaudRate(){
       delay(800);
       serial->setBaudRate(b);
       qDebug()<<"speed is setted: "<<serial->baudRate();
-      Logger::logInfo("speed is setted: " + QString::number(serial->baudRate()).toStdString());
+      Logger::logInfo("speed is setted: " + QString::number(serial->baudRate()));
     }
 };
 
