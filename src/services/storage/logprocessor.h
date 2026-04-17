@@ -3,15 +3,13 @@
 #define LOGPROCESSOR_H
 
 #include <QtCore>
-#include <algorithm>
-#include <cmath>
 #include <QtMath>
 #include "data_structures.h"
 
 class LogProcessor : public QObject
 {
 public:
-    void filterAnomalies(QVector<Data::LogPoint>& data);
+    // void filterAnomalies(QVector<Data::LogPoint>& data);
     void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 200);
 
     float calculateMinTemperature(const QVector<Data::LogPoint>& data) const;
@@ -23,6 +21,9 @@ public:
     long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+
+    void scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp);
+    QVector<Data::LogPoint> decompressLogs(const QVector<Data::LogPoint>& compressed, int measureInterval);
 
 };
 

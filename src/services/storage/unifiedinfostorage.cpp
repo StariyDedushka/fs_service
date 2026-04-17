@@ -30,52 +30,60 @@ int UnifiedInfoStorage::getControlRangeUpper(const QString& field) const
 }
 
 QString UnifiedInfoStorage::getLogStartTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_logStartTime).toString("dd.MM.yyyy hh:mm:ss");
+    return QDateTime::fromSecsSinceEpoch(m_logStartTime).toString("dd.MM.yyyy hh:mm:ss");
 }
 
 QString UnifiedInfoStorage::getLogEndTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_logEndTime).toString("dd.MM.yyyy hh:mm:ss");
+    return QDateTime::fromSecsSinceEpoch(m_logEndTime).toString("dd.MM.yyyy hh:mm:ss");
 }
 
 QString UnifiedInfoStorage::getLogDurationString() {
-    return QDateTime::fromMSecsSinceEpoch(m_logEndTime - m_logStartTime).toString("hh:mm:ss");
+    return QDateTime::fromSecsSinceEpoch(m_logEndTime - m_logStartTime).toString("hh:mm:ss");
 }
 
 
 float UnifiedInfoStorage::getMinTemperature() {
-    return m_processor->calculateMinTemperature(m_logsFiltered);
+    return m_processor->calculateMinTemperature(m_logs);
 }
 
 float UnifiedInfoStorage::getMaxTemperature() {
-    return m_processor->calculateMaxTemperature(m_logsFiltered);
+    return m_processor->calculateMaxTemperature(m_logs);
 }
 
 float UnifiedInfoStorage::getAverageTemperature() {
-    return m_processor->calculateAverageTemperature(m_logsFiltered);
+    return m_processor->calculateAverageTemperature(m_logs);
 }
 
 float UnifiedInfoStorage::getMedianTemperature() {
-    return m_processor->calculateMedianTemperature(m_logsFiltered);
+    return m_processor->calculateMedianTemperature(m_logs);
 }
 
 QString UnifiedInfoStorage::getViolationTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateViolationTime(m_logsFiltered, m_measureInterval))
-        .toString("dd дней hh часов и mm минут");
+    long minutes = m_processor->calculateViolationTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 * 60);
+    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
 }
 
 QString UnifiedInfoStorage::getOvercoolingTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateOvercoolTime(m_logsFiltered, m_measureInterval))
-        .toString("dd дней hh часов и mm минут");
+    long minutes = m_processor->calculateOvercoolTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 * 60);
+    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
 }
 
 QString UnifiedInfoStorage::getOverheatingTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateOverheatTime(m_logsFiltered, m_measureInterval))
-        .toString("dd дней hh часов и mm минут");
+    long minutes = m_processor->calculateOverheatTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 *  60);
+    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
 }
 
 QString UnifiedInfoStorage::getNormTimeString() {
-    return QDateTime::fromMSecsSinceEpoch(m_processor->calculateNormTime(m_logsFiltered, m_measureInterval))
-        .toString("dd дней hh часов и mm минут");
+    long minutes = m_processor->calculateNormTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 * 60);
+    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
 }
 
 std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>
@@ -214,6 +222,9 @@ void UnifiedInfoStorage::setLogTimePeriod(long start, long end)
 {
     m_logStartTime = start;
     m_logEndTime = end;
+    Logger::logInfo(QString("Storage: set log time period: from %1 to %2")
+                .arg(QDateTime::fromSecsSinceEpoch(start).toString("dd.MM.yyyy hh:mm:ss"))
+                .arg(QDateTime::fromSecsSinceEpoch(end).toString("dd.MM.yyyy hh:mm:ss")));
     emit logsTimePeriodChanged();
     updateFilteredLogs();
 }
@@ -305,18 +316,18 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
         return;
     }
 
-    m_logs = data;
-    m_logStartTime = data.first().timestamp;
-    m_logEndTime = data.last().timestamp;
+    m_logs = m_processor->decompressLogs(data, m_measureInterval);
+    setLogTimePeriod(m_logs.first().timestamp, m_logs.last().timestamp);
+    m_processor->scoreRecords(m_logs, getControlRangeLower("temperature"), getControlRangeUpper("temperature"));
     updateFilteredLogs();
 }
 
-void UnifiedInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data)
-{
-    if (m_processor) {
-        m_processor->filterAnomalies(data);
-    }
-}
+// void UnifiedInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data)
+// {
+//     if (m_processor) {
+//         m_processor->filterAnomalies(data);
+//     }
+// }
 
 void UnifiedInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data)
 {
@@ -337,9 +348,7 @@ void UnifiedInfoStorage::cutLogData(QVector<Data::LogPoint>& data)
 
 void UnifiedInfoStorage::updateFilteredLogs()
 {
-    m_logsFiltered = m_logs;
-    filterLogRecords(m_logsFiltered);
-    m_logsCut = m_logsFiltered;
+    m_logsCut = m_logs;
     cutLogData(m_logsCut);
     decimateLogToSize(m_logsCut);
     emit logsDataChanged(m_logsCut);

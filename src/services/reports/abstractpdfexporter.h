@@ -22,7 +22,7 @@ class AbstractPdfExporter : public QObject
 
 
 public slots:
-    virtual void createPdf(const QString &fileName) = 0;
+    virtual void createPdf() = 0;
     virtual QString createHeader() = 0;
     virtual QString createBody() = 0;
 

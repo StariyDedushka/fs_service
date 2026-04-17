@@ -53,6 +53,7 @@ TabButton {
     height: 50
     required property string btnTextContent
     topPadding: 10
+    property alias btnChecked: root.checked
 
     contentItem: Text {
         text: root.btnTextContent

@@ -19,7 +19,7 @@ public:
     explicit PdfExporter1xx(UnifiedInfoStorage *storage);
 
 public slots:
-    void createPdf(const QString &fileName) override;
+    void createPdf() override;
     QString createHeader() override;
     QString createBody() override;
 
@@ -29,6 +29,7 @@ signals:
 
 private:
     UnifiedInfoStorage *m_storage;
+    QString m_filePath = "report";
 
 };
 

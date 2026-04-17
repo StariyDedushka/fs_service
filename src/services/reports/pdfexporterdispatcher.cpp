@@ -18,12 +18,6 @@ void PdfExporterDispatcher::registerExporter(const QString& exporterId, Abstract
         emit availableExportersChanged();
 
     }
-    // if(connect(this, &PdfExporterDispatcher::activeStorageChanged,
-    //             exporter, &AbstractPdfExporter::onStorageChanged)) {
-    //     Logger::logInfo("Succesfully connected the exporter dispatcher to a registed exporter");
-    // } else {
-    //     Logger::logError("Couldn't connect the exporter dispatcher to a registered exporter");
-    // }
 }
 
 void PdfExporterDispatcher::unregisterExporter(const QString& exporterId)

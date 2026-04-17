@@ -38,7 +38,7 @@ public:
     Q_INVOKABLE QByteArray getDeviceInfo() const { return m_deviceInfo; }
     Q_INVOKABLE int getMeasureInterval() const { return m_measureInterval; }
     Q_INVOKABLE int getStartDelay() const { return m_startDelay; }
-    QVector<Data::LogPoint> getLogData() { return m_logsFiltered; }
+    QVector<Data::LogPoint> getLogData() { return m_logs; }
     Q_INVOKABLE QString getLogStartTimeString();
     Q_INVOKABLE QString getLogEndTimeString();
     Q_INVOKABLE QString getLogDurationString();
@@ -108,7 +108,7 @@ public slots:
     Q_INVOKABLE void setControlRange(const QString& field, int min, int max);
 
 protected:
-    void filterLogRecords(QVector<Data::LogPoint>& data);
+    // void filterLogRecords(QVector<Data::LogPoint>& data);
     void decimateLogToSize(QVector<Data::LogPoint>& data);
     void cutLogData(QVector<Data::LogPoint>& data);
 
@@ -145,7 +145,6 @@ private:
 
 
     QVector<Data::LogPoint> m_logs;
-    QVector<Data::LogPoint> m_logsFiltered;
     QVector<Data::LogPoint> m_logsCut;
     QDate m_verificationDate;
     QString m_modelDevice;

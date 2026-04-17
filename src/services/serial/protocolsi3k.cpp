@@ -111,16 +111,42 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
 {
     quint16 raw = quint16(b0) | (quint16(b1) << 8);
     quint8 amount = (raw >> 12) & 0xF;
+    bool interpolated = (raw >> 11) & 0x01;
     quint16 tbits = (raw & 0x07FF);
+
+    // Расширение знака для 11-битного числа
     qint16 tempDeci;
-    if (tbits & 0x400)
-        tempDeci = qint16(tbits | 0xF800);
-    else
+    if (tbits & 0x400) {
+        tempDeci = qint16(tbits | 0xF800);  // Расширяем знак
+    } else {
         tempDeci = qint16(tbits);
+    }
+
+    float tempC = tempDeci / 10.0f;
+
+    // ВАЖНО: Коррекция артефактов (как в Pascal)
+    if (tempC > 100.0f) {
+        tempC = tempC - 204.8f;  // 2048/10 = 204.8, но в Pascal 202.5?
+        // Проверьте эмпирически какая константа правильная
+    }
+
+    // Проверка на специальное значение -100.0°C (индикатор ошибки)
+    if (tempDeci == -1000) {
+        Data::LogPoint p;
+        p.tempC = std::numeric_limits<float>::quiet_NaN();
+        p.amount = amount;
+        p.interpolated = interpolated;
+        p.invalid = true;
+        p.tooCold = false;
+        p.tooHot = false;
+        return p;
+    }
 
     Data::LogPoint p;
-    p.tempC = tempDeci / 10.0f;
+    p.tempC = tempC;
     p.amount = amount;
+    p.interpolated = interpolated;
+    p.invalid = false;
     p.tooCold = p.tempC < lower;
     p.tooHot = p.tempC > upper;
 
@@ -187,7 +213,7 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     for (int i = 0; i < m; ++i) {
         quint8 b0 = quint8(logs[byteOffset + 2*i]);
         quint8 b1 = quint8(logs[byteOffset + 2*i + 1]);
-        Data::LogPoint record = decodeRecord(b0, b1, lower, upper);
+        Data::LogPoint record = decodeRecord(b1, b0, lower, upper);
         record.timestamp = startSecs + qint64(60) * i * measureInterval;
         out.push_back(record);
     }

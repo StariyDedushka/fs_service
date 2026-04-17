@@ -18,6 +18,7 @@ public:
     explicit DataBridge(QObject *parent = nullptr);
 
 public slots:
+    void saveChartImage(const QString &imageData);
     QVariantMap getChartData();
     QVariantMap getControlRanges();
     void onLogDataReady(const QVector<Data::LogPoint>& data);

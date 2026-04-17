@@ -6,9 +6,9 @@ PdfExporter2xx::PdfExporter2xx(UnifiedInfoStorage *storage)
 
 }
 
-void PdfExporter2xx::createPdf(const QString &filePath)
+void PdfExporter2xx::createPdf()
 {
-    QPdfWriter writer(filePath);
+    QPdfWriter writer(m_filePath);
     writer.setPageSize(QPageSize(QPageSize::A4));
     writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
     writer.setResolution(96); // DPI

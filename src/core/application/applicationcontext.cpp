@@ -21,9 +21,9 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_pdfExportDispatcher = std::make_unique<PdfExporterDispatcher>();
     m_exporterProxy = std::make_unique<ExporterSignalProxy>();
     m_dataBridge = std::make_unique<DataBridge>(this);
-    m_exportTable1xx = std::make_unique<ExportTable1xx>();
-    m_exportTable2xx = std::make_unique<ExportTable2xx>();
-    m_exportTableSi3k = std::make_unique<ExportTableSi3k>();
+    m_exportTable1xx = std::make_unique<ExportTable1xx>(m_unifiedStorage.get());
+    m_exportTable2xx = std::make_unique<ExportTable2xx>(m_unifiedStorage.get());
+    m_exportTableSi3k = std::make_unique<ExportTableSi3k>(m_unifiedStorage.get());
 
     m_pdfExporterSi3k = std::make_unique<PdfExporterSi3k>(m_unifiedStorage.get());
     m_pdfExporter1xx = std::make_unique<PdfExporter1xx>(m_unifiedStorage.get());
@@ -148,8 +148,8 @@ void ApplicationContext::initConnections()
                 if (m_serialDispatcher->activeProtocol() != protocolType) {
                     m_serialDispatcher->setActiveProtocol(protocolType);
                 }
-                // m_infoDispatcher->setActiveStorage(protocolType);
                 m_exportDispatcher->setActiveExporter(protocolType);
+                m_pdfExportDispatcher->setActiveExporter(protocolType);
             });
 
 }

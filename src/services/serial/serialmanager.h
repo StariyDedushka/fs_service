@@ -79,6 +79,7 @@ private:
                                   int globalTimeoutMs = 20000);
     void delay(int milliseconds);
     void updateDeviceInfo();
+    void dumpLogsRaw(const QByteArray& raw);
 
     QSerialPort *m_serialPort = nullptr;
     std::unique_ptr<AbstractSerialProtocol> m_protocol;

@@ -13,6 +13,19 @@ SerialManager::~SerialManager()
     delete m_serialPort;
 }
 
+void SerialManager::dumpLogsRaw(const QByteArray& raw) {
+    Logger::logInfo("=== RAW LOG BYTES ===");
+    QString hex;
+    for (int i = 0; i < qMin(100, raw.size()); ++i) {
+        hex += QString("%1 ").arg((quint8)raw[i], 2, 16, QChar('0'));
+        if ((i + 1) % 16 == 0) {
+            Logger::logInfo(hex);
+            hex.clear();
+        }
+    }
+    if (!hex.isEmpty()) Logger::logInfo(hex);
+}
+
 void SerialManager::setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol)
 {
     m_protocol = std::move(protocol);
@@ -327,6 +340,7 @@ void SerialManager::readInspections()
     int size = m_protocol->parseInspectionsSize(sizeResponse);
     if (size <= 0) {
         Logger::logInfo("No inspections data available");
+        emit inspectionsReadFinished();
         return;
     }
 
@@ -450,6 +464,7 @@ void SerialManager::readLogs()
     }
 
     if (!response.isEmpty()) {
+        dumpLogsRaw(response);
         QVector<Data::LogPoint> logs =
             m_protocol->parseLogs(response, m_storage->getMeasureInterval());
         Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
@@ -469,7 +484,7 @@ void SerialManager::updateAllData()
     readTimezone();        // 1. Сначала timezone
     readMeasureInterval(); // 2. Интервал измерения
     readStartDelay();      // 3. Задержка старта
-    readControlRange();    // 4. Диапазоны температур (аналог readTempRanges)
+    readControlRange();    // 4. Диапазоны температур
     readSerialNumber();    // 5. Серийный номер
     readFirmwareVersion(); // 6. Версия прошивки
     readInspections();     // 7. Инспекции

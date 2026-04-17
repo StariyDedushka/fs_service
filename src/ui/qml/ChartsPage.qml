@@ -55,6 +55,10 @@ Item {
             function getControlRanges() {
                 return appContext.dataBridge.getControlRanges()
             }
+            function saveChartImage(imageData) {
+                console.log("saveChartImage proxy called")
+                appContext.dataBridge.saveChartImage(imageData)
+            }
 
             signal dataUpdated(var data)
             signal controlRangesUpdated(var ranges)

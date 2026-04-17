@@ -41,6 +41,7 @@ Window {
                     btnTextContent: qsTr("Журналы и графики")
                     onClicked: loadPage(1)
                     enabled: mainPage.dataReceived
+                    btnChecked: mainPage.dataReceived
                 }
 
                 CustomTabButton {
@@ -60,7 +61,7 @@ Window {
                     id: btnDevice
                     btnTextContent: qsTr("Устройство")
                     onClicked: loadPage(4)
-                    enabled: /*mainPage.dataReceived*/ true
+                    enabled: mainPage.dataReceived
                 }
             }
 
@@ -75,7 +76,10 @@ Window {
             anchors.bottom: parent.bottom
             currentIndex: 0
 
-            MainPage { id: mainPage }
+            MainPage {
+                id: mainPage
+                onDataReceivedChanged: stack.currentIndex = 1
+            }
             ChartsPage { id: chartsPage }
             ReportsPage { id: reportsPage }
             HelpPage { id: helpPage }

@@ -10,6 +10,8 @@ namespace Data {
         quint8 amount;
         bool tooCold;
         bool tooHot;
+        bool interpolated;
+        bool invalid;
     };
 }
 

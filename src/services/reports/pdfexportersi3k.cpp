@@ -5,83 +5,137 @@ PdfExporterSi3k::PdfExporterSi3k(UnifiedInfoStorage *storage)
 
 }
 
-void PdfExporterSi3k::createPdf(const QString &filePath)
+void PdfExporterSi3k::createPdf()
 {
-    QPdfWriter writer(filePath);
+    QPdfWriter writer(m_filePath);
+    constexpr int dpi = 300;
     writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
-    writer.setResolution(96); // DPI
+    writer.setPageMargins(QMarginsF(20, 15, 15, 15), QPageLayout::Millimeter);
+    writer.setResolution(dpi);
 
     QPainter painter(&writer);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     const int pageWidth = painter.viewport().width();
+    const int leftColX = 70;
+    const int rightColX = 950;
+    int currentY = 60;
 
     // --- Заголовок ---
-    QFont titleFont("Arial", 24, QFont::Bold);
+    QFont titleFont("Arial", 12, QFont::Bold);
     painter.setFont(titleFont);
-    painter.drawText(QRect(0, 0, pageWidth, 200), Qt::AlignHCenter, createHeader());
+
+    QString headerText = createHeader();
+    QStringList headerLines = headerText.split("\n");
+    for (const QString& line : headerLines) {
+        painter.drawText(QPoint(leftColX, currentY), line);
+        currentY += painter.fontMetrics().height() + 2;
+    }
+    currentY += 54;
 
     // --- Изображение ---
     QImage image("chart.png");
     if (!image.isNull()) {
-        // Масштабируем под ширину страницы с сохранением пропорций
-        QImage scaled = image.scaledToWidth(pageWidth, Qt::SmoothTransformation);
-        painter.drawImage(QPoint(0, 900), scaled);
+        qDebug() << "Original image size:" << image.size();
+
+        // Рассчитываем доступную ширину для изображения (с учетом полей)
+        int availableWidth = pageWidth - 40;
+        qDebug() << "Available width:" << availableWidth;
+
+        // Если изображение шире доступного места, масштабируем, но с сохранением качества
+        QImage finalImage;
+        if (image.width() > availableWidth) {
+            // Масштабируем с сохранением пропорций и высоким качеством
+            finalImage = image.scaled(availableWidth,
+                                      image.height() * availableWidth / image.width(),
+                                      Qt::KeepAspectRatio,
+                                      Qt::SmoothTransformation);
+            qDebug() << "Scaled image to fit:" << finalImage.size();
+        } else {
+            finalImage = image;
+            qDebug() << "Using original image size";
+        }
+
+        // Проверяем, помещается ли изображение на странице
+        if (currentY + finalImage.height() > painter.viewport().height() - 50) {
+            writer.newPage();
+            currentY = 30;
+        }
+
+        // Рисуем изображение
+        painter.drawImage(QPoint(30, currentY), finalImage);
+        qDebug() << "Image drawn at size:" << finalImage.size();
+        currentY += finalImage.height() + 60;
+    } else {
+        qDebug() << "Failed to load chart.png";
     }
-    // --- Тело ---
-    QFont bodyFont("Arial", 12);
-    painter.setFont(bodyFont);
 
+    // --- Тело (две колонки) ---
+    QFont nameFont("Arial", 10, QFont::Bold);
+    QFont valueFont("Arial", 10);
 
-    QRect bodyRect(0, 250, pageWidth, 600);
-    painter.drawText(bodyRect, Qt::AlignLeft | Qt::TextWordWrap, createBody());
+    auto drawRow = [&](const QString& name, const QString& value) {
+        if (currentY > painter.viewport().height() - 50) {
+            writer.newPage();
+            currentY = 30;
+        }
+
+        painter.setFont(nameFont);
+        painter.drawText(QPoint(leftColX, currentY), name);
+
+        painter.setFont(valueFont);
+        painter.drawText(QPoint(rightColX, currentY), value);
+
+        currentY += painter.fontMetrics().height() + 2;
+    };
+
+    // Рисуем все строки
+    drawRow("Часовой пояс:", QString::number(m_storage->getTimezone()));
+    drawRow("Диапазон рабочих температур:", "-30..60");
+    drawRow("Диапазон нормы:",
+            QString("%1..%2")
+                .arg(m_storage->getControlRangeLower("temperature"))
+                .arg(m_storage->getControlRangeUpper("temperature")));
+    drawRow("Периодичность измерения:", QString::number(m_storage->getMeasureInterval()));
+    drawRow("Задержка запуска регистрации:", QString::number(m_storage->getStartDelay()));
+    drawRow("Время начала регистрации:", m_storage->getLogStartTimeString());
+    drawRow("Время конца регистрации:", m_storage->getLogEndTimeString());
+    drawRow("Суммарная длительность регистрации:", m_storage->getLogDurationString());
+
+    drawRow("", "");
+
+    drawRow("Длительность в интервале НОРМА:", m_storage->getNormTimeString());
+    drawRow("Длительность ПЕРЕОХЛАЖДЕНИЯ:", m_storage->getOvercoolingTimeString());
+    drawRow("Длительность ПЕРЕГРЕВА:", m_storage->getOverheatingTimeString());
+    drawRow("Длительность ВНЕ ИНТЕРВАЛА НОРМА:", m_storage->getViolationTimeString());
+
+    drawRow("", "");
+
+    drawRow("Максимальная температура:", QString::number(m_storage->getMaxTemperature()) + " °C");
+    drawRow("Минимальная температура:", QString::number(m_storage->getMinTemperature()) + " °C");
+    drawRow("Средняя температура:", QString::number(m_storage->getAverageTemperature()) + " °C");
+    drawRow("Средневзвешенная температура:", QString::number(m_storage->getMedianTemperature()) + " °C");
+
+    drawRow("", "");
+
+    drawRow("РЕЗУЛЬТАТ РЕГИСТРАЦИИ:", "ВСТАВИТЬ ТЕКСТ");
+
+    currentY += 20;
 
 
     painter.end();
 }
 
-QString PdfExporterSi3k::createBody() {
-    return QString("Часовой пояс\t%1\n"
-                   "Диапазон рабочих температур\t -30..60\n"
-                   "Диапазон нормы\t%2..%3\n"
-                   "Периодичность измерения\t%4\n"
-                   "Задержка запуска регистрации\t%5\n"
-                   "Время начала регистрации\t%6\n"
-                   "Время конца регистрации\t%7\n"
-                   "Суммарная длительность регистрации\t87\n"
-                   "Длительность в интервале НОРМА\t%9\n"
-                   "Длительность ПЕРЕОХЛАЖДЕНИЯ\t%10\n"
-                   "Длительность ПЕРЕГРЕВА\t%11\n"
-                   "Длительность ВНЕ ИНТЕРВАЛА НОРМА\t%12\n"
-                   "Максимальная температура\t%13\n"
-                   "Минимальная температура\t%14\n"
-                   "Средняя температура\t%15\n"
-                   "Средневзвешенная температура\t%16\n"
-                   "РЕЗУЛЬТАТ РЕГИСТРАЦИИ\t%17\n")
-        .arg(m_storage->getTimezone())
-        .arg(m_storage->getControlRangeLower("temperature"))
-        .arg(m_storage->getControlRangeUpper("temperature"))
-        .arg(m_storage->getMeasureInterval())
-        .arg(m_storage->getLogStartTimeString())
-        .arg(m_storage->getLogEndTimeString())
-        .arg(m_storage->getLogDurationString())
-        .arg(m_storage->getNormTimeString())
-        .arg(m_storage->getOvercoolingTimeString())
-        .arg(m_storage->getOverheatingTimeString())
-        .arg(m_storage->getViolationTimeString())
-        .arg(m_storage->getMaxTemperature())
-        .arg(m_storage->getMinTemperature())
-        .arg(m_storage->getAverageTemperature())
-        .arg(m_storage->getMedianTemperature())
-        .arg("ВСТАВИТЬ ТЕКСТ");
-
+QString PdfExporterSi3k::createHeader() {
+    return QString("%1\nОрганизация: %2\nМесторасположение изделия: %3\nОтветственное лицо: %4\nСерийный номер: %5\nПодпись: ______________")
+        .arg(m_storage->getModelDevice())
+        .arg(m_storage->getCompany())
+        .arg(m_storage->getLocation())
+        .arg(m_storage->getResponsible())
+        .arg(m_storage->getSn());
 }
 
-QString PdfExporterSi3k::createHeader() {
-    QString text = "Изделие %1\tОрганизация\nМесторасположение изделия\t%2\n"
-                   "%3\tОтветственное лицо\n%4\n"
-                   "Серийный номер\t_______________\n"
-                   "%5\n";
+QString PdfExporterSi3k::createBody() {
 
-    return text;
 }
