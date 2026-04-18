@@ -141,11 +141,6 @@ Item {
                 labelText: qsTr("checkbox 1")
                 labelWidth: 50
             }
-            BouncyButton {
-                id: saveChartBtn
-                onClicked: dataBridgeWrapper.saveChartRequested()
-
-            }
         }
     }
 }

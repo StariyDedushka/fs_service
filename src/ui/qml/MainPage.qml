@@ -29,33 +29,34 @@ Item {
         color: "#f2f5f7"
 
         // Сайдбар справа (только на главной странице)
-        SideBar {
-            id: sidebar
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
+        // SideBar {
+        //     id: sidebar
+        //     anchors.right: parent.right
+        //     anchors.top: parent.top
+        //     anchors.bottom: parent.bottom
 
-            Item {
-                id: sidebarContents
-                opacity: parent.expanded ? 1 : 0
-                enabled: parent.expanded
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 120
-                        easing.type: "InOutQuad"
-                    }
-                }
-                }
-            }
+        //     Item {
+        //         id: sidebarContents
+        //         opacity: parent.expanded ? 1 : 0
+        //         enabled: parent.expanded
+        //         Behavior on opacity {
+        //             NumberAnimation {
+        //                 duration: 120
+        //                 easing.type: "InOutQuad"
+        //             }
+        //         }
+        //         }
+        //     }
 
 
         // Основная область контента (слева от сайдбара)
         Rectangle {
             id: mainContent
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.right: sidebar.left
+            // anchors.left: parent.left
+            // anchors.top: parent.top
+            // anchors.bottom: parent.bottom
+            // anchors.right: sidebar.left
+            anchors.fill: parent
             anchors.margins: 10
             color: "#f2f5f7"
             radius: 10
@@ -103,12 +104,11 @@ Item {
                             width: parent.width * 0.2
 
                             text: column == 0 ? interval :
-                                    column == 1 ? temperature :
-                                    column == 2 ? error :
-                                    column == 3 ? errorType : ""
+                                  column == 1 ? temperature :
+                                  column == 2 ? error :
+                                  column == 3 ? errorType : ""
                             }
                         }
-
                     }
                 }
 
@@ -164,7 +164,7 @@ Item {
             Row {
                 id: saveLoadRow
                 width: tableLeft.width
-                x: root.connected ? parent.width / 2 - (btnLoad.width + btnSave.width) / 2 : 0
+                x: root.connected ? parent.width / 2 - btnLoad.width / 2 : 0
                 y: parent.height - 30 - btnLoad.height
                 spacing: 20
                 opacity: root.connected ? 1 : 0
@@ -209,15 +209,7 @@ Item {
                         }
                     }
                 }
-                BouncyButton {
-                    id: btnSave
-                    text: qsTr("Сохранить")
-                    width: 150
-                    height: 50
-
-                }
-
-                }
+            }
 
                 BouncyButton {
                     id: btnConnect
@@ -399,9 +391,7 @@ Item {
                                 text: qsTr("Читаем часовой пояс...")
                             }
                         }
-
                     }
-
                 }
             }
         }
