@@ -16,19 +16,29 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: chartArea.horizontalCenter
         anchors.margins: 10
+        property string currentTimeFrom
+        property string currentTimeTo
         onRangeChanged: {
             updateDelay.restart()
         }
         Timer {
             id: updateDelay
-            interval: 300
+            interval: 200
             repeat: false
             onTriggered: {
                 DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
+                timeRange.currentTimeFrom = DeviceInfo.getLogCutStartTimeString()
+                timeRange.currentTimeTo = DeviceInfo.getLogCutEndTimeString()
                 console.log("time range from-to changed")
             }
-
+        }
     }
+    Label {
+        id: timePeriodDisplay
+        anchors.top: timeRange.bottom
+        height: 40
+        anchors.horizontalCenter: chartArea.horizontalCenter
+        text: timeRange.currentTimeFrom + " - " + timeRange.currentTimeTo
     }
 
     Rectangle {
@@ -39,7 +49,7 @@ Item {
 
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.top: timeRange.bottom
+        anchors.top: timePeriodDisplay.bottom
         anchors.margins: 30
         border.color: "#AAAAAA"
 
@@ -123,6 +133,7 @@ Item {
             anchors.margins: 20
             spacing: 20
 
+            // Leftovers from the database version
             // CustomComboBox {
             //     id: dbCombobox
             //     dataModel: appContext.dbManager.getDbList()

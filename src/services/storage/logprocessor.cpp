@@ -89,8 +89,16 @@ float LogProcessor::calculateAverageTemperature(const QVector<Data::LogPoint>& d
     return average;
 }
 
-float LogProcessor::calculateMedianTemperature(const QVector<Data::LogPoint>& data) const {
-    return -1;
+float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const {
+    float weight = 0;
+    float counter = 0;
+    float result = 0;
+    for(auto& point : data) {
+        weight = point.amount * point.tempC;
+        counter += point.amount;
+        result += weight;
+    }
+    return result / counter;
 
 }
 

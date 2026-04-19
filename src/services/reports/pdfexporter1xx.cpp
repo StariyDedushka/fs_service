@@ -45,10 +45,6 @@ void PdfExporter1xx::createPdf()
     painter.end();
 }
 
-QString PdfExporter1xx::createBody() {
-    QString text = "";
-}
-
 QString PdfExporter1xx::createHeader() {
     QString text = "Изделие %1\tОрганизация\nМесторасположение изделия\t%2\n"
                    "%3\tОтветственное лицо\n%4\n"

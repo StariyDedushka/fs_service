@@ -42,6 +42,9 @@ public:
     Q_INVOKABLE QString getLogStartTimeString();
     Q_INVOKABLE QString getLogEndTimeString();
     Q_INVOKABLE QString getLogDurationString();
+    Q_INVOKABLE QString getLogCutStartTimeString();
+    Q_INVOKABLE QString getLogCutEndTimeString();
+
     float getMinTemperature();
     float getMaxTemperature();
     float getAverageTemperature();
@@ -50,6 +53,8 @@ public:
     QString getOvercoolingTimeString();
     QString getOverheatingTimeString();
     QString getNormTimeString();
+    QString getMeasureIntervalString();
+    QString getStartDelayString();
 
     QString getLocation() const { return m_location; }
     QString getResponsible() const { return m_responsible; }
@@ -129,6 +134,9 @@ signals:
 
 private:
     void updateFilteredLogs();
+    QString getDaysSuffix(int days);
+    QString getHoursSuffix(int hours);
+    QString getMinutesSuffix(int minutes);
 
     // Bridge: процессор логов
     std::unique_ptr<LogProcessor> m_processor;

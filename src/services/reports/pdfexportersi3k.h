@@ -20,7 +20,6 @@ public:
 public slots:
     void createPdf() override;
     QString createHeader() override;
-    QString createBody() override;
 
 
 signals:

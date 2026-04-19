@@ -186,7 +186,7 @@ QByteArray SerialManager::sendCommandAndWait(const QByteArray &command,
         }
     }
 
-    Logger::logInfo(QString("Response: %1 bytes").arg(result.size()));
+    // Logger::logInfo(QString("Response: %1 bytes").arg(result.size()));
     return result;
 }
 

@@ -19,7 +19,7 @@ void PdfExporterSi3k::createPdf()
 
     const int pageWidth = painter.viewport().width();
     const int leftColX = 70;
-    const int rightColX = 950;
+    const int rightColX = 1100;
     int currentY = 60;
 
     // --- Заголовок ---
@@ -28,10 +28,17 @@ void PdfExporterSi3k::createPdf()
 
     QString headerText = createHeader();
     QStringList headerLines = headerText.split("\n");
-    for (const QString& line : headerLines) {
+    for (const QString& line : std::as_const(headerLines)) {
         painter.drawText(QPoint(leftColX, currentY), line);
-        currentY += painter.fontMetrics().height() + 2;
+        currentY += painter.fontMetrics().height() + 60;
     }
+    painter.drawText(QPoint(leftColX + 100, currentY), "Отчёт по циклу регистрации температуры");
+    currentY += 60;
+    painter.drawText(QPoint(leftColX + 100, currentY),
+                     QString("С %1 по %2")
+                    .arg(m_storage->getLogStartTimeString())
+                    .arg(m_storage->getLogEndTimeString()));
+
     currentY += 54;
 
     // --- Изображение ---
@@ -40,7 +47,7 @@ void PdfExporterSi3k::createPdf()
         qDebug() << "Original image size:" << image.size();
 
         // Рассчитываем доступную ширину для изображения (с учетом полей)
-        int availableWidth = pageWidth - 40;
+        int availableWidth = writer.width() - 40;
         qDebug() << "Available width:" << availableWidth;
 
         // Если изображение шире доступного места, масштабируем, но с сохранением качества
@@ -72,8 +79,8 @@ void PdfExporterSi3k::createPdf()
     }
 
     // --- Тело (две колонки) ---
-    QFont nameFont("Arial", 10, QFont::Bold);
-    QFont valueFont("Arial", 10);
+    QFont nameFont("Arial", 12, QFont::Bold);
+    QFont valueFont("Arial", 12);
 
     auto drawRow = [&](const QString& name, const QString& value) {
         if (currentY > painter.viewport().height() - 50) {
@@ -91,14 +98,14 @@ void PdfExporterSi3k::createPdf()
     };
 
     // Рисуем все строки
-    drawRow("Часовой пояс:", QString::number(m_storage->getTimezone()));
-    drawRow("Диапазон рабочих температур:", "-30..60");
+    drawRow("Часовой пояс: ", QString::number(m_storage->getTimezone()));
+    drawRow("Диапазон рабочих температур:", "-30..60 °C");
     drawRow("Диапазон нормы:",
             QString("%1..%2")
-                .arg(m_storage->getControlRangeLower("temperature"))
-                .arg(m_storage->getControlRangeUpper("temperature")));
-    drawRow("Периодичность измерения:", QString::number(m_storage->getMeasureInterval()));
-    drawRow("Задержка запуска регистрации:", QString::number(m_storage->getStartDelay()));
+                .arg(QString::number(m_storage->getControlRangeLower("temperature")) + " °C")
+                .arg(QString::number(m_storage->getControlRangeUpper("temperature")) + " °C"));
+    drawRow("Периодичность измерения:", QString::number(m_storage->getMeasureInterval()) + " минут");
+    drawRow("Задержка запуска регистрации:", QString::number(m_storage->getStartDelay()) + " минут");
     drawRow("Время начала регистрации:", m_storage->getLogStartTimeString());
     drawRow("Время конца регистрации:", m_storage->getLogEndTimeString());
     drawRow("Суммарная длительность регистрации:", m_storage->getLogDurationString());
@@ -134,8 +141,4 @@ QString PdfExporterSi3k::createHeader() {
         .arg(m_storage->getLocation())
         .arg(m_storage->getResponsible())
         .arg(m_storage->getSn());
-}
-
-QString PdfExporterSi3k::createBody() {
-
 }

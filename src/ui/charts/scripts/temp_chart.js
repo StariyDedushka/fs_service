@@ -261,8 +261,8 @@ function createChart(data, ranges) {
                 },
                 scales: {
                     y: {
-                        min: -5,
-                        max: 30,
+                        // min: -5,
+                        // max: 30,
                         position: 'left',
                         border: { display: true, color: '#bbbbbb', width: 2 },
                         title: { display: true, text: 'Температура (°C)' }
@@ -275,15 +275,15 @@ function createChart(data, ranges) {
                     yRight: {
                         type: 'linear',
                         position: 'right',
-                        min: -5,
-                        max: 30,
+                        // min: -5,
+                        // max: 30,
                         grid: { drawOnChartArea: false },
                         ticks: { display: false },
                         border: { display: true, color: '#bbbbbb', width: 2 }
                     }
                 },
                 animation: {
-                    duration: 0
+                    duration: 300
                 },
                 plugins: {
                     tooltip: {

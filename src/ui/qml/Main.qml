@@ -52,16 +52,16 @@ Window {
                 }
 
                 CustomTabButton {
-                    id: btnHelp
-                    btnTextContent: qsTr("Помощь")
+                    id: btnDevice
+                    btnTextContent: qsTr("Устройство")
                     onClicked: loadPage(3)
+                    enabled: mainPage.dataReceived
                 }
 
                 CustomTabButton {
-                    id: btnDevice
-                    btnTextContent: qsTr("Устройство")
+                    id: btnHelp
+                    btnTextContent: qsTr("Помощь")
                     onClicked: loadPage(4)
-                    enabled: mainPage.dataReceived
                 }
             }
 
@@ -82,8 +82,8 @@ Window {
             }
             ChartsPage { id: chartsPage }
             ReportsPage { id: reportsPage }
-            HelpPage { id: helpPage }
             DevicePage { id: devicePage }
+            HelpPage { id: helpPage }
         }
     }
 

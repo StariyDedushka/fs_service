@@ -29,6 +29,14 @@ int UnifiedInfoStorage::getControlRangeUpper(const QString& field) const
     return it != m_currentRanges.end() ? it->second : 0;
 }
 
+QString UnifiedInfoStorage::getLogCutStartTimeString() {
+    return QDateTime::fromSecsSinceEpoch(m_logStartTime + (m_logEndTime - m_logStartTime) * m_logDataStart).toString("dd.MM.yyyy hh:mm:ss");
+}
+
+QString UnifiedInfoStorage::getLogCutEndTimeString() {
+    return QDateTime::fromSecsSinceEpoch(m_logStartTime + (m_logEndTime - m_logStartTime) * m_logDataEnd).toString("dd.MM.yyyy hh:mm:ss");
+}
+
 QString UnifiedInfoStorage::getLogStartTimeString() {
     return QDateTime::fromSecsSinceEpoch(m_logStartTime).toString("dd.MM.yyyy hh:mm:ss");
 }
@@ -37,8 +45,24 @@ QString UnifiedInfoStorage::getLogEndTimeString() {
     return QDateTime::fromSecsSinceEpoch(m_logEndTime).toString("dd.MM.yyyy hh:mm:ss");
 }
 
+QString UnifiedInfoStorage::getMeasureIntervalString() {
+    return getMinutesSuffix(getMeasureInterval());
+}
+
+QString UnifiedInfoStorage::getStartDelayString() {
+    return getMinutesSuffix(getStartDelay());
+}
+
 QString UnifiedInfoStorage::getLogDurationString() {
-    return QDateTime::fromSecsSinceEpoch(m_logEndTime - m_logStartTime).toString("hh:mm:ss");
+    qint64 durationSecs = m_logEndTime - m_logStartTime;
+    qint64 hours = durationSecs / 3600;
+    qint64 minutes = (durationSecs % 3600) / 60;
+    qint64 seconds = durationSecs % 60;
+
+    return QString("%1:%2:%3")
+        .arg(hours, 2, 10, QChar('0'))
+        .arg(minutes, 2, 10, QChar('0'))
+        .arg(seconds, 2, 10, QChar('0'));
 }
 
 
@@ -55,35 +79,136 @@ float UnifiedInfoStorage::getAverageTemperature() {
 }
 
 float UnifiedInfoStorage::getMedianTemperature() {
-    return m_processor->calculateMedianTemperature(m_logs);
+    return m_processor->calculateWeightedAverageTemperature(m_logs);
+}
+
+QString UnifiedInfoStorage::getDaysSuffix(int days) {
+    if(days >= 20 || days <= 10) {
+        days %= 10;
+        if(days == 2 || days == 3 || days == 4)
+            return "дня";
+        else if(days == 1)
+            return "день";
+        else
+            return "дней";
+    } else
+        return "дней";
+}
+
+QString UnifiedInfoStorage::getHoursSuffix(int hours) {
+
+    if(hours >= 20 || hours <= 10) {
+        hours %= 10;
+        if(hours == 2 || hours == 3 || hours == 4)
+            return "часа";
+        else if(hours == 1)
+            return "час";
+        else
+            return "часов";
+    } else
+        return "часов";
+}
+
+QString UnifiedInfoStorage::getMinutesSuffix(int minutes) {
+    if(minutes >= 20 || minutes <= 10) {
+        minutes %= 10;
+        if(minutes == 2 || minutes == 3 || minutes == 4)
+            return "минуты";
+        else if(minutes == 1)
+            return "минута";
+        else
+            return "минут";
+    } else
+        return "минут";
 }
 
 QString UnifiedInfoStorage::getViolationTimeString() {
     long minutes = m_processor->calculateViolationTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
     long days = minutes / (24 * 60);
-    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes /= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
+
 }
 
 QString UnifiedInfoStorage::getOvercoolingTimeString() {
     long minutes = m_processor->calculateOvercoolTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
     long days = minutes / (24 * 60);
-    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes /= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
 }
 
 QString UnifiedInfoStorage::getOverheatingTimeString() {
     long minutes = m_processor->calculateOverheatTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
-    long days = minutes / (24 *  60);
-    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
+    long days = minutes / (24 * 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes /= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
 }
 
 QString UnifiedInfoStorage::getNormTimeString() {
     long minutes = m_processor->calculateNormTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
     long days = minutes / (24 * 60);
-    return QString("%1 дней, %2 часов, %3 минут").arg(days).arg(hours % 24).arg(minutes % 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes /= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
 }
 
 std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>

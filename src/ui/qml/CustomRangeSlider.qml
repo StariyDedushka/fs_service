@@ -41,7 +41,7 @@ Item {
     // Левая ручка
     Rectangle {
         id: leftHandle
-        width: 12; height: track.height + 20
+        width: 16; height: track.height + 30
         radius: 5
         color: leftDrag.pressed ? "#2a70b9" : "#4a90d9"
         border { color: "white"; width: 2 }
@@ -66,7 +66,7 @@ Item {
     // Правая ручка
     Rectangle {
         id: rightHandle
-        width: 12; height: track.height + 20
+        width: 16; height: track.height + 30
         radius: 5
         color: rightDrag.pressed ? "#2a70b9" : "#4a90d9"
         border { color: "white"; width: 2 }

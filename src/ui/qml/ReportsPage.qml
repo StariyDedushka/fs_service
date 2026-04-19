@@ -8,32 +8,37 @@ import fs_service.Storage
 Item {
     id: root
     Column {
+        id: columnL
+        spacing: 30
+        anchors.left: parent.left
+        anchors.top: parent.top
         BouncyButton {
-        id: generateTableBtn
-        text: qsTr("Сгенерировать таблицу")
-        width: 200
-        onClicked: {
-            TableExportDispatcher.exporter.generateTable()
-            PdfExportDispatcher.exporter.createPdf()
-        }
+            id: generateTableBtn
+            text: qsTr("Сгенерировать таблицу")
+            width: 200
+            onClicked: {
+                TableExportDispatcher.exporter.generateTable()
+                PdfExportDispatcher.exporter.createPdf()
+                popup.open()
+                }
         }
 
         Popup {
-        id: popup
-        height: 150
-        width: 350
-        modal: true
-        focus: true
-        y: 0
-        x: parent.width / 2 - width / 2
-        closePolicy: Popup.NoAutoClose
-        property int lingerTime: 1500
-        opacity: 0
+            id: popup
+            height: 150
+            width: 350
+            modal: true
+            focus: true
+            y: root.height
+            x: root.width / 2 - width / 2
+            closePolicy: Popup.NoAutoClose
+            property int lingerTime: 1500
+            opacity: 0
 
-        onOpened: {
-            timeout.start()
-            opacity = 1.0
-            y = parent.height / 2 - height / 2
+            onOpened: {
+                timeout.start()
+                opacity = 1.0
+                y = parent.height / 2 - height / 2
         }
         Timer {
             id: relocateTimer
@@ -100,12 +105,13 @@ Item {
             id: popupText
             anchors.fill: parent
             font.pointSize: 16
-            text: qsTr("Отчёт сформирован успешно!")
+            text: qsTr("Отчёт и таблица сформированы!")
             }
         }
         }
         Column {
         id: columnR
+        spacing: 30
         LabeledField {
             id: locationField
             labelText: qsTr("Месторасположение")
