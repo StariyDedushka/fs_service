@@ -27,7 +27,8 @@ public slots:
 
 
 signals:
-    void pdfCreated();
+    void generated();
+    void generationError();
 
 };
 

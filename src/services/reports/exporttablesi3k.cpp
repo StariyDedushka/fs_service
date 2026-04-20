@@ -117,7 +117,7 @@ void ExportTableSi3k::generateTable() {
         return;
     }
 
-    emit tableGenerated();
+    emit generated();
     Logger::logInfo("Finished generating report: " + m_defaultPath);
 }
 

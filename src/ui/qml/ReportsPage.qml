@@ -88,14 +88,14 @@ Item {
 
 
         Connections {
-            target: TableExporterProxy
-            function onTableGenerated() {
-            popup.open()
-            successSound.play()
+            target: ExporterProxy
+            function onGenerated() {
+                popup.open()
+                successSound.play()
         }
             function onGenerationError() {
-            popup.open()
-            errorSound.play()
+                popup.open()
+                errorSound.play()
             }
         }
 

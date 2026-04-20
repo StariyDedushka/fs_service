@@ -15,7 +15,9 @@ class UnifiedInfoStorage : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
-    Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    // Q_PROPERTY(QString dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    Q_PROPERTY(QString logStartTime READ getLogCutStartTimeString NOTIFY logsStartTimeChanged)
+    Q_PROPERTY(QString logEndTime READ getLogCutEndTimeString NOTIFY logsEndTimeChanged)
 
 public:
     UnifiedInfoStorage();
@@ -130,6 +132,8 @@ signals:
     void fwVersionChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
     void logsTimePeriodChanged();
+    void logsStartTimeChanged(const QString& start);
+    void logsEndTimeChanged(const QString& end);
 
 
 private:
@@ -137,6 +141,7 @@ private:
     QString getDaysSuffix(int days);
     QString getHoursSuffix(int hours);
     QString getMinutesSuffix(int minutes);
+    void dumpLogs(const QVector<Data::LogPoint>& data);
 
     // Bridge: процессор логов
     std::unique_ptr<LogProcessor> m_processor;

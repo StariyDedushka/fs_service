@@ -132,10 +132,11 @@ void PdfExporterSi3k::createPdf()
 
 
     painter.end();
+    emit generated();
 }
 
 QString PdfExporterSi3k::createHeader() {
-    return QString("%1\nОрганизация: %2\nМесторасположение изделия: %3\nОтветственное лицо: %4\nСерийный номер: %5\nПодпись: ______________")
+    return QString("Устройство: %1\nОрганизация: %2\nМесторасположение изделия: %3\nОтветственное лицо: %4\nСерийный номер: %5\nПодпись: ______________")
         .arg(m_storage->getModelDevice())
         .arg(m_storage->getCompany())
         .arg(m_storage->getLocation())

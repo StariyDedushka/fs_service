@@ -23,7 +23,7 @@ public slots:
     virtual void onStorageChanged(UnifiedInfoStorage *storage) = 0;
 
 signals:
-    void tableGenerated();
+    void generated();
     void generationError();
 
 private:

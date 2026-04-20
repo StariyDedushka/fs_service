@@ -129,7 +129,7 @@ QString UnifiedInfoStorage::getViolationTimeString() {
     QString daysString;
     QString hoursString;
     QString minutesString;
-    minutes /= 60;
+    minutes %= 60;
 
     daysString = getDaysSuffix(days);
     hoursString = getHoursSuffix(hours);
@@ -152,7 +152,7 @@ QString UnifiedInfoStorage::getOvercoolingTimeString() {
     QString daysString;
     QString hoursString;
     QString minutesString;
-    minutes /= 60;
+    minutes %= 60;
 
     daysString = getDaysSuffix(days);
     hoursString = getHoursSuffix(hours);
@@ -171,11 +171,11 @@ QString UnifiedInfoStorage::getOverheatingTimeString() {
     long minutes = m_processor->calculateOverheatTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
     long days = minutes / (24 * 60);
+    minutes %= 60;
+
     QString daysString;
     QString hoursString;
     QString minutesString;
-    minutes /= 60;
-
     daysString = getDaysSuffix(days);
     hoursString = getHoursSuffix(hours);
     minutesString = getMinutesSuffix(minutes);
@@ -196,7 +196,7 @@ QString UnifiedInfoStorage::getNormTimeString() {
     QString daysString;
     QString hoursString;
     QString minutesString;
-    minutes /= 60;
+    minutes %= 60;
 
     daysString = getDaysSuffix(days);
     hoursString = getHoursSuffix(hours);
@@ -444,15 +444,23 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
     m_logs = m_processor->decompressLogs(data, m_measureInterval);
     setLogTimePeriod(m_logs.first().timestamp, m_logs.last().timestamp);
     m_processor->scoreRecords(m_logs, getControlRangeLower("temperature"), getControlRangeUpper("temperature"));
+    dumpLogs(m_logs);
     updateFilteredLogs();
 }
 
-// void UnifiedInfoStorage::filterLogRecords(QVector<Data::LogPoint>& data)
-// {
-//     if (m_processor) {
-//         m_processor->filterAnomalies(data);
-//     }
-// }
+void UnifiedInfoStorage::dumpLogs(const QVector<Data::LogPoint>& data) {
+    QFile file("logs_dump.txt");
+    if(file.open(QIODevice::WriteOnly)) {
+        QTextStream stream(&file);
+        for(int i = 0; i < data.size() - 1; i++) {
+            stream << data.at(i).tempC << ' '
+                   << data.at(i).amount
+                   << "tooCold?" << data.at(i).tooCold
+                   << "tooHot?" << data.at(i).tooHot << '\n';
+        }
+        file.close();
+    }
+}
 
 void UnifiedInfoStorage::decimateLogToSize(QVector<Data::LogPoint>& data)
 {
@@ -477,4 +485,6 @@ void UnifiedInfoStorage::updateFilteredLogs()
     cutLogData(m_logsCut);
     decimateLogToSize(m_logsCut);
     emit logsDataChanged(m_logsCut);
+    emit logsStartTimeChanged(getLogCutStartTimeString());
+    emit logsEndTimeChanged(getLogCutEndTimeString());
 }

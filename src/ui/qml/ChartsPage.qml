@@ -5,9 +5,12 @@ import QtWebEngine
 import QtWebChannel
 import fs_service.Storage
 
-
 Item {
     id: root
+
+    // Добавляем свойства для хранения текущего диапазона в числовом виде
+    property real currentFromValue: 0
+    property real currentToValue: 1
 
     CustomRangeSlider {
         id: timeRange
@@ -16,29 +19,81 @@ Item {
         anchors.top: parent.top
         anchors.horizontalCenter: chartArea.horizontalCenter
         anchors.margins: 10
-        property string currentTimeFrom
-        property string currentTimeTo
+
+        // Используем числовые значения для слайдера
+        fromValue: currentFromValue
+        toValue: currentToValue
+
         onRangeChanged: {
             updateDelay.restart()
         }
+
+        // Добавляем обработчик для инициализации значений после загрузки данных
+        Component.onCompleted: {
+            // Инициализируем значения слайдера
+            currentFromValue = 0
+            currentToValue = 1
+        }
+
+        Connections {
+            target: DeviceInfo
+            function onLogsTimePeriodChanged() {
+                // Сбрасываем слайдер при изменении периода
+                currentFromValue = 0
+                currentToValue = 1
+                timeRange.fromValue = 0
+                timeRange.toValue = 1
+            }
+        }
+
         Timer {
             id: updateDelay
             interval: 200
             repeat: false
             onTriggered: {
+                // Сохраняем текущие значения
+                currentFromValue = timeRange.fromValue
+                currentToValue = timeRange.toValue
+
+                // Обновляем диапазон в C++
                 DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
-                timeRange.currentTimeFrom = DeviceInfo.getLogCutStartTimeString()
-                timeRange.currentTimeTo = DeviceInfo.getLogCutEndTimeString()
-                console.log("time range from-to changed")
+                console.log("time range from-to changed:", timeRange.fromValue, timeRange.toValue)
             }
         }
     }
+
     Label {
         id: timePeriodDisplay
         anchors.top: timeRange.bottom
         height: 40
         anchors.horizontalCenter: chartArea.horizontalCenter
-        text: timeRange.currentTimeFrom + " - " + timeRange.currentTimeTo
+
+        property string displayText: ""
+
+        Timer {
+            id: displayUpdateTimer
+            interval: 100
+            repeat: false
+            onTriggered: {
+                var fromStr = DeviceInfo.getLogCutStartTimeString()
+                var toStr = DeviceInfo.getLogCutEndTimeString()
+                timePeriodDisplay.displayText = fromStr + " - " + toStr
+            }
+        }
+
+        text: displayText
+
+        Component.onCompleted: {
+            // Обновляем отображение при загрузке
+            displayUpdateTimer.start()
+        }
+
+        Connections {
+            target: DeviceInfo
+            function onLogsDataChanged() {
+                displayUpdateTimer.start()
+            }
+        }
     }
 
     Rectangle {
@@ -46,13 +101,11 @@ Item {
         implicitWidth: parent.width - controlArea.width - 70
         implicitHeight: 600
         radius: 15
-
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.top: timePeriodDisplay.bottom
         anchors.margins: 30
         border.color: "#AAAAAA"
-
         color: "#FFFFFF"
 
         QtObject {
@@ -93,14 +146,17 @@ Item {
             url: "qrc:/charts/page.html"
             settings.javascriptEnabled: true
             webChannel: channel
+
             onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
                 console.log("[JS]", message, "at line", lineNumber, "in", sourceID)
             }
+
             onLoadingChanged: function(loadRequest) {
                 if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
                     console.log("Chart page loaded")
                 }
             }
+
             profile: WebEngineProfile {
                 onDownloadRequested: function(download) {
                     const path = StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace("file://", "")
@@ -125,27 +181,12 @@ Item {
         border.color: "#a1baa7"
         radius: 15
 
-
         Column {
             id: controlCol
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.margins: 20
             spacing: 20
-
-            // Leftovers from the database version
-            // CustomComboBox {
-            //     id: dbCombobox
-            //     dataModel: appContext.dbManager.getDbList()
-            //     rectWidth: controlArea.width - 40
-            //     onIsDownChanged: {
-            //         isDown ? model = appContext.dbManager.getDbList() : 0
-            //     }
-
-            //     onActivated: {
-            //         appContext.dbManager.connectToDb(currentText)
-            //     }
-            // }
 
             LabeledCheckbox {
                 id: check1

@@ -41,7 +41,6 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
         prevTemp = point.tempC;
 
     }
-    // filterAnomalies(decompressed);
     return decompressed;
 }
 
