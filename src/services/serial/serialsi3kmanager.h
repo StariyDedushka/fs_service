@@ -85,7 +85,7 @@ public:
    * @param globalTimeout maximum timeout for receiving all packets from device
    * @return
    */
-  QByteArray sendCommandAndWait(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
+  QByteArray requestData(const QByteArray& cmd, int interPacketTimeoutMs = 100, int globalTimeout = 20000);
   Q_INVOKABLE void writeAllSettings() override;
   /**
    * @brief send a command and wait for bytes written

@@ -69,8 +69,26 @@ public:
     uint8_t getRangeValue() const { return m_rangeValue; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
     QByteArray getDataBlock() const { return m_dataBlock; }
-    bool* getControlSettings() { return m_controlSettings; }
+    std::array<bool, 9> getControlSettings() { return m_controlSettings; }
+    uint8_t getControlFlags();
     bool isInnerSensor() const { return m_isInnerSensor; }
+
+    // ==================== CONTROL RANGES 8 (для 2xx) ====================
+    void setInnerTempRange(int lower, int upper);
+    int getInnerTempLower() const;
+    int getInnerTempUpper() const;
+
+    void setOuterTempRange(int lower, int upper);
+    int getOuterTempLower() const;
+    int getOuterTempUpper() const;
+
+    void setInnerHumidRange(int lower, int upper);
+    int getInnerHumidLower() const;
+    int getInnerHumidUpper() const;
+
+    void setOuterHumidRange(int lower, int upper);
+    int getOuterHumidLower() const;
+    int getOuterHumidUpper() const;
 
     std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t> getRangeFor211();
 
@@ -81,6 +99,7 @@ public:
     void setModelDevice(const QString& deviceModel);
     void setFwVersion(const QString& fw);
     void setSn(const QString& sn);
+    void setControlFlags(uint8_t flags);
     Q_INVOKABLE void setControlRangeLower(const QString& field, int limit);
     Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit);
     Q_INVOKABLE void setDateTime(const QDateTime& dt);
@@ -103,7 +122,7 @@ public:
     void setBlockSizeValue(uint32_t size);
     void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
-    void setControlSettings(bool* array);
+    void setControlSettings(std::array<bool, 9> array);
     void setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
                         uint8_t InHumidLower, uint8_t InHumidUpper,
                         int8_t OutTempLower, int8_t OutTempUpper,
@@ -155,6 +174,20 @@ private:
     long m_logEndTime = 0;
     double m_logDataStart = 0;
     double m_logDataEnd = 1;
+    uint8_t m_controlFlags = 0;
+    bool m_useInnerSensor = true;
+
+    int m_temperatureControlLower = 0;
+    int m_temperatureControlUpper = 0;
+
+    int m_innerTempLower = 0;
+    int m_innerTempUpper = 0;
+    int m_outerTempLower = 0;
+    int m_outerTempUpper = 0;
+    int m_innerHumidLower = 0;
+    int m_innerHumidUpper = 0;
+    int m_outerHumidLower = 0;
+    int m_outerHumidUpper = 0;
 
 
     QVector<Data::LogPoint> m_logs;
@@ -176,7 +209,7 @@ private:
     uint8_t m_rangeValue = 0;
     uint32_t m_blockSizeValue = 0;
     QByteArray m_dataBlock;
-    bool m_controlSettings[9] = {false};
+    std::array<bool, 9> m_controlSettings = { false };
     bool m_isInnerSensor = true;
 
     // Диапазоны для 211

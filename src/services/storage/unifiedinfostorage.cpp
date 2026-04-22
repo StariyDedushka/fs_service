@@ -407,11 +407,9 @@ void UnifiedInfoStorage::setRangeValue(uint8_t range)
     m_rangeValue = range;
 }
 
-void UnifiedInfoStorage::setControlSettings(bool* array)
+void UnifiedInfoStorage::setControlSettings(std::array<bool, 9> array)
 {
-    for (int i = 0; i < 9; ++i) {
-        m_controlSettings[i] = array[i];
-    }
+    m_controlSettings = array;
 }
 
 void UnifiedInfoStorage::setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
@@ -427,6 +425,99 @@ void UnifiedInfoStorage::setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
     m_outTempUpper = OutTempUpper;
     m_outHumidLower = OutHumidLower;
     m_outHumidUpper = OutHumidUpper;
+}
+
+// ==================== CONTROL FLAGS ====================
+void UnifiedInfoStorage::setControlFlags(uint8_t flags)
+{
+    m_controlFlags = flags;
+}
+
+uint8_t UnifiedInfoStorage::getControlFlags() const
+{
+    return m_controlFlags;
+}
+
+bool UnifiedInfoStorage::getControlFlag(int index) const
+{
+    if (index < 1 || index > 8) return false;
+    return (m_controlFlags >> (index - 1)) & 0x01;
+}
+
+void UnifiedInfoStorage::setControlFlag(int index, bool value)
+{
+    if (index < 1 || index > 8) return;
+    if (value) {
+        m_controlFlags |= (1 << (index - 1));
+    } else {
+        m_controlFlags &= ~(1 << (index - 1));
+    }
+}
+
+
+// ==================== CONTROL RANGES 8 (2xx) ====================
+void UnifiedInfoStorage::setInnerTempRange(int lower, int upper)
+{
+    m_innerTempLower = lower;
+    m_innerTempUpper = upper;
+}
+
+int UnifiedInfoStorage::getInnerTempLower() const
+{
+    return m_innerTempLower;
+}
+
+int UnifiedInfoStorage::getInnerTempUpper() const
+{
+    return m_innerTempUpper;
+}
+
+void UnifiedInfoStorage::setOuterTempRange(int lower, int upper)
+{
+    m_outerTempLower = lower;
+    m_outerTempUpper = upper;
+}
+
+int UnifiedInfoStorage::getOuterTempLower() const
+{
+    return m_outerTempLower;
+}
+
+int UnifiedInfoStorage::getOuterTempUpper() const
+{
+    return m_outerTempUpper;
+}
+
+void UnifiedInfoStorage::setInnerHumidRange(int lower, int upper)
+{
+    m_innerHumidLower = lower;
+    m_innerHumidUpper = upper;
+}
+
+int UnifiedInfoStorage::getInnerHumidLower() const
+{
+    return m_innerHumidLower;
+}
+
+int UnifiedInfoStorage::getInnerHumidUpper() const
+{
+    return m_innerHumidUpper;
+}
+
+void UnifiedInfoStorage::setOuterHumidRange(int lower, int upper)
+{
+    m_outerHumidLower = lower;
+    m_outerHumidUpper = upper;
+}
+
+int UnifiedInfoStorage::getOuterHumidLower() const
+{
+    return m_outerHumidLower;
+}
+
+int UnifiedInfoStorage::getOuterHumidUpper() const
+{
+    return m_outerHumidUpper;
 }
 
 void UnifiedInfoStorage::setSensorType211(bool isInner)

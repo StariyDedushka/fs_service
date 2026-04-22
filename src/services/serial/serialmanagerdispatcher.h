@@ -35,11 +35,11 @@ public:
     QString activeProtocol() const { return m_activeProtocol; }
     SerialManager *manager() const { return m_manager; }
 
-    void registerProtocolFactory(const QString &protocolType,
+    void registerProtocolFactory(const QString &type,
                                  std::function<std::unique_ptr<AbstractSerialProtocol>()> factory);
 
 public slots:
-    void setActiveProtocol(const QString &protocolType);
+    void setActiveProtocol(const QString &type);
     void searchWithAllProtocols();
     void connectToDevice();
     void closeActivePort();
@@ -47,8 +47,8 @@ public slots:
 
 signals:
     void availableProtocolsChanged();
-    void activeProtocolChanged(const QString &protocolType);
-    void deviceFound(const QString &protocolType);
+    void activeProtocolChanged(const QString &type);
+    void deviceFound(const QString &type);
     void failedToConnect();
     void connected();
 

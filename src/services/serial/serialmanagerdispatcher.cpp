@@ -26,14 +26,14 @@ SerialManagerDispatcher::SerialManagerDispatcher(SerialManager *manager,
 }
 
 void SerialManagerDispatcher::registerProtocolFactory(
-    const QString &protocolType,
+    const QString &type,
     std::function<std::unique_ptr<AbstractSerialProtocol>()> factory)
 {
-    if (!factory || m_protocolFactories.contains(protocolType))
+    if (!factory || m_protocolFactories.contains(type))
         return;
 
-    m_protocolFactories[protocolType] = factory;
-    m_protocolTypes.append(protocolType);
+    m_protocolFactories[type] = factory;
+    m_protocolTypes.append(type);
     emit availableProtocolsChanged();
 }
 
@@ -45,13 +45,13 @@ std::unique_ptr<AbstractSerialProtocol> SerialManagerDispatcher::createProtocol(
     return nullptr;
 }
 
-void SerialManagerDispatcher::setActiveProtocol(const QString &protocolType)
+void SerialManagerDispatcher::setActiveProtocol(const QString &type)
 {
-    if (!m_protocolFactories.contains(protocolType) || m_activeProtocol == protocolType)
+    if (!m_protocolFactories.contains(type) || m_activeProtocol == type)
         return;
 
 
-    auto protocol = createProtocol(protocolType);
+    auto protocol = createProtocol(type);
     if (!protocol)
         return;
 
@@ -59,7 +59,7 @@ void SerialManagerDispatcher::setActiveProtocol(const QString &protocolType)
         m_manager->setProtocol(std::move(p));
     }, Qt::BlockingQueuedConnection);
 
-    m_activeProtocol = protocolType;
+    m_activeProtocol = type;
     emit activeProtocolChanged(m_activeProtocol);
 }
 
@@ -81,8 +81,8 @@ void SerialManagerDispatcher::searchNextProtocol()
         return;
     }
 
-    const QString protocolType = m_pendingProtocols.takeFirst();
-    setActiveProtocol(protocolType);
+    const QString type = m_pendingProtocols.takeFirst();
+    setActiveProtocol(type);
 
     QTimer::singleShot(150, this, [this]() {
         QMetaObject::invokeMethod(m_manager, [this]() {

@@ -42,11 +42,12 @@ QString Protocol1xx::parseDeviceType(const QByteArray &response) const
 QByteArray Protocol1xx::encodeDateTime(const QDateTime &dateTime) const
 {
     QByteArray result;
+
     result.append(static_cast<char>(dateTime.time().hour()));
     result.append(static_cast<char>(dateTime.time().minute()));
     result.append(static_cast<char>(dateTime.date().day()));
     result.append(static_cast<char>(dateTime.date().month()));
-    result.append(static_cast<char>(dateTime.date().year() - 2000));
+    result.append(static_cast<char>(dateTime.date().year() % 100));
     return result;
 }
 
@@ -66,12 +67,10 @@ QByteArray Protocol1xx::buildSetDateTimeCommands(const QDateTime &dt) const
     QByteArray encoded = encodeDateTime(dt);
     QByteArray commands;
 
-    if (encoded.size() >= 2) {
+    if (encoded.size() >= 5) {
         commands.append(buildCommand(getWriteDateTimeCommand(),
                                      static_cast<uint8_t>(encoded[0]),
                                      static_cast<uint8_t>(encoded[1])));
-    }
-    if (encoded.size() >= 5) {
         commands.append(buildCommand(0x28, static_cast<uint8_t>(encoded[4]), 0));
         commands.append(buildCommand(0x29, static_cast<uint8_t>(encoded[3]),
                                      static_cast<uint8_t>(encoded[2])));
@@ -147,8 +146,11 @@ QString Protocol1xx::parseFirmwareVersion(const QByteArray &data) const
 
 QString Protocol1xx::parseSerialNumber(const QByteArray &data) const
 {
-    Q_UNUSED(data)
-    return QString();
+    QString sn;
+    for (char c : data) {
+        sn += QString::number(static_cast<uint8_t>(c));
+    }
+    return sn;
 }
 
 int Protocol1xx::parseTimezone(const QByteArray &data) const
@@ -216,4 +218,58 @@ void Protocol1xx::parseTemperatureHumidity(const QByteArray &data, float &temp, 
         temp = rawTemp * 0.1f;
         humid = rawHumid * 0.1f;
     }
+}
+
+std::array<bool, 9> Protocol1xx::createButtonsMaskByte() {
+
+}
+// ==================== CONTROL FLAGS ====================
+uint8_t Protocol1xx::getControlFlagsEeprom() const
+{
+    return 0x18;
+}
+
+uint8_t Protocol1xx::getControlFlagsEepromLength() const
+{
+    return 1;
+}
+
+uint8_t Protocol1xx::parseControlFlags(const QByteArray &data) const
+{
+    if (data.isEmpty()) {
+        qWarning() << "Protocol1xx::parseControlFlags: empty data";
+        return 0;
+    }
+    return static_cast<uint8_t>(data[0]);
+}
+
+QByteArray Protocol1xx::buildSetControlFlagsCommand(uint8_t flags) const
+{
+    return buildWriteEepromCommand(flags, getControlFlagsEeprom());
+}
+
+
+// ==================== CONTROL RANGES 8 (заглушка) ====================
+QByteArray Protocol1xx::buildControlRanges8Commands(int inTempLower, int inTempUpper,
+                                                    int outTempLower, int outTempUpper,
+                                                    int inHumidLower, int inHumidUpper,
+                                                    int outHumidLower, int outHumidUpper) const
+{
+    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
+    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
+    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
+    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
+    qWarning() << "Protocol1xx::buildControlRanges8Commands: not supported";
+    return QByteArray();
+}
+
+// ==================== ТИП ПОДДЕРЖКИ ====================
+bool Protocol1xx::supportsControlFlags() const
+{
+    return true;
+}
+
+bool Protocol1xx::supportsControlRanges() const
+{
+    return false;
 }

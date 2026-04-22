@@ -143,13 +143,13 @@ void ApplicationContext::initConnections()
     // === Смена активного протокола ===
     // applicationcontext.cpp - в initConnections() добавить
     connect(m_serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
-            this, [this](const QString& protocolType) {
+            this, [this](const QString& type) {
                 // Убеждаемся, что активный протокол соответствует найденному устройству
-                if (m_serialDispatcher->activeProtocol() != protocolType) {
-                    m_serialDispatcher->setActiveProtocol(protocolType);
+                if (m_serialDispatcher->activeProtocol() != type) {
+                    m_serialDispatcher->setActiveProtocol(type);
                 }
-                m_exportDispatcher->setActiveExporter(protocolType);
-                m_pdfExportDispatcher->setActiveExporter(protocolType);
+                m_exportDispatcher->setActiveExporter(type);
+                m_pdfExportDispatcher->setActiveExporter(type);
             });
 
 }

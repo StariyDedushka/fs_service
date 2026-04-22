@@ -26,7 +26,7 @@ public:
 
     void setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol);
     AbstractSerialProtocol* protocol() const { return m_protocol.get(); }
-    QString protocolType() const;
+    QString type() const;
 
     bool isConnected() const { return m_serialPort->isOpen(); }
     QString portName() const { return m_serialPort->portName(); }
@@ -73,10 +73,31 @@ private slots:
     void handlePortError(QSerialPort::SerialPortError error);
 
 private:
-    void sendCommand(const QByteArray &command);
-    QByteArray sendCommandAndWait(const QByteArray &command,
+    /**
+     * @brief sendCommands
+     * @param commands - concatenated set of command bytes
+     * @details sends a set of commands that gets split into individual commands procedurally by the first byte 0xF0
+     *
+     */
+    void sendCommands(const QByteArray &commands);
+    /**
+     * @brief requestData
+     * @param command bytes formed via the active protocol
+     * @param interPacketTimeoutMs is the maximum time between data sent to the device. If the deadline expires the command
+     * is considered complete and the loop ends
+     * @param globalTimeoutMs is the maximum time to wait before the data receival is considered failed
+     * @return
+     */
+    QByteArray requestData(const QByteArray &command,
                                   int interPacketTimeoutMs = 100,
                                   int globalTimeoutMs = 20000);
+    /**
+     * @brief splitCommands
+     * @param commands that are concatenated into a single array
+     * @details splits the argument into several separate commands that all get sent individually
+     * @return
+     */
+    QList<QByteArray> splitCommands(const QByteArray& commands);
     void delay(int milliseconds);
     void updateDeviceInfo();
     void dumpLogsRaw(const QByteArray& raw);

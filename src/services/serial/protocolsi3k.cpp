@@ -301,6 +301,17 @@ QByteArray ProtocolSi3k::encodeTimezone(int timezone) const
 
 void ProtocolSi3k::parseControlRange(const QByteArray &data, int &lower, int &upper) const
 {
+    int lowerLimit = 0;
+    int upperLimit = 0;
+    constexpr int RANGE_COUNT = 6;
+    constexpr int BYTES_PER_RANGE = 2;
+
+    for (int i = 0; i < RANGE_COUNT; i++) {
+        qint16 value = static_cast<qint16>((static_cast<quint8>(data[i * 2]) << 8) |
+                                           static_cast<quint8>(data[i * 2 + 1]));
+        if (i == 1) lowerLimit = value / 10;
+        if (i == 2) upperLimit = value / 10;
+    }
     // Ожидаем 4 байта: 2 для lower, 2 для upper (big-endian)
     if (data.size() >= 4) {
         // SI3K хранит данные в big-endian (старший байт первый)
@@ -358,4 +369,53 @@ void ProtocolSi3k::parseTemperatureHumidity(const QByteArray &data, float &temp,
         temp = rawTemp * 0.1f;
         humid = rawHumid * 0.1f;
     }
+}
+// ==================== CONTROL FLAGS (заглушка) ====================
+uint8_t ProtocolSi3k::getControlFlagsEeprom() const
+{
+    return 0;
+}
+
+uint8_t ProtocolSi3k::getControlFlagsEepromLength() const
+{
+    return 0;
+}
+
+uint8_t ProtocolSi3k::parseControlFlags(const QByteArray &data) const
+{
+    Q_UNUSED(data);
+    return 0;
+}
+
+QByteArray ProtocolSi3k::buildSetControlFlagsCommand(uint8_t flags) const
+{
+    Q_UNUSED(flags);
+    qWarning() << "ProtocolSi3k::buildSetControlFlagsCommand: not supported";
+    return QByteArray();
+}
+
+
+// ==================== CONTROL RANGES 8 (заглушка) ====================
+QByteArray ProtocolSi3k::buildControlRanges8Commands(int inTempLower, int inTempUpper,
+                                                     int outTempLower, int outTempUpper,
+                                                     int inHumidLower, int inHumidUpper,
+                                                     int outHumidLower, int outHumidUpper) const
+{
+    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
+    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
+    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
+    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
+    qWarning() << "ProtocolSi3k::buildControlRanges8Commands: not supported";
+    return QByteArray();
+}
+
+// ==================== ТИП ПОДДЕРЖКИ ====================
+bool ProtocolSi3k::supportsControlFlags() const
+{
+    return false;
+}
+
+bool ProtocolSi3k::supportsControlRanges() const
+{
+    return true;
 }

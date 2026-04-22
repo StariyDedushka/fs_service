@@ -8,13 +8,21 @@
 #include "data_structures.h"
 #include "globaldefines.h"
 
-class SerialManager;
 
 class AbstractSerialProtocol : public QObject
 {
     Q_OBJECT
 
+
+
 public:
+    // enum DateTime {
+    //     Hour,
+    //     Minute,
+    //     Day,
+    //     Month,
+    //     Year
+    // };
     explicit AbstractSerialProtocol(QObject *parent = nullptr) : QObject(parent) {}
     virtual ~AbstractSerialProtocol() = default;
 
@@ -81,8 +89,21 @@ public:
     // Control Range
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
-    virtual void parseControlRange(const QByteArray &data, int &lower, int &upper) const = 0;
+    virtual QMap<QString, int> parseControlRange(const QByteArray &data) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
+    virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
+                                                   int outTempLower, int outTempUpper,
+                                                   int inHumidLower, int inHumidUpper,
+                                                   int outHumidLower, int outHumidUpper) const = 0;
+
+    // ==================== CONTROL FLAGS (для 1xx) ====================
+    virtual uint8_t getControlFlagsEeprom() const = 0;
+    virtual uint8_t getControlFlagsEepromLength() const = 0;
+    virtual uint8_t parseControlFlags(const QByteArray &data) const = 0;
+    virtual QByteArray buildSetControlFlagsCommand(uint8_t flags) const = 0;
+
+    virtual bool supportsControlFlags() const = 0;
+    virtual bool supportsControlRanges() const = 0;
 
     // Интервал и задержка
     virtual uint8_t getMeasureIntervalEeprom() const = 0;
@@ -92,7 +113,7 @@ public:
     virtual uint8_t getReadTempHumidCommand() const = 0;
     virtual void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const = 0;
 
-    virtual QString protocolType() const = 0;
+    virtual QString type() const = 0;
 
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {

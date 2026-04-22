@@ -56,7 +56,7 @@ public:
     // Firmware
     uint8_t getReadFirmwareCommand() const override { return 0x3D; }
     uint8_t getFirmwareEepromStart() const override { return 0x00; }
-    uint8_t getFirmwareEepromLength() const override { return 3; }
+    uint8_t getFirmwareEepromLength() const override { return 1; }
     QString parseFirmwareVersion(const QByteArray &data) const override;
 
     // Serial Number
@@ -73,8 +73,24 @@ public:
     // Control Range
     uint8_t getControlRangeEepromStart() const override { return 0x18; }
     uint8_t getControlRangeEepromLength() const override { return 1; }
-    void parseControlRange(const QByteArray &data, int &lower, int &upper) const override;
+    QMap<QString, int> parseControlRange(const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper) const override;
+
+    // ==================== CONTROL FLAGS ====================
+    uint8_t getControlFlagsEeprom() const override;
+    uint8_t getControlFlagsEepromLength() const override;
+    uint8_t parseControlFlags(const QByteArray &data) const override;
+    QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
+
+    // ==================== CONTROL RANGES 8 (заглушка для 1xx) ====================
+    QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
+                                           int outTempLower, int outTempUpper,
+                                           int inHumidLower, int inHumidUpper,
+                                           int outHumidLower, int outHumidUpper) const override;
+
+    // ==================== ТИП ПОДДЕРЖКИ ====================
+    bool supportsControlFlags() const override;
+    bool supportsControlRanges() const override;
 
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
@@ -84,10 +100,13 @@ public:
     uint8_t getReadTempHumidCommand() const override { return 0x14; }
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
-    QString protocolType() const override { return QStringLiteral("1xx"); }
+    QString type() const override { return QStringLiteral("1xx"); }
 
 private:
     void controlSettings(const QByteArray& data, bool* settings);
+    void resetSpeed();
+    void setHighBaudRate();
+    std::array<bool, 9> createButtonsMaskByte();
 };
 
 #endif // PROTOCOL1XX_H

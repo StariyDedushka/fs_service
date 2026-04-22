@@ -45,7 +45,7 @@ void SerialSi3kManager::writeControlRange() {
 }
 
 void SerialSi3kManager::readMeasureInterval() {
-    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
+    QByteArray response = requestData(createCommand(7, 0, EEPROM_INTERVAL_SHIFT));
     storage->setMeasureInterval(static_cast<uint8_t>(response[0]));
     emit intervalReadFinished();
 
@@ -61,7 +61,7 @@ void SerialSi3kManager::writeStartDelay() {
 }
 
 void SerialSi3kManager::readStartDelay() {
-    QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_DELAY_SHIFT));
+    QByteArray response = requestData(createCommand(7, 0, EEPROM_DELAY_SHIFT));
     storage->setStartDelay(static_cast<uint8_t>(response[0]));
     emit startDelayReadFinished();
 
@@ -87,7 +87,7 @@ void SerialSi3kManager::readTempRanges() {
     buf.reserve(TOTAL_BYTES);
 
     for (int i = 0; i < TOTAL_BYTES; i++) {
-        QByteArray response = sendCommandAndWait(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 80, 6000);
+        QByteArray response = requestData(createCommand(7, 0, EEPROM_RANGES_SHIFT + i), 80, 6000);
         if (response.isEmpty()) {
             Logger::logError("Failed to read temperature range byte " + std::to_string(i));
             return;
@@ -113,7 +113,7 @@ void SerialSi3kManager::readTimezone() {
 
     QByteArray timezoneBytes;
     for(int i = 0; i <= 5; i++) {
-        timezoneBytes  = sendCommandAndWait(createCommand(7, 0, EEPROM_TIMEZONE_SHIFT + i)); // читаем память в области с часовым поясом
+        timezoneBytes  = requestData(createCommand(7, 0, EEPROM_TIMEZONE_SHIFT + i)); // читаем память в области с часовым поясом
     }
     Logger::logInfo(QString("Set timezone in storage: %1").arg(timezoneBytes.toUInt()));
     storage->setTimezone(timezoneBytes.toUInt());
@@ -121,7 +121,7 @@ void SerialSi3kManager::readTimezone() {
 }
 
 int SerialSi3kManager::readInspectionsSize() {
-    QByteArray response = sendCommandAndWait(createCommand(58, 0, 0));
+    QByteArray response = requestData(createCommand(58, 0, 0));
     if(response.size() == 0) {
         Logger::logError("No inspections data received");
         return -1;
@@ -139,7 +139,7 @@ int SerialSi3kManager::readInspectionsSize() {
 void SerialSi3kManager::readInspections() {
     int size = readInspectionsSize();
     if(size > 0) {
-        QByteArray inspectionsBuffer = sendCommandAndWait((createCommand(59, 0, 0)));
+        QByteArray inspectionsBuffer = requestData((createCommand(59, 0, 0)));
         inspectionsBuffer.resize(100);
         Logger::logInfo(QString("ReceivedData.size() = %1").arg(responseBuffer.size()));
         for(int i = 0; i < size; i++) {
@@ -156,7 +156,7 @@ void SerialSi3kManager::readInspections() {
 
 void SerialSi3kManager::readLogs() {
     emit logsReadStarted();
-    QByteArray logBuffer = sendCommandAndWait(createCommand(56, 0, 0), 70, 30000);
+    QByteArray logBuffer = requestData(createCommand(56, 0, 0), 70, 30000);
     if(logBuffer.size() == 0) {
         Logger::logWarning("Received log data is empty");
         return;
@@ -184,7 +184,7 @@ std::pair<QDateTime, QDateTime> SerialSi3kManager::parseLogStartEndTime()
         QByteArray raw;
         raw.reserve(4);
         for (int i = 0; i < 4; ++i)
-            raw.append(sendCommandAndWait(createCommand(7, 0, EEPROM_SN_SHIFT + baseOffset + i)));
+            raw.append(requestData(createCommand(7, 0, EEPROM_SN_SHIFT + baseOffset + i)));
 
         // change endianess
         std::swap(raw[0], raw[1]);
@@ -204,7 +204,7 @@ std::pair<QDateTime, QDateTime> SerialSi3kManager::parseLogStartEndTime()
 
 
 std::optional<quint32> SerialSi3kManager::getLogSize() {
-    const QByteArray& b = sendCommandAndWait(createCommand(55, 0, 0));
+    const QByteArray& b = requestData(createCommand(55, 0, 0));
     if (b.size() >= 1 && (quint8)b[0] == 0xFC) return std::nullopt;
     quint32 size = quint8(b[0]) |
                    (quint32(quint8(b[1])) << 8) |
@@ -337,7 +337,7 @@ bool SerialSi3kManager::askSerialPort()
 
       Logger::logInfo("Current open port is " + serial->portName());
     // asking si3k
-    QByteArray response = sendCommandAndWait(createCommand(57, 0x00, 0x00));
+    QByteArray response = requestData(createCommand(57, 0x00, 0x00));
 
     if(response.size() >= 2) {
         QString deviceName;
@@ -453,7 +453,7 @@ void SerialSi3kManager::closeSerialPort() {
 void SerialSi3kManager::readFwVersion() {
     QByteArray bytes;
     for (int i = 0; i < 3; ++i) {
-        QByteArray b = sendCommandAndWait(createCommand(7, 0, EEPROM_FW_SHIFT + i));
+        QByteArray b = requestData(createCommand(7, 0, EEPROM_FW_SHIFT + i));
         if (b.isEmpty()) {
             Logger::logError("Failed to read FW version byte " + std::to_string(i));
             return;
@@ -475,7 +475,7 @@ void SerialSi3kManager::readSerialNumber(){
     QByteArray snBytes;
     snBytes.resize(4);
     for(int i = 0; i < 4; i++) {
-        snBytes[3 - i] = sendCommandAndWait(createCommand(7, 0, EEPROM_SN_SHIFT + i))[0];
+        snBytes[3 - i] = requestData(createCommand(7, 0, EEPROM_SN_SHIFT + i))[0];
     }
     quint32 snNum = qFromLittleEndian<quint32>(
         reinterpret_cast<const uchar*>(snBytes.constData()));
@@ -538,7 +538,7 @@ void SerialSi3kManager::readDateTimeFromDevice(){
       responseBuffer.clear();
       QDateTime dataTime;
 
-      QByteArray response = sendCommandAndWait(createCommand(0x3E,0x00,0x00));
+      QByteArray response = requestData(createCommand(0x3E,0x00,0x00));
 
       if(response.size() == 5){
           dataTime.setTime(QTime(response[0],response[1],0));
@@ -637,12 +637,12 @@ void SerialSi3kManager::sendCommand(const QByteArray& command) {
     Logger::logInfo(QString("Sent hex: %1").arg(QString(command.toHex(' '))));
 }
 
-QByteArray SerialSi3kManager::sendCommandAndWait(const QByteArray& command,
+QByteArray SerialSi3kManager::requestData(const QByteArray& command,
                                                  int interPacketTimeoutMs,
                                                  int globalTimeoutMs)
 {
     if (!serial->isOpen()) {
-        Logger::logError("sendCommandAndWait: port is not open");
+        Logger::logError("requestData: port is not open");
         return {};
     }
 

@@ -73,8 +73,24 @@ public:
     // Control Range
     uint8_t getControlRangeEepromStart() const override { return 0x24; }
     uint8_t getControlRangeEepromLength() const override { return 4; }
-    void parseControlRange(const QByteArray &data, int &lower, int &upper) const override;
+    QMap<QString, int> parseControlRange(const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper) const override;
+
+    // ==================== CONTROL FLAGS (заглушка) ====================
+    uint8_t getControlFlagsEeprom() const override;
+    uint8_t getControlFlagsEepromLength() const override;
+    uint8_t parseControlFlags(const QByteArray &data) const override;
+    QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
+
+    // ==================== CONTROL RANGES 8 (заглушка) ====================
+    QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
+                                           int outTempLower, int outTempUpper,
+                                           int inHumidLower, int inHumidUpper,
+                                           int outHumidLower, int outHumidUpper) const override;
+
+    // ==================== ТИП ПОДДЕРЖКИ ====================
+    bool supportsControlFlags() const override;
+    bool supportsControlRanges() const override;
 
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x3E; }
@@ -84,7 +100,7 @@ public:
     uint8_t getReadTempHumidCommand() const override { return 0x14; }
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
-    QString protocolType() const override { return QStringLiteral("si3k"); }
+    QString type() const override { return QStringLiteral("si3k"); }
 
 private:
     // std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data);
