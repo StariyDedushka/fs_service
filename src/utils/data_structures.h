@@ -15,4 +15,14 @@ namespace Data {
     };
 }
 
+namespace Sensors {
+    enum ReadingType {
+        TemperatureIn,
+        TemperatureOut,
+        HumidityIn,
+        HumidityOut,
+        Flags
+        };
+}
+
 #endif // DATA_STRUCTURES_H

@@ -23,7 +23,7 @@ void DataBridge::onLogDataReady(const QVector<Data::LogPoint>& data)
     emit dataUpdated(m_lastChartData);
 }
 
-void DataBridge::onControlRangeReady(const QString& field, int lower, int upper)
+void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int upper)
 {
     if (field != "temperature") return;
     m_lastRanges = {{"lower", lower}, {"upper", upper}};

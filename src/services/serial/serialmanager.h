@@ -12,6 +12,7 @@
 #include <QDeadlineTimer>
 #include <QtEndian>
 #include "logging.h"
+#include "data_structures.h"
 
 class AbstractSerialProtocol;
 
@@ -56,6 +57,7 @@ public slots:
     void readDateTimeFromDevice();
     void readFirmwareVersion();
     void readLogs();
+    void readControlFlags();
     void readControlRange();
     void readTimezone();
     void readInspections();
@@ -101,6 +103,7 @@ private:
     void delay(int milliseconds);
     void updateDeviceInfo();
     void dumpLogsRaw(const QByteArray& raw);
+    void readControlRanges();
 
     QSerialPort *m_serialPort = nullptr;
     std::unique_ptr<AbstractSerialProtocol> m_protocol;
@@ -121,7 +124,7 @@ signals:
     void readingFinished();
     void serialNumberReadFinished(const QString &sn);
     void firmwareVersionReadFinished(const QString &version);
-    void controlRangeReadFinished(const QString &field, int min, int max);
+    void controlRangeReadFinished(Sensors::ReadingType type, int min, int max);
     void logDataReady(const QVector<Data::LogPoint> &data);
     void logsReadStarted();
     void logsReadFinished();

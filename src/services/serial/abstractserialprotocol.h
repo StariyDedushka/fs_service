@@ -89,13 +89,20 @@ public:
     // Control Range
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
-    virtual QMap<QString, int> parseControlRange(const QByteArray &data) const = 0;
+    virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
+    virtual std::pair<int, int> parseControlRangeHumidity(const QByteArray &data) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
     virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                                    int outTempLower, int outTempUpper,
                                                    int inHumidLower, int inHumidUpper,
                                                    int outHumidLower, int outHumidUpper) const = 0;
 
+    // ==================== CONTROL RANGES 8 (для 2xx) ====================
+    virtual void parseControlRanges8(const QByteArray &data,
+                             int &inTempLower, int &inTempUpper,
+                             int &outTempLower, int &outTempUpper,
+                             int &inHumidLower, int &inHumidUpper,
+                             int &outHumidLower, int &outHumidUpper) const = 0;
     // ==================== CONTROL FLAGS (для 1xx) ====================
     virtual uint8_t getControlFlagsEeprom() const = 0;
     virtual uint8_t getControlFlagsEepromLength() const = 0;

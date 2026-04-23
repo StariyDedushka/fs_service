@@ -113,17 +113,17 @@ void Si3kInfoStorage::setVerificationDate(const QDate& d){
 };
 
 
-void Si3kInfoStorage::setControlRangeLower(const QString& field, int limit) {
+void Si3kInfoStorage::setControlRangeLower(Sensors::ReadingType type, int limit) {
     currentRanges[field].first = limit;
     emit controlRangesChanged(field, limit, getControlRangeUpper(field));
 }
 
-void Si3kInfoStorage::setControlRangeUpper(const QString& field, int limit) {
+void Si3kInfoStorage::setControlRangeUpper(Sensors::ReadingType type, int limit) {
     currentRanges[field].second = limit;
     emit controlRangesChanged(field, getControlRangeLower(field), limit);
 }
 
-void Si3kInfoStorage::setControlRange(const QString& field, int min, int max) {
+void Si3kInfoStorage::setControlRange(Sensors::ReadingType type, int min, int max) {
     currentRanges[field].first = min;
     currentRanges[field].second = max;
     emit controlRangesChanged(field, min, max);

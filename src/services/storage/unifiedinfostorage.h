@@ -8,6 +8,7 @@
 #include "logging.h"
 #include <QtQml/QtQml>
 #include "logprocessor.h"
+#include "data_structures.h"
 // #include "../reports/abstractpdfexporter.h"
 
 class UnifiedInfoStorage : public QObject
@@ -30,8 +31,8 @@ public:
 
     // Getters (полностью совместимые с UnifiedInfoStorage)
     Q_INVOKABLE uint getTimezone() const { return m_timezoneShift; }
-    Q_INVOKABLE int getControlRangeLower(const QString& field) const;
-    Q_INVOKABLE int getControlRangeUpper(const QString& field) const;
+    Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
+    Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
     QDate getVerificationDate() const { return m_verificationDate; }
     Q_INVOKABLE QString getModelDevice() const { return m_modelDevice; }
     Q_INVOKABLE QString getFwVersion() const { return m_fwVersion; }
@@ -70,7 +71,9 @@ public:
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
     QByteArray getDataBlock() const { return m_dataBlock; }
     std::array<bool, 9> getControlSettings() { return m_controlSettings; }
-    uint8_t getControlFlags();
+    uint8_t getControlFlags() const;
+    bool getControlFlag(int index) const;
+    void setControlFlag(int index, bool value);
     bool isInnerSensor() const { return m_isInnerSensor; }
 
     // ==================== CONTROL RANGES 8 (для 2xx) ====================
@@ -100,8 +103,8 @@ public:
     void setFwVersion(const QString& fw);
     void setSn(const QString& sn);
     void setControlFlags(uint8_t flags);
-    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit);
-    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit);
+    Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
+    Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setDateTime(const QDateTime& dt);
     Q_INVOKABLE void setDateTime(const QString& dt);
     Q_INVOKABLE void setDate(const QString& date);
@@ -131,7 +134,7 @@ public:
 
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data);
-    Q_INVOKABLE void setControlRange(const QString& field, int min, int max);
+    Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max);
 
 protected:
     // void filterLogRecords(QVector<Data::LogPoint>& data);
@@ -144,7 +147,7 @@ signals:
     void dateTimeChanged();
     void timeChanged();
     void dateChanged();
-    void controlRangesChanged(const QString& field, int min, int max);
+    void controlRangesChanged(Sensors::ReadingType type, int min, int max);
     void snChanged();
     void intervalChanged();
     void startDelayChanged();
@@ -201,7 +204,7 @@ private:
     QString m_location;
     QDateTime m_dateTime;
     QByteArray m_deviceInfo;
-    QMap<QString, std::pair<int, int>> m_currentRanges;
+    QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
 
     float m_temperature = 0.0f;
     float m_humidity = 0.0f;

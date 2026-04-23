@@ -22,7 +22,7 @@ public slots:
     QVariantMap getChartData();
     QVariantMap getControlRanges();
     void onLogDataReady(const QVector<Data::LogPoint>& data);
-    void onControlRangeReady(const QString& field, int lower, int upper);
+    void onControlRangeReady(Sensors::ReadingType type, int lower, int upper);
 signals:
     void dataUpdated(const QVariantMap &data);
     void controlRangesUpdated(const QVariantMap &data);

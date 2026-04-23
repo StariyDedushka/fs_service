@@ -135,17 +135,17 @@ void InfoStorage1xx::setDataBlock(const QByteArray& db){
 }
 
 
-void InfoStorage1xx::setControlRangeLower(const QString& field, int limit) {
+void InfoStorage1xx::setControlRangeLower(Sensors::ReadingType type, int limit) {
     currentRanges[field].first = limit;
     emit controlRangesChanged(field, limit, getControlRangeUpper(field));
 }
 
-void InfoStorage1xx::setControlRangeUpper(const QString& field, int limit) {
+void InfoStorage1xx::setControlRangeUpper(Sensors::ReadingType type, int limit) {
     currentRanges[field].second = limit;
     emit controlRangesChanged(field, getControlRangeLower(field), limit);
 }
 
-void InfoStorage1xx::setControlRange(const QString& field, int min, int max) {
+void InfoStorage1xx::setControlRange(Sensors::ReadingType type, int min, int max) {
     currentRanges[field].first = min;
     currentRanges[field].second = max;
     emit controlRangesChanged(field, min, max);

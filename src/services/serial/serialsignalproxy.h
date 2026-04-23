@@ -48,7 +48,7 @@ signals:
     void snReadFinished(const QString& sn);
     void fwVersionReadFinished(const QString& fwVersion);
     void inspectionsReadFinished();
-    void controlRangeReadFinished(const QString& field, int min, int max);
+    void controlRangeReadFinished(Sensors::ReadingType type, int min, int max);
     void logsReadFinished();
     void failedToConnect();
     void deviceFound(const QString& id);

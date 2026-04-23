@@ -194,12 +194,70 @@ std::pair<QDateTime, QDateTime> Protocol1xx::parseLogStartEndTime(const QByteArr
     return {startDt, endDt};
 }
 
-void Protocol1xx::parseControlRange(const QByteArray &data, int &lower, int &upper) const
+
+std::pair<int, int> Protocol1xx::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
 {
-    if (data.size() >= 1) {
-        upper = static_cast<uint8_t>(data[0]);
-        lower = 0;
+    if (data.size() < 2) {
+        qWarning() << "Protocol1xx::parseControlRange: not enough data" << data.size();
+        return {0, 0};
     }
+
+    // Байт 1 содержит флаги контрольных диапазонов (8 флагов = 8 диапазонов)
+    uint8_t flags = static_cast<uint8_t>(data[1]);
+
+    // Предопределённые границы
+    const uint8_t tempArray[]{0, 2, 8, 15, 25, 30};
+    const uint8_t humidArray[]{0, 20, 30, 50, 65, 80};
+
+    // Парсим флаги в массив bool (индексы 1..8)
+    bool settings[9] = {false};
+    int count = 0;
+    for (int it = 1; it <= 128; it <<= 1) {
+        ++count;
+        settings[count] = (flags & it) != 0;
+    }
+
+    if (type == Sensors::TemperatureOut || type == Sensors::TemperatureIn) {
+        // Индексы 1-4: диапазоны температуры
+        int startTemp = 0;
+        int endTemp = 0;
+        for (int it = 1; it <= 4; ++it) {
+            if (settings[it] && !startTemp) {
+                startTemp = it;
+            }
+            if (settings[it]) {
+                endTemp = it + 1;
+            }
+        }
+
+        int lower = (startTemp > 0) ? tempArray[startTemp] : 0;
+        int upper = (endTemp > 0) ? tempArray[endTemp] : 0;
+
+        qDebug() << "Protocol1xx::parseControlRange temperature:" << lower << ".." << upper;
+        return {lower, upper};
+    }
+    else if (type == Sensors::HumidityOut || type == Sensors::HumidityIn) {
+        // Индексы 5-8: диапазоны влажности
+        int startHumid = 0;
+        int endHumid = 0;
+        for (int it = 5; it <= 8; ++it) {
+            if (settings[it] && !startHumid) {
+                startHumid = it - 4;
+            }
+            if (settings[it]) {
+                endHumid = it - 3;
+            }
+        }
+
+        int lower = (startHumid > 0) ? humidArray[startHumid] : 0;
+        int upper = (endHumid > 0) ? humidArray[endHumid] : 0;
+
+        qDebug() << "Protocol1xx::parseControlRange humidity:" << lower << ".." << upper;
+        return {lower, upper};
+    }
+
+    qWarning() << "Protocol1xx::parseControlRange: unknown sensor type" << static_cast<int>(type);
+    return {0, 0};
 }
 
 QByteArray Protocol1xx::buildControlRangeCommands(int lower, int upper) const
@@ -218,6 +276,20 @@ void Protocol1xx::parseTemperatureHumidity(const QByteArray &data, float &temp, 
         temp = rawTemp * 0.1f;
         humid = rawHumid * 0.1f;
     }
+}
+
+void Protocol1xx::parseControlRanges8(const QByteArray &data,
+                                      int &inTempLower, int &inTempUpper,
+                                      int &outTempLower, int &outTempUpper,
+                                      int &inHumidLower, int &inHumidUpper,
+                                      int &outHumidLower, int &outHumidUpper) const
+{
+    Q_UNUSED(data);
+    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
+    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
+    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
+    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
+    qWarning() << "Protocol1xx::parseControlRanges8: not supported";
 }
 
 std::array<bool, 9> Protocol1xx::createButtonsMaskByte() {

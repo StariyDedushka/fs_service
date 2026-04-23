@@ -21,8 +21,8 @@ public:
 
     // Getters
     Q_INVOKABLE virtual uint getTimezone() const = 0;
-    Q_INVOKABLE virtual int getControlRangeLower(const QString& field) const = 0;
-    Q_INVOKABLE virtual int getControlRangeUpper(const QString& field) const = 0;
+    Q_INVOKABLE virtual int getControlRangeLower(Sensors::ReadingType type) const = 0;
+    Q_INVOKABLE virtual int getControlRangeUpper(Sensors::ReadingType type) const = 0;
     virtual QDate getVerificationDate() const = 0;
     virtual QString getModelDevice() const = 0;
     virtual QString getFwVersion() const = 0;
@@ -44,8 +44,8 @@ public:
     virtual void setModelDevice(const QString& deviceModel) = 0;
     virtual void setFwVersion(const QString& fw) = 0;
     virtual void setSn(const QString& sn) = 0;
-    virtual void setControlRangeLower(const QString& field, int limit) = 0;
-    virtual void setControlRangeUpper(const QString& field, int limit) = 0;
+    virtual void setControlRangeLower(Sensors::ReadingType type, int limit) = 0;
+    virtual void setControlRangeUpper(Sensors::ReadingType type, int limit) = 0;
     virtual void setDateTime(const QDateTime& dt) = 0;
     virtual void setDateTime(const QString& dt) = 0;
     virtual void setDate(const QString& date) = 0;
@@ -62,7 +62,7 @@ public:
 
 public slots:
     virtual void setLogData(const QVector<Data::LogPoint>& data) = 0;
-    virtual void setControlRange(const QString& field, int min, int max) = 0;
+    virtual void setControlRange(Sensors::ReadingType type, int min, int max) = 0;
 
 protected:
     virtual void filterLogRecords(QVector<Data::LogPoint>& data) = 0;
@@ -74,7 +74,7 @@ signals:
     void dateTimeChanged();
     void timeChanged();
     void dateChanged();
-    void controlRangesChanged(const QString& field, int min, int max);
+    void controlRangesChanged(Sensors::ReadingType type, int min, int max);
     void snChanged();
     void intervalChanged();
     void startDelayChanged();

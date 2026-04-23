@@ -299,10 +299,11 @@ QByteArray ProtocolSi3k::encodeTimezone(int timezone) const
     return QByteArray::number(timezone);
 }
 
-void ProtocolSi3k::parseControlRange(const QByteArray &data, int &lower, int &upper) const
+std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
 {
     int lowerLimit = 0;
     int upperLimit = 0;
+    int lower = 0, upper = 0;
     constexpr int RANGE_COUNT = 6;
     constexpr int BYTES_PER_RANGE = 2;
 
@@ -337,9 +338,8 @@ void ProtocolSi3k::parseControlRange(const QByteArray &data, int &lower, int &up
     } else {
         Logger::logError(QString("parseControlRange: insufficient data size: %1 (expected 4)")
                              .arg(data.size()));
-        lower = 0;
-        upper = 0;
     }
+    return { lower, upper };
 }
 
 QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper) const
@@ -407,6 +407,20 @@ QByteArray ProtocolSi3k::buildControlRanges8Commands(int inTempLower, int inTemp
     Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
     qWarning() << "ProtocolSi3k::buildControlRanges8Commands: not supported";
     return QByteArray();
+}
+
+void ProtocolSi3k::parseControlRanges8(const QByteArray &data,
+                                       int &inTempLower, int &inTempUpper,
+                                       int &outTempLower, int &outTempUpper,
+                                       int &inHumidLower, int &inHumidUpper,
+                                       int &outHumidLower, int &outHumidUpper) const
+{
+    Q_UNUSED(data);
+    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
+    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
+    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
+    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
+    qWarning() << "ProtocolSi3k::parseControlRanges8: not supported";
 }
 
 // ==================== ТИП ПОДДЕРЖКИ ====================

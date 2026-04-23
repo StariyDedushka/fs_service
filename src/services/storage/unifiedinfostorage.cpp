@@ -17,15 +17,15 @@ void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<LogProcessor> processor
     updateFilteredLogs();
 }
 
-int UnifiedInfoStorage::getControlRangeLower(const QString& field) const
+int UnifiedInfoStorage::getControlRangeLower(Sensors::ReadingType type) const
 {
-    auto it = m_currentRanges.find(field);
+    auto it = m_currentRanges.find(type);
     return it != m_currentRanges.end() ? it->first : 0;
 }
 
-int UnifiedInfoStorage::getControlRangeUpper(const QString& field) const
+int UnifiedInfoStorage::getControlRangeUpper(Sensors::ReadingType type) const
 {
-    auto it = m_currentRanges.find(field);
+    auto it = m_currentRanges.find(type);
     return it != m_currentRanges.end() ? it->second : 0;
 }
 
@@ -255,22 +255,22 @@ void UnifiedInfoStorage::setSn(const QString& sn)
     emit snChanged();
 }
 
-void UnifiedInfoStorage::setControlRangeLower(const QString& field, int limit)
+void UnifiedInfoStorage::setControlRangeLower(Sensors::ReadingType type, int limit)
 {
-    m_currentRanges[field].first = limit;
-    emit controlRangesChanged(field, limit, getControlRangeUpper(field));
+    m_currentRanges[type].first = limit;
+    emit controlRangesChanged(type, limit, getControlRangeUpper(type));
 }
 
-void UnifiedInfoStorage::setControlRangeUpper(const QString& field, int limit)
+void UnifiedInfoStorage::setControlRangeUpper(Sensors::ReadingType type, int limit)
 {
-    m_currentRanges[field].second = limit;
-    emit controlRangesChanged(field, getControlRangeLower(field), limit);
+    m_currentRanges[type].second = limit;
+    emit controlRangesChanged(type, getControlRangeLower(type), limit);
 }
 
-void UnifiedInfoStorage::setControlRange(const QString& field, int min, int max)
+void UnifiedInfoStorage::setControlRange(Sensors::ReadingType type, int min, int max)
 {
-    m_currentRanges[field] = {min, max};
-    emit controlRangesChanged(field, min, max);
+    m_currentRanges[type] = {min, max};
+    emit controlRangesChanged(type, min, max);
 }
 
 void UnifiedInfoStorage::setDateTime(const QDateTime& dt)

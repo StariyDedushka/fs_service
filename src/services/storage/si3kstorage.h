@@ -17,8 +17,8 @@ public:
     ~Si3kInfoStorage() = default;
 
     Q_INVOKABLE uint getTimezone() const override { return utcTimezoneShift; }
-    Q_INVOKABLE int getControlRangeLower(const QString& field) const override { return currentRanges[field].first; }
-    Q_INVOKABLE int getControlRangeUpper(const QString& field) const override { return currentRanges[field].second; }
+    Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const override { return currentRanges[field].first; }
+    Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const override { return currentRanges[field].second; }
     QDate getVerificationDate() const override { return VerificationDate; }
     Q_INVOKABLE QString getModelDevice() const override { return ModelDevice; }
     Q_INVOKABLE QString getFwVersion() const override { return fwVersion; }
@@ -43,8 +43,8 @@ public:
     void setModelDevice(const QString& deviceModel) override;
     void setFwVersion(const QString& fw) override;
     void setSn(const QString& sn) override;
-    Q_INVOKABLE void setControlRangeLower(const QString& field, int limit) override;
-    Q_INVOKABLE void setControlRangeUpper(const QString& field, int limit) override;
+    Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit) override;
+    Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit) override;
     Q_INVOKABLE void setDateTime(const QDateTime& dt) override;
     Q_INVOKABLE void setDateTime(const QString& dt) override;
     Q_INVOKABLE void setDate(const QString& date) override;
@@ -67,7 +67,7 @@ public:
 
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data) override;
-    Q_INVOKABLE void setControlRange(const QString& field, int min, int max) override;
+    Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max) override;
 
 private:
     void filterLogRecords(QVector<Data::LogPoint>& data) override;

@@ -6,6 +6,8 @@ add_library(serial STATIC
     protocol1xx.h
     protocolsi3k.cpp
     protocolsi3k.h
+    protocol2xx.cpp
+    protocol2xx.h
     serialmanager.cpp
     serialmanager.h
 )

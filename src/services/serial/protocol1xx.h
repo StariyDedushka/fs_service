@@ -73,7 +73,7 @@ public:
     // Control Range
     uint8_t getControlRangeEepromStart() const override { return 0x18; }
     uint8_t getControlRangeEepromLength() const override { return 1; }
-    QMap<QString, int> parseControlRange(const QByteArray &data) const override;
+    std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper) const override;
 
     // ==================== CONTROL FLAGS ====================
@@ -87,6 +87,11 @@ public:
                                            int outTempLower, int outTempUpper,
                                            int inHumidLower, int inHumidUpper,
                                            int outHumidLower, int outHumidUpper) const override;
+    void parseControlRanges8(const QByteArray &data,
+                             int &inTempLower, int &inTempUpper,
+                             int &outTempLower, int &outTempUpper,
+                             int &inHumidLower, int &inHumidUpper,
+                             int &outHumidLower, int &outHumidUpper) const override;
 
     // ==================== ТИП ПОДДЕРЖКИ ====================
     bool supportsControlFlags() const override;
