@@ -2,14 +2,11 @@
 #ifndef UNIFIEDINFOSTORAGE_H
 #define UNIFIEDINFOSTORAGE_H
 
-//
-#include "abstractlogprocessor.h"
 #include <memory>
 #include "logging.h"
 #include <QtQml/QtQml>
 #include "logprocessor.h"
 #include "data_structures.h"
-// #include "../reports/abstractpdfexporter.h"
 
 class UnifiedInfoStorage : public QObject
 {
@@ -137,7 +134,6 @@ public slots:
     Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max);
 
 protected:
-    // void filterLogRecords(QVector<Data::LogPoint>& data);
     void decimateLogToSize(QVector<Data::LogPoint>& data);
     void cutLogData(QVector<Data::LogPoint>& data);
 
@@ -167,9 +163,7 @@ private:
 
     // Bridge: процессор логов
     std::unique_ptr<LogProcessor> m_processor;
-    // AbstractPdfExporter *m_exporter;
 
-    // Общие поля (как в Si3kInfoStorage)
     uint m_timezoneShift = 0;
     int m_measureInterval = 1;
     int m_startDelay = 15;

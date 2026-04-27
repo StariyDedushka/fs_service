@@ -1,6 +1,7 @@
 #ifndef DATA_STRUCTURES_H
 #define DATA_STRUCTURES_H
 #include <QtCore>
+#include <QtQml>
 
 namespace Data {
      struct LogPoint {
@@ -16,13 +17,16 @@ namespace Data {
 }
 
 namespace Sensors {
+Q_NAMESPACE
+QML_ELEMENT
     enum ReadingType {
         TemperatureIn,
         TemperatureOut,
         HumidityIn,
         HumidityOut,
         Flags
-        };
+};
+Q_ENUM_NS(ReadingType)
 }
 
 #endif // DATA_STRUCTURES_H

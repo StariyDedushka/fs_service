@@ -233,8 +233,8 @@ void SerialManager::writeControlRange()
     }
     else if (m_protocol->supportsControlRanges()) {
         if (m_protocol->type() == "si3k") {
-            int lower = m_storage->getControlRangeLower("temperature");
-            int upper = m_storage->getControlRangeUpper("temperature");
+            int lower = m_storage->getControlRangeLower(Sensors::TemperatureIn);
+            int upper = m_storage->getControlRangeUpper(Sensors::TemperatureIn);
             QByteArray commands = m_protocol->buildControlRangeCommands(lower, upper);
             Logger::logInfo(QString("Writing control range: %1 - %2").arg(lower).arg(upper));
             sendCommands(commands);
@@ -326,10 +326,6 @@ void SerialManager::readControlFlags()
     emit controlRangeReadFinished(Sensors::Flags, flags, flags);
 }
 
-// serialmanager.cpp
-
-// serialmanager.cpp
-
 void SerialManager::readControlRanges()
 {
     if (!m_protocol) return;
@@ -350,10 +346,10 @@ void SerialManager::readControlRanges()
 
     if (m_protocol->type() == "si3k") {
         // SI3K: один диапазон температуры
-        auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
+        auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
 
-        m_storage->setControlRange(Sensors::TemperatureOut, lower, upper);
-        emit controlRangeReadFinished(Sensors::TemperatureOut, lower, upper);
+        m_storage->setControlRange(Sensors::TemperatureIn, lower, upper);
+        emit controlRangeReadFinished(Sensors::TemperatureIn, lower, upper);
 
         Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
     }
@@ -361,9 +357,9 @@ void SerialManager::readControlRanges()
         // 1xx: парсим флаги отдельно для температуры и влажности
 
         // Диапазон температуры
-        auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
-        m_storage->setControlRange(Sensors::TemperatureOut, tempLower, tempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureOut, tempLower, tempUpper);
+        auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
+        m_storage->setControlRange(Sensors::TemperatureIn, tempLower, tempUpper);
+        emit controlRangeReadFinished(Sensors::TemperatureIn, tempLower, tempUpper);
 
         // Диапазон влажности
         auto [humidLower, humidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut,buf);
@@ -381,9 +377,9 @@ void SerialManager::readControlRanges()
         m_storage->setControlRange(Sensors::TemperatureIn, inTempLower, inTempUpper);
         emit controlRangeReadFinished(Sensors::TemperatureIn, inTempLower, inTempUpper);
 
-        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
-        m_storage->setControlRange(Sensors::TemperatureOut, outTempLower, outTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureOut, outTempLower, outTempUpper);
+        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
+        m_storage->setControlRange(Sensors::TemperatureIn, outTempLower, outTempUpper);
+        emit controlRangeReadFinished(Sensors::TemperatureIn, outTempLower, outTempUpper);
 
         auto [inHumidLower, inHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityIn, buf);
         m_storage->setControlRange(Sensors::HumidityIn, inHumidLower, inHumidUpper);

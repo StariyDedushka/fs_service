@@ -90,7 +90,7 @@ public:
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
     virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
-    virtual std::pair<int, int> parseControlRangeHumidity(const QByteArray &data) const = 0;
+    // virtual std::pair<int, int> parseControlRangeHumidity(const QByteArray &data) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
     virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                                    int outTempLower, int outTempUpper,

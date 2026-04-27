@@ -280,10 +280,8 @@ QString ProtocolSi3k::parseFirmwareVersion(const QByteArray &data) const
 QString ProtocolSi3k::parseSerialNumber(const QByteArray &data) const
 {
     if (data.size() >= 4) {
-        quint32 num = static_cast<uint8_t>(data[3]) |
-                      (static_cast<uint32_t>(static_cast<uint8_t>(data[2])) << 8) |
-                      (static_cast<uint32_t>(static_cast<uint8_t>(data[1])) << 16) |
-                      (static_cast<uint32_t>(static_cast<uint8_t>(data[0])) << 24);
+        quint32 num = qFromLittleEndian<quint32>(
+            reinterpret_cast<const uchar*>(data.constData()));
         return QString::number(num);
     }
     return QString();
@@ -301,46 +299,78 @@ QByteArray ProtocolSi3k::encodeTimezone(int timezone) const
 
 std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
 {
-    int lowerLimit = 0;
-    int upperLimit = 0;
-    int lower = 0, upper = 0;
-    constexpr int RANGE_COUNT = 6;
-    constexpr int BYTES_PER_RANGE = 2;
-
-    for (int i = 0; i < RANGE_COUNT; i++) {
-        qint16 value = static_cast<qint16>((static_cast<quint8>(data[i * 2]) << 8) |
-                                           static_cast<quint8>(data[i * 2 + 1]));
-        if (i == 1) lowerLimit = value / 10;
-        if (i == 2) upperLimit = value / 10;
-    }
-    // Ожидаем 4 байта: 2 для lower, 2 для upper (big-endian)
-    if (data.size() >= 4) {
-        // SI3K хранит данные в big-endian (старший байт первый)
-        qint16 lowerRaw = static_cast<qint16>(
-            (static_cast<quint8>(data[0]) << 8) |
-            static_cast<quint8>(data[1])
-            );
-        qint16 upperRaw = static_cast<qint16>(
-            (static_cast<quint8>(data[2]) << 8) |
-            static_cast<quint8>(data[3])
-            );
-
-        lower = lowerRaw / 10;
-        upper = upperRaw / 10;
-
-        Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
-                            .arg(static_cast<quint8>(data[0]))
-                            .arg(static_cast<quint8>(data[1]))
-                            .arg(static_cast<quint8>(data[2]))
-                            .arg(static_cast<quint8>(data[3]))
-                            .arg(lowerRaw).arg(upperRaw)
-                            .arg(lower).arg(upper));
-    } else {
+    if (data.size() < 4) {
         Logger::logError(QString("parseControlRange: insufficient data size: %1 (expected 4)")
                              .arg(data.size()));
+        return {0, 0};
     }
-    return { lower, upper };
+
+    // SI3K хранит данные в big-endian (старший байт первый)
+    qint16 lowerRaw = static_cast<qint16>(
+        (static_cast<quint8>(data[0]) << 8) |
+        static_cast<quint8>(data[1])
+        );
+    qint16 upperRaw = static_cast<qint16>(
+        (static_cast<quint8>(data[2]) << 8) |
+        static_cast<quint8>(data[3])
+        );
+
+    int lower = lowerRaw / 10;
+    int upper = upperRaw / 10;
+
+    Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
+                        .arg(static_cast<quint8>(data[0]))
+                        .arg(static_cast<quint8>(data[1]))
+                        .arg(static_cast<quint8>(data[2]))
+                        .arg(static_cast<quint8>(data[3]))
+                        .arg(lowerRaw).arg(upperRaw)
+                        .arg(lower).arg(upper));
+
+    return {lower, upper};
 }
+
+// std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
+// {
+//     int lowerLimit = 0;
+//     int upperLimit = 0;
+//     int lower = 0, upper = 0;
+//     constexpr int RANGE_COUNT = 6;
+//     constexpr int BYTES_PER_RANGE = 2;
+
+//     for (int i = 0; i < RANGE_COUNT; i++) {
+//         qint16 value = static_cast<qint16>((static_cast<quint8>(data[i * 2]) << 8) |
+//                                            static_cast<quint8>(data[i * 2 + 1]));
+//         if (i == 1) lowerLimit = value / 10;
+//         if (i == 2) upperLimit = value / 10;
+//     }
+//     // Ожидаем 4 байта: 2 для lower, 2 для upper (big-endian)
+//     if (data.size() >= 4) {
+//         // SI3K хранит данные в big-endian (старший байт первый)
+//         qint16 lowerRaw = static_cast<qint16>(
+//             (static_cast<quint8>(data[0]) << 8) |
+//             static_cast<quint8>(data[1])
+//             );
+//         qint16 upperRaw = static_cast<qint16>(
+//             (static_cast<quint8>(data[2]) << 8) |
+//             static_cast<quint8>(data[3])
+//             );
+
+//         lower = lowerRaw / 10;
+//         upper = upperRaw / 10;
+
+//         Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
+//                             .arg(static_cast<quint8>(data[0]))
+//                             .arg(static_cast<quint8>(data[1]))
+//                             .arg(static_cast<quint8>(data[2]))
+//                             .arg(static_cast<quint8>(data[3]))
+//                             .arg(lowerRaw).arg(upperRaw)
+//                             .arg(lower).arg(upper));
+//     } else {
+//         Logger::logError(QString("parseControlRange: insufficient data size: %1 (expected 4)")
+//                              .arg(data.size()));
+//     }
+//     return { lower, upper };
+// }
 
 QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper) const
 {

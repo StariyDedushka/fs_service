@@ -178,6 +178,13 @@ void ApplicationContext::initializeQmlTypes()
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "PdfExportDispatcher", m_pdfExportDispatcher.get());
+    qmlRegisterUncreatableMetaObject(
+        Sensors::staticMetaObject,   // мета-объект namespace
+        "fs_service.Sensors",        // URI, по которому импортируем в QML
+        1, 0,                        // мажорная и минорная версии
+        "Sensors",                   // имя в QML (то, что пишем перед точкой)
+        "Cannot create Sensors namespace"
+        );
 
     // Интерфейсы (не создаваемые)
 

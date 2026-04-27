@@ -87,9 +87,9 @@ void ExportTable2xx::generateTable() {
     // Строка 5: Норма
     xlsx.write(row, 1, "Норма", fmtLabel);
     const QString norm = "с " +
-                         QString::number(m_storage->getControlRangeLower("temperature"), 'f', 1) +
+                         QString::number(m_storage->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
                          " до " +
-                         QString::number(m_storage->getControlRangeUpper("temperature"), 'f', 1);
+                         QString::number(m_storage->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1);
     xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
     xlsx.write(row, 2, norm, fmtCell);
     ++row;

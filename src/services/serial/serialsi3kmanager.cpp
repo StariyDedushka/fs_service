@@ -32,8 +32,8 @@ void SerialSi3kManager::handlePortError(QSerialPort::SerialPortError error) {
 void SerialSi3kManager::writeControlRange() {
     std::array<int16_t, 2> range {
         // temp data is stored in decidegress celsius
-        static_cast<int16_t>(storage->getControlRangeLower("temperature") * 10),
-        static_cast<int16_t>(storage->getControlRangeUpper("temperature") * 10)
+        static_cast<int16_t>(storage->getControlRangeLower(Sensors::TemperatureIn) * 10),
+        static_cast<int16_t>(storage->getControlRangeUpper(Sensors::TemperatureIn) * 10)
     };
 
     const auto* bytes = reinterpret_cast<const uint8_t*>(range.data());
@@ -104,8 +104,8 @@ void SerialSi3kManager::readTempRanges() {
         if (i == 2) upperLimit = value / 10;
     }
 
-    storage->setControlRange("temperature", lowerLimit, upperLimit);
-    emit controlRangeReadFinished("temperature", lowerLimit, upperLimit);
+    storage->setControlRange(Sensors::TemperatureIn, lowerLimit, upperLimit);
+    emit controlRangeReadFinished(Sensors::TemperatureIn, lowerLimit, upperLimit);
     Logger::logInfo(QString("Control ranges: min %1; max %2").arg(lowerLimit).arg(upperLimit));
 }
 
@@ -226,7 +226,7 @@ Data::LogPoint SerialSi3kManager::decodeRecord(quint8 b0, quint8 b1) {
     Data::LogPoint p;
     p.tempC = tempDeci / 10.0f;
     p.amount = amount;
-    if(p.tempC > storage->getControlRangeLower("temperature") && p.tempC < storage->getControlRangeUpper("temperature"))
+    if(p.tempC > storage->getControlRangeLower(Sensors::TemperatureIn) && p.tempC < storage->getControlRangeUpper(Sensors::TemperatureIn))
         p.outofbounds = false;
     else
         p.outofbounds = true;

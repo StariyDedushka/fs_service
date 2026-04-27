@@ -53,7 +53,7 @@ signals:
     void connected();
 
     // Прокси-сигналы от менеджера
-    void controlRangeReadFinished(const QString &field, int min, int max);
+    void controlRangeReadFinished(Sensors::ReadingType type, int min, int max);
     void serialNumberReadFinished(const QString &serialNumber);
     void firmwareVersionReadFinished(const QString &version);
     void logDataReady(const QVector<Data::LogPoint> &data);

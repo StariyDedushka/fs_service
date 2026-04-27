@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import fs_service.Storage
 import fs_service.Services
+import fs_service.Sensors
 
 Item {
     id: root
@@ -177,7 +178,7 @@ Item {
                     onClicked: {
                         DeviceInfo.setDateTimeNow()
                         DeviceInfo.setMeasureInterval(intervalField.contents)
-                        DeviceInfo.setControlRange("temperature", slider.from, slider.to)
+                        DeviceInfo.setControlRange(Sensors.TemperatureIn, slider.from, slider.to)
                         DeviceInfo.setStartDelay(delayField.contents)
                         SerialDispatcher.manager.writeAllSettings();
                     }

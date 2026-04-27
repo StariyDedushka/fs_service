@@ -217,7 +217,7 @@ std::pair<int, int> Protocol1xx::parseControlRange(Sensors::ReadingType type, co
         settings[count] = (flags & it) != 0;
     }
 
-    if (type == Sensors::TemperatureOut || type == Sensors::TemperatureIn) {
+    if (type == Sensors::TemperatureIn || type == Sensors::TemperatureIn) {
         // Индексы 1-4: диапазоны температуры
         int startTemp = 0;
         int endTemp = 0;

@@ -534,7 +534,7 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
 
     m_logs = m_processor->decompressLogs(data, m_measureInterval);
     setLogTimePeriod(m_logs.first().timestamp, m_logs.last().timestamp);
-    m_processor->scoreRecords(m_logs, getControlRangeLower("temperature"), getControlRangeUpper("temperature"));
+    m_processor->scoreRecords(m_logs, getControlRangeLower(Sensors::TemperatureIn), getControlRangeUpper(Sensors::TemperatureIn));
     dumpLogs(m_logs);
     updateFilteredLogs();
 }

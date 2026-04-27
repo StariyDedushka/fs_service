@@ -102,8 +102,8 @@ void PdfExporterSi3k::createPdf()
     drawRow("Диапазон рабочих температур:", "-30..60 °C");
     drawRow("Диапазон нормы:",
             QString("%1..%2")
-                .arg(QString::number(m_storage->getControlRangeLower("temperature")) + " °C")
-                .arg(QString::number(m_storage->getControlRangeUpper("temperature")) + " °C"));
+                .arg(QString::number(m_storage->getControlRangeLower(Sensors::TemperatureIn)) + " °C")
+                .arg(QString::number(m_storage->getControlRangeUpper(Sensors::TemperatureIn)) + " °C"));
     drawRow("Периодичность измерения:", QString::number(m_storage->getMeasureInterval()) + " минут");
     drawRow("Задержка запуска регистрации:", QString::number(m_storage->getStartDelay()) + " минут");
     drawRow("Время начала регистрации:", m_storage->getLogStartTimeString());

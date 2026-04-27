@@ -25,7 +25,7 @@ void DataBridge::onLogDataReady(const QVector<Data::LogPoint>& data)
 
 void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int upper)
 {
-    if (field != "temperature") return;
+    if (type != Sensors::TemperatureIn) return;
     m_lastRanges = {{"lower", lower}, {"upper", upper}};
     emit controlRangesUpdated(m_lastRanges);
 }
