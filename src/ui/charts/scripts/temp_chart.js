@@ -4,7 +4,6 @@ let dataBridgeGlobal = null;
 let isPageVisible = false;
 let isCanvasReady = false;
 let saveTimeout = null;
-let isFirstRender = true;
 
 function makeConstantArray(length, value) {
     return Array(length).fill(value);
@@ -27,7 +26,6 @@ function initWebChannel() {
 
         console.log('dataBridge obtained successfully');
 
-        // Отслеживаем видимость страницы
         document.addEventListener('visibilitychange', function() {
             isPageVisible = !document.hidden;
             console.log('Page visibility changed:', isPageVisible);
@@ -36,7 +34,6 @@ function initWebChannel() {
             }
         });
 
-        // Подключаем сигналы
         dataBridgeGlobal.dataUpdated.connect(function(data) {
             console.log('dataUpdated signal received');
             if (!chart) {
@@ -44,7 +41,9 @@ function initWebChannel() {
                     const r = (ranges && ranges.lower !== undefined)
                         ? ranges
                         : { lower: 0, upper: 0 };
-                    createChart(data, r);
+                    dataBridgeGlobal.getValueRanges(function(valRanges) {
+                        createChart(data, r, valRanges);
+                    });
                 });
             } else {
                 updateChart(data);
@@ -70,7 +69,9 @@ function initWebChannel() {
                 const r = (ranges && ranges.lower !== undefined)
                     ? ranges
                     : { lower: 0, upper: 0 };
-                createChart(data, r);
+                dataBridgeGlobal.getValueRanges(function(valRanges) {
+                    createChart(data, r, valRanges);
+                });
             });
         });
 
@@ -80,7 +81,6 @@ function initWebChannel() {
             updateCanvasSize();
         });
 
-        // Также ждем появления canvas
         const observer = new ResizeObserver(() => {
             updateCanvasSize();
         });
@@ -110,17 +110,226 @@ function updateCanvasSize() {
     }
 }
 
-function checkCanvasReady() {
+function createChart(data, ranges, valRanges) {
     const canvas = document.getElementById('myChart');
-    if (canvas && canvas.width > 0 && canvas.height > 0 && canvas.offsetParent !== null) {
-        console.log('Canvas is ready, size:', canvas.width, 'x', canvas.height);
-        isCanvasReady = true;
-        return true;
-    } else {
-        console.log('Canvas not ready yet, waiting...');
-        isCanvasReady = false;
-        return false;
+    if (!canvas) {
+        console.error('Canvas element "myChart" not found!');
+        return;
     }
+
+    controlRanges = ranges;
+    const length = data.labels.length;
+
+    const waitForSize = function(callback, attempts = 0) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            console.log('Canvas dimensions set:', canvas.width, 'x', canvas.height);
+            callback();
+        } else if (attempts < 20) {
+            console.log('Waiting for canvas size, attempt:', attempts + 1);
+            setTimeout(() => waitForSize(callback, attempts + 1), 100);
+        } else {
+            canvas.width = 800;
+            canvas.height = 400;
+            console.log('Using fallback dimensions:', canvas.width, 'x', canvas.height);
+            callback();
+        }
+    };
+
+    waitForSize(function() {
+        const ctx = canvas.getContext('2d');
+
+        if (chart) {
+            chart.destroy();
+        }
+
+        const datasets = [
+            {
+                label: 'Температура (°C)',
+                data: data.values,
+                yAxisID: 'y',
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.1,
+                fill: true,
+                pointRadius: 2,
+                order: 1
+            },
+            {
+                label: 'Верхняя граница',
+                data: makeConstantArray(length, ranges.upper),
+                borderColor: 'rgba(255, 99, 132, 0.8)',
+                borderWidth: 2,
+                borderDash: [6, 4],
+                backgroundColor: 'transparent',
+                pointRadius: 0,
+                fill: false,
+                order: 0,
+                yAxisID: 'y'
+            },
+            {
+                label: 'Нижняя граница',
+                data: makeConstantArray(length, ranges.lower),
+                borderColor: 'rgba(255, 159, 64, 0.8)',
+                borderWidth: 2,
+                borderDash: [6, 4],
+                backgroundColor: 'transparent',
+                pointRadius: 0,
+                fill: false,
+                order: 0,
+                yAxisID: 'y'
+            }
+        ];
+
+        // Добавляем влажность только если есть ненулевые данные
+        if (data.humidity && data.humidity.some(v => v > 0)) {
+            datasets.push({
+                label: 'Влажность (%)',
+                data: data.humidity,
+                yAxisID: 'yRight',
+                borderColor: 'rgb(54, 162, 235)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                tension: 0.1,
+                fill: true,
+                pointRadius: 2,
+                order: 2
+            });
+        }
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.labels,
+                datasets: datasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                layout: {
+                    padding: { left: 10, right: 30, top: 10, bottom: 10 }
+                },
+                scales: {
+                    y: {
+                        position: 'left',
+                        min: valRanges ? valRanges.temperature.lower : undefined,
+                        max: valRanges ? valRanges.temperature.upper : undefined,
+                        border: { display: true, color: '#bbbbbb', width: 2 },
+                        title: {
+                            display: true,
+                            text: 'Температура (°C)',
+                            color: 'rgb(75, 192, 192)'
+                        },
+                        ticks: {
+                            color: 'rgb(75, 192, 192)'
+                        }
+                    },
+                    x: {
+                        position: 'bottom',
+                        border: { display: true, color: '#bbbbbb', width: 2 },
+                        title: { display: true, text: 'Точка' }
+                    },
+                    yRight: {
+                        type: 'linear',
+                        position: 'right',
+                        min: valRanges ? valRanges.humidity.lower : 0,
+                        max: valRanges ? valRanges.humidity.upper : 100,
+                        grid: { drawOnChartArea: false },
+                        border: { display: true, color: '#bbbbbb', width: 2 },
+                        title: {
+                            display: true,
+                            text: 'Влажность (%)',
+                            color: 'rgb(54, 162, 235)'
+                        },
+                        ticks: {
+                            color: 'rgb(54, 162, 235)'
+                        }
+                    }
+                },
+                animation: {
+                    duration: 300
+                },
+                plugins: {
+                    tooltip: {
+                        enabled: true
+                    },
+                    legend: {
+                        position: 'top'
+                    }
+                }
+            }
+        });
+
+        console.log('Chart created, points: ' + length);
+        isCanvasReady = true;
+
+        setTimeout(() => {
+            if (isPageVisible) {
+                saveChart();
+            }
+        }, 500);
+    });
+}
+
+function updateChart(data) {
+    if (!chart) return;
+
+    chart.data.labels = data.labels;
+    chart.data.datasets[0].data = data.values;
+    chart.data.datasets[1].data = makeConstantArray(data.labels.length, controlRanges.upper);
+    chart.data.datasets[2].data = makeConstantArray(data.labels.length, controlRanges.lower);
+
+    // Обновляем или добавляем влажность
+    if (data.humidity && data.humidity.some(v => v > 0)) {
+        const humidityDataset = chart.data.datasets.find(ds => ds.label === 'Влажность (%)');
+        if (humidityDataset) {
+            humidityDataset.data = data.humidity;
+        } else {
+            chart.data.datasets.push({
+                label: 'Влажность (%)',
+                data: data.humidity,
+                yAxisID: 'yRight',
+                borderColor: 'rgb(54, 162, 235)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                tension: 0.1,
+                fill: true,
+                pointRadius: 2,
+                order: 2
+            });
+        }
+    }
+
+    chart.update({ duration: 0 });
+
+    console.log('Data updated, auto-saving...');
+    if (saveTimeout) {
+        clearTimeout(saveTimeout);
+    }
+    saveTimeout = setTimeout(() => {
+        updateCanvasSize();
+        if (isPageVisible && isCanvasReady) {
+            saveChart();
+        } else {
+            waitForPageAndSave();
+        }
+    }, 500);
+}
+
+function updateControlRanges(ranges) {
+    if (!ranges || ranges.lower === undefined) return;
+    controlRanges = ranges;
+    if (!chart) return;
+
+    const length = chart.data.labels.length;
+    chart.data.datasets[1].data = makeConstantArray(length, ranges.upper);
+    chart.data.datasets[2].data = makeConstantArray(length, ranges.lower);
+
+    chart.update({ duration: 0 });
 }
 
 function waitForPageAndSave(attempts = 0) {
@@ -171,177 +380,6 @@ function forceSaveChart() {
     }, 300);
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initWebChannel);
-} else {
-    initWebChannel();
-}
-
-function createChart(data, ranges) {
-    const canvas = document.getElementById('myChart');
-    if (!canvas) {
-        console.error('Canvas element "myChart" not found!');
-        return;
-    }
-
-    controlRanges = ranges;
-    const length = data.labels.length;
-
-    // Ждем реальных размеров canvas
-    const waitForSize = function(callback, attempts = 0) {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-            canvas.width = rect.width;
-            canvas.height = rect.height;
-            console.log('Canvas dimensions set:', canvas.width, 'x', canvas.height);
-            callback();
-        } else if (attempts < 20) {
-            console.log('Waiting for canvas size, attempt:', attempts + 1);
-            setTimeout(() => waitForSize(callback, attempts + 1), 100);
-        } else {
-            // Fallback размеры
-            canvas.width = 800;
-            canvas.height = 400;
-            console.log('Using fallback dimensions:', canvas.width, 'x', canvas.height);
-            callback();
-        }
-    };
-
-    waitForSize(function() {
-        const ctx = canvas.getContext('2d');
-
-        if (chart) {
-            chart.destroy();
-        }
-
-        chart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: data.labels,
-                datasets: [
-                    {
-                        label: 'Температура (°C)',
-                        data: data.values,
-                        borderColor: 'rgb(75, 192, 192)',
-                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                        tension: 0.1,
-                        fill: true,
-                        pointRadius: 2,
-                        order: 1
-                    },
-                    {
-                        label: 'Верхняя граница',
-                        data: makeConstantArray(length, ranges.upper),
-                        borderColor: 'rgba(255, 99, 132, 0.8)',
-                        borderWidth: 2,
-                        borderDash: [6, 4],
-                        backgroundColor: 'transparent',
-                        pointRadius: 0,
-                        fill: false,
-                        order: 0
-                    },
-                    {
-                        label: 'Нижняя граница',
-                        data: makeConstantArray(length, ranges.lower),
-                        borderColor: 'rgba(255, 159, 64, 0.8)',
-                        borderWidth: 2,
-                        borderDash: [6, 4],
-                        backgroundColor: 'transparent',
-                        pointRadius: 0,
-                        fill: false,
-                        order: 0
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                layout: {
-                    padding: { left: 10, right: 30, top: 10, bottom: 10 }
-                },
-                scales: {
-                    y: {
-                        // min: -5,
-                        // max: 30,
-                        position: 'left',
-                        border: { display: true, color: '#bbbbbb', width: 2 },
-                        title: { display: true, text: 'Температура (°C)' }
-                    },
-                    x: {
-                        position: 'bottom',
-                        border: { display: true, color: '#bbbbbb', width: 2 },
-                        title: { display: true, text: 'Точка' }
-                    },
-                    yRight: {
-                        type: 'linear',
-                        position: 'right',
-                        // min: -5,
-                        // max: 30,
-                        grid: { drawOnChartArea: false },
-                        ticks: { display: false },
-                        border: { display: true, color: '#bbbbbb', width: 2 }
-                    }
-                },
-                animation: {
-                    duration: 300
-                },
-                plugins: {
-                    tooltip: {
-                        enabled: true
-                    }
-                }
-            }
-        });
-
-        console.log('Chart created, points: ' + length);
-        isCanvasReady = true;
-
-        // Сохраняем после создания
-        setTimeout(() => {
-            if (isPageVisible) {
-                saveChart();
-            }
-        }, 500);
-    });
-}
-
-function updateChart(data) {
-    if (!chart) return;
-    const length = data.labels.length;
-
-    chart.data.labels = data.labels;
-    chart.data.datasets[0].data = data.values;
-    chart.data.datasets[1].data = makeConstantArray(length, controlRanges.upper);
-    chart.data.datasets[2].data = makeConstantArray(length, controlRanges.lower);
-
-    chart.update({ duration: 0 });
-
-    console.log('Data updated, auto-saving...');
-    if (saveTimeout) {
-        clearTimeout(saveTimeout);
-    }
-    saveTimeout = setTimeout(() => {
-        updateCanvasSize();
-        if (isPageVisible && isCanvasReady) {
-            saveChart();
-        } else {
-            waitForPageAndSave();
-        }
-    }, 500);
-}
-
-function updateControlRanges(ranges) {
-    if (!ranges || ranges.lower === undefined) return;
-    controlRanges = ranges;
-    if (!chart) return;
-
-    const length = chart.data.labels.length;
-    chart.data.datasets[1].data = makeConstantArray(length, ranges.upper);
-    chart.data.datasets[2].data = makeConstantArray(length, ranges.lower);
-
-    chart.update({ duration: 0 });
-}
-
 function saveChart() {
     console.log('=== saveChart START ===');
 
@@ -356,19 +394,12 @@ function saveChart() {
         return;
     }
 
-    // Получаем актуальные размеры canvas
     const rect = canvas.getBoundingClientRect();
     console.log('Canvas display size:', rect.width, 'x', rect.height);
     console.log('Canvas buffer size:', canvas.width, 'x', canvas.height);
 
-    // Используем оригинальный canvas с его реальными размерами
-    // НЕ создаем временный canvas, НЕ меняем размеры
-
-    // Просто используем html2canvas с коэффициентом 2 для лучшего качества
-    const scale = 2; // Увеличиваем в 2 раза для ретина-экранов
-
     html2canvas(canvas, {
-        scale: scale,
+        scale: 2,
         backgroundColor: '#FFFFFF',
         logging: false,
         useCORS: false,
@@ -387,12 +418,17 @@ function saveChart() {
         })
         .catch(function(err) {
             console.error('html2canvas error:', err);
-            // Fallback: прямой экспорт
             const imageData = canvas.toDataURL('image/png', 1.0);
             if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
                 dataBridgeGlobal.saveChartImage(imageData);
             }
         });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWebChannel);
+} else {
+    initWebChannel();
 }
 
 window.manualSaveImage = function() {

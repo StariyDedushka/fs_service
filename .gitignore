@@ -4,4 +4,12 @@ build/
 include/
 legacy/
 AppDir/
+fs_service*
+FS_service*
+*.run
+*.AppImage
 *.sh
+*.pdf
+*.png
+squashfs*
+linuxdeploy*

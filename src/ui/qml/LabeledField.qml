@@ -14,14 +14,13 @@ Row {
 
     Text {
         id: label
-        text: qsTr("Placeholder")
         font.pixelSize: 16
         anchors.verticalCenter: parent.verticalCenter
     }
 
     Rectangle {
         id: fieldRect
-        width: editField.maximumLength * (editField.font.pixelSize / 1.2)
+        width: editField.maximumLength * (editField.font.pixelSize / 1.5)
         height: 40
         radius: 10
         color: "white"

@@ -1,11 +1,10 @@
-// databridge.h
 #ifndef DATABRIDGE_H
 #define DATABRIDGE_H
 
 #include <QObject>
 #include <QVariantMap>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
-#include <QtSql/QSqlQuery>
 #include <QDateTime>
 #include "data_structures.h"
 
@@ -21,8 +20,11 @@ public slots:
     void saveChartImage(const QString &imageData);
     QVariantMap getChartData();
     QVariantMap getControlRanges();
+    QVariantMap getValueRanges();
+
     void onLogDataReady(const QVector<Data::LogPoint>& data);
     void onControlRangeReady(Sensors::ReadingType type, int lower, int upper);
+
 signals:
     void dataUpdated(const QVariantMap &data);
     void controlRangesUpdated(const QVariantMap &data);
@@ -31,8 +33,10 @@ signals:
 private:
     QVariantMap m_lastChartData;
     QVariantMap m_lastRanges;
+    QVariantMap m_valueRanges;
 
     static QVariantMap buildChartData(const QVector<Data::LogPoint>& data);
+    void updateValueRanges(const QVector<Data::LogPoint>& data);
 };
 
 #endif

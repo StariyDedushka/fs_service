@@ -4,6 +4,9 @@ import QtQuick.Controls
 import QtWebEngine
 import QtWebChannel
 import fs_service.Storage
+import fs_service.Reports
+import fs_service.Services
+import QtMultimedia
 
 Item {
     id: root
@@ -122,6 +125,9 @@ Item {
                 console.log("saveChartImage proxy called")
                 appContext.dataBridge.saveChartImage(imageData)
             }
+            function getValueRanges() {
+                return appContext.dataBridge.getValueRanges()
+            }
 
             signal dataUpdated(var data)
             signal controlRangesUpdated(var ranges)
@@ -177,7 +183,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.margins: 30
-        color: "#d4edda"
+        color: "#ABCeE6"
         border.color: "#a1baa7"
         radius: 15
 
@@ -193,6 +199,142 @@ Item {
                 labelText: qsTr("checkbox 1")
                 labelWidth: 50
             }
+        BouncyButton {
+            id: generateTableBtn
+            text: qsTr("Сгенерировать таблицу")
+            width: 200
+            onClicked: {
+                TableExportDispatcher.exporter.generateTable()
+                PdfExportDispatcher.exporter.createPdf()
+                popup.open()
+                }
+        }
+
+
+        Column {
+            Label {
+                text: qsTr("Местоположение")
+                font.pixelSize: 16
+            }
+            LabeledField {
+                id: locationField
+                onEdited: DeviceInfo.setLocation(contents)
+                fieldMaxLength: 20
+            }
+        }
+        Column {
+            Label {
+                text: qsTr("Организация")
+                font.pixelSize: 16
+            }
+            LabeledField {
+            id: companyField
+            onEdited: DeviceInfo.setCompany(contents)
+                fieldMaxLength: 20
+            }
+        }
+        Column {
+            Label {
+                text: qsTr("Ответственный")
+                font.pixelSize: 16
+            }
+            LabeledField {
+                id: responsibleField
+                onEdited: DeviceInfo.setResponsible(contents)
+                fieldMaxLength: 20
+            }
+        }
+
+        LabeledField {
+        }
+        LabeledField {
+        }
+    }
+        Popup {
+            id: popup
+            height: 150
+            width: 350
+            modal: true
+            focus: true
+            y: 0
+            x: root.width / 2 - width / 2
+            closePolicy: Popup.NoAutoClose
+            property int lingerTime: 1500
+            opacity: 0
+
+            onOpened: {
+                timeout.start()
+                opacity = 1.0
+                y = parent.height / 2 - height / 2
+        }
+        Timer {
+            id: relocateTimer
+            interval: 300
+            onTriggered: {
+            popup.y = 0
+            stop()
+            popup.close()
+            }
+        }
+
+        Timer {
+            id: timeout
+            onTriggered: {
+            popup.y = root.height
+            popup.opacity = 0
+            stop()
+            relocateTimer.start()
+            }
+            interval: 1500
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+            duration: 300
+            easing: Easing.InOutCubic
+            }
+        }
+        Behavior on y {
+            SmoothedAnimation {
+            velocity: 400
+            easing: Easing.InOutCubic
+            }
+        }
+
+        SoundEffect {
+            id: successSound
+            source: "qrc:/resources/sounds/success.wav"
+            volume: 0.8
+        }
+
+        SoundEffect {
+            id: errorSound
+            source: "qrc:/resources/sounds/error.wav"
+            volume: 0.8
+        }
+
+
+        Connections {
+            target: ExporterProxy
+            function onGenerated() {
+                popup.open()
+                successSound.play()
+        }
+            function onGenerationError() {
+                popup.open()
+                errorSound.play()
+            }
+        }
+
+        Rectangle {
+            id: contentsRect
+            Text {
+            id: popupText
+            anchors.fill: parent
+            font.pointSize: 16
+            text: qsTr("Отчёт и таблица сформированы!")
+            }
+        }
         }
     }
 }

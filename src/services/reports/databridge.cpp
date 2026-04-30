@@ -1,25 +1,75 @@
 #include "databridge.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QDebug>
 
 DataBridge::DataBridge(QObject *parent)
     : QObject(parent)
 {
+    m_valueRanges = QVariantMap{
+        {"temperature", QVariantMap{{"lower", -5}, {"upper", 30}}},
+        {"humidity", QVariantMap{{"lower", 0}, {"upper", 100}}}
+    };
 }
 
 QVariantMap DataBridge::buildChartData(const QVector<Data::LogPoint>& data)
 {
     QVariantList labels;
     QVariantList values;
+    QVariantList temperatures;
+    QVariantList humidities;
+
     for (const auto& point : data) {
         labels.append(QDateTime::fromSecsSinceEpoch(point.timestamp)
                           .toString("dd.MM.yyyy hh:mm"));
         values.append(point.tempC);
+        temperatures.append(point.tempC);
+        humidities.append(point.humidity);
     }
-    return {{"labels", labels}, {"values", values}};
+
+    QVariantMap result;
+    result["labels"] = labels;
+    result["values"] = values;
+    result["temperature"] = temperatures;
+    result["humidity"] = humidities;
+
+    return result;
+}
+
+void DataBridge::updateValueRanges(const QVector<Data::LogPoint>& data)
+{
+    if (data.isEmpty()) return;
+
+    double minTemp = data.first().tempC;
+    double maxTemp = data.first().tempC;
+    double minHum = data.first().humidity;
+    double maxHum = data.first().humidity;
+
+    for (const auto& point : data) {
+        minTemp = qMin(minTemp, point.tempC);
+        maxTemp = qMax(maxTemp, point.tempC);
+        minHum = qMin(minHum, point.humidity);
+        maxHum = qMax(maxHum, point.humidity);
+    }
+
+    double tempRange = qMax(maxTemp - minTemp, 5.0);
+    m_valueRanges["temperature"] = QVariantMap{
+        {"lower", minTemp - tempRange * 0.1},
+        {"upper", maxTemp + tempRange * 0.1}
+    };
+
+    double humRange = qMax(maxHum - minHum, 10.0);
+    m_valueRanges["humidity"] = QVariantMap{
+        {"lower", qMax(0.0, minHum - humRange * 0.1)},
+        {"upper", qMin(100.0, maxHum + humRange * 0.1)}
+    };
 }
 
 void DataBridge::onLogDataReady(const QVector<Data::LogPoint>& data)
 {
     m_lastChartData = buildChartData(data);
+    updateValueRanges(data);
     emit dataUpdated(m_lastChartData);
 }
 
@@ -30,7 +80,6 @@ void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int u
     emit controlRangesUpdated(m_lastRanges);
 }
 
-// JS запрашивает данные при инициализации страницы
 QVariantMap DataBridge::getChartData()
 {
     return m_lastChartData;
@@ -39,6 +88,11 @@ QVariantMap DataBridge::getChartData()
 QVariantMap DataBridge::getControlRanges()
 {
     return m_lastRanges;
+}
+
+QVariantMap DataBridge::getValueRanges()
+{
+    return m_valueRanges;
 }
 
 void DataBridge::saveChartImage(const QString &imageData) {
@@ -62,7 +116,6 @@ void DataBridge::saveChartImage(const QString &imageData) {
         return;
     }
 
-    // Сохраняем в несколько мест для проверки
     QStringList paths;
     paths << QCoreApplication::applicationDirPath() + "/chart.png"
           << QDir::homePath() + "/Desktop/chart.png"
