@@ -1,8 +1,8 @@
 // serialmanagerdispatcher.cpp
-#include "serialmanagerdispatcher.h"
+#include "serialprotocoldispatcher.h"
 #include <QTimer>
 
-SerialManagerDispatcher::SerialManagerDispatcher(SerialManager *manager,
+SerialProtocolDispatcher::SerialProtocolDispatcher(SerialManager *manager,
                                                  UnifiedInfoStorage *storage,
                                                  QObject *parent)
     : QObject(parent)
@@ -13,19 +13,19 @@ SerialManagerDispatcher::SerialManagerDispatcher(SerialManager *manager,
 
 
     connect(m_manager, &SerialManager::deviceFound,
-            this, &SerialManagerDispatcher::onDeviceFound,
+            this, &SerialProtocolDispatcher::onDeviceFound,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::connected,
-            this, &SerialManagerDispatcher::onConnected,
+            this, &SerialProtocolDispatcher::onConnected,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::failedToConnect,
-            this, &SerialManagerDispatcher::onFailedToConnect,
+            this, &SerialProtocolDispatcher::onFailedToConnect,
             Qt::QueuedConnection);
 
     connectManagerSignals();
 }
 
-void SerialManagerDispatcher::registerProtocolFactory(
+void SerialProtocolDispatcher::registerProtocolFactory(
     const QString &type,
     std::function<std::unique_ptr<AbstractSerialProtocol>()> factory)
 {
@@ -37,7 +37,7 @@ void SerialManagerDispatcher::registerProtocolFactory(
     emit availableProtocolsChanged();
 }
 
-std::unique_ptr<AbstractSerialProtocol> SerialManagerDispatcher::createProtocol(const QString &type)
+std::unique_ptr<AbstractSerialProtocol> SerialProtocolDispatcher::createProtocol(const QString &type)
 {
     auto it = m_protocolFactories.find(type);
     if (it != m_protocolFactories.end() && it.value())
@@ -45,7 +45,7 @@ std::unique_ptr<AbstractSerialProtocol> SerialManagerDispatcher::createProtocol(
     return nullptr;
 }
 
-void SerialManagerDispatcher::setActiveProtocol(const QString &type)
+void SerialProtocolDispatcher::setActiveProtocol(const QString &type)
 {
     if (!m_protocolFactories.contains(type) || m_activeProtocol == type)
         return;
@@ -63,7 +63,7 @@ void SerialManagerDispatcher::setActiveProtocol(const QString &type)
     emit activeProtocolChanged(m_activeProtocol);
 }
 
-void SerialManagerDispatcher::searchWithAllProtocols()
+void SerialProtocolDispatcher::searchWithAllProtocols()
 {
     if (m_isSearching)
         return;
@@ -73,7 +73,7 @@ void SerialManagerDispatcher::searchWithAllProtocols()
     searchNextProtocol();
 }
 
-void SerialManagerDispatcher::searchNextProtocol()
+void SerialProtocolDispatcher::searchNextProtocol()
 {
     if (m_pendingProtocols.isEmpty()) {
         m_isSearching = false;
@@ -91,7 +91,7 @@ void SerialManagerDispatcher::searchNextProtocol()
     });
 }
 
-void SerialManagerDispatcher::connectToDevice()
+void SerialProtocolDispatcher::connectToDevice()
 {
     if (m_activeProtocol.isEmpty())
         searchWithAllProtocols();
@@ -101,14 +101,14 @@ void SerialManagerDispatcher::connectToDevice()
         }, Qt::QueuedConnection);
 }
 
-void SerialManagerDispatcher::closeActivePort()
+void SerialProtocolDispatcher::closeActivePort()
 {
     QMetaObject::invokeMethod(m_manager, [this]() {
         m_manager->closeSerialPort();
     }, Qt::QueuedConnection);
 }
 
-void SerialManagerDispatcher::downloadData()
+void SerialProtocolDispatcher::downloadData()
 {
     if (!m_manager->isConnected()) {
         connectToDevice();
@@ -119,18 +119,18 @@ void SerialManagerDispatcher::downloadData()
     }, Qt::QueuedConnection);
 }
 
-void SerialManagerDispatcher::onDeviceFound(const QString &deviceType)
+void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType)
 {
     m_isSearching = false;
     emit deviceFound(deviceType);
 }
 
-void SerialManagerDispatcher::onConnected()
+void SerialProtocolDispatcher::onConnected()
 {
     emit connected();
 }
 
-void SerialManagerDispatcher::onFailedToConnect()
+void SerialProtocolDispatcher::onFailedToConnect()
 {
     if (m_isSearching)
         searchNextProtocol();
@@ -138,33 +138,33 @@ void SerialManagerDispatcher::onFailedToConnect()
         emit failedToConnect();
 }
 
-void SerialManagerDispatcher::connectManagerSignals()
+void SerialProtocolDispatcher::connectManagerSignals()
 {
     connect(m_manager, &SerialManager::serialNumberReadFinished,
-            this, &SerialManagerDispatcher::serialNumberReadFinished,
+            this, &SerialProtocolDispatcher::serialNumberReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::firmwareVersionReadFinished,
-            this, &SerialManagerDispatcher::firmwareVersionReadFinished,
+            this, &SerialProtocolDispatcher::firmwareVersionReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::controlRangeReadFinished,
-            this, &SerialManagerDispatcher::controlRangeReadFinished,
+            this, &SerialProtocolDispatcher::controlRangeReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::logDataReady,
-            this, &SerialManagerDispatcher::logDataReady,
+            this, &SerialProtocolDispatcher::logDataReady,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::logsReadFinished,
-            this, &SerialManagerDispatcher::logsReadFinished,
+            this, &SerialProtocolDispatcher::logsReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::timezoneReadFinished,
-            this, &SerialManagerDispatcher::timezoneReadFinished,
+            this, &SerialProtocolDispatcher::timezoneReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::inspectionsReadFinished,
-            this, &SerialManagerDispatcher::inspectionsReadFinished,
+            this, &SerialProtocolDispatcher::inspectionsReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::startDelayReadFinished,
-            this, &SerialManagerDispatcher::startDelayReadFinished,
+            this, &SerialProtocolDispatcher::startDelayReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::intervalReadFinished,
-            this, &SerialManagerDispatcher::intervalReadFinished,
+            this, &SerialProtocolDispatcher::intervalReadFinished,
             Qt::QueuedConnection);
 }

@@ -22,20 +22,18 @@ QByteArray Protocol1xx::buildCommand(uint8_t command, uint8_t data1, uint8_t dat
 
 bool Protocol1xx::isValidHandshakeResponse(const QByteArray &response) const
 {
-    if (response.size() < 2) return false;
-    QString deviceName;
-    for (char c : response) {
-        deviceName += c;
-    }
-    return deviceName == "1xx" || deviceName == "2xx";
+    if (response.size() < 3) return false;
+
+    QByteArray deviceName = response.left(3);
+    return (response.size() >= 3 &&
+            static_cast<uint8_t>(response[0]) == 1 &&
+            static_cast<uint8_t>(response[0]) == 0 &&
+            static_cast<uint8_t>(response[1]) == 2);
 }
 
 QString Protocol1xx::parseDeviceType(const QByteArray &response) const
 {
-    if (response.size() >= 1) {
-        if (response[0] == '1') return "1xx";
-        if (response[0] == '2') return "2xx";
-    }
+    Q_UNUSED(response)
     return "1xx";
 }
 

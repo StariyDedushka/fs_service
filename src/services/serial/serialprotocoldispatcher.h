@@ -1,6 +1,6 @@
 // serialmanagerdispatcher.h
-#ifndef SERIALMANAGERDISPATCHER_H
-#define SERIALMANAGERDISPATCHER_H
+#ifndef SERIALPROTOCOLDISPATCHER_H
+#define SERIALPROTOCOLDISPATCHER_H
 
 #include <QObject>
 #include <QtQml/QtQml>
@@ -14,7 +14,7 @@
 
 class UnifiedInfoStorage;
 
-class SerialManagerDispatcher : public QObject
+class SerialProtocolDispatcher : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QStringList availableProtocols READ availableProtocols NOTIFY availableProtocolsChanged)
@@ -26,10 +26,10 @@ class SerialManagerDispatcher : public QObject
 public:
     // Менеджер создаётся и владеется в ApplicationContext,
     // диспетчер получает только указатель
-    explicit SerialManagerDispatcher(SerialManager *manager,
+    explicit SerialProtocolDispatcher(SerialManager *manager,
                                      UnifiedInfoStorage *storage,
                                      QObject *parent = nullptr);
-    ~SerialManagerDispatcher() = default;
+    ~SerialProtocolDispatcher() = default;
 
     QStringList availableProtocols() const { return m_protocolTypes; }
     QString activeProtocol() const { return m_activeProtocol; }
@@ -85,4 +85,4 @@ private:
     bool m_isSearching = false;
 };
 
-#endif // SERIALMANAGERDISPATCHER_H
+#endif // SERIALPROTOCOLDISPATCHER_H

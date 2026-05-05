@@ -30,18 +30,17 @@ bool Protocol2xx::isValidHandshakeResponse(const QByteArray &response) const
     if (response.size() < 3) return false;
 
     QByteArray deviceName = response.left(3);
-    return (deviceName == "2xx");
+    return response.left(3) == "212";
+        // return (response.size() >= 3 &&
+        //     static_cast<uint8_t>(response[0]) == 2 &&
+        //     static_cast<uint8_t>(response[1]) == 1 &&
+        //     static_cast<uint8_t>(response[2]) == 2);
 }
 
 QString Protocol2xx::parseDeviceType(const QByteArray &response) const
 {
-    if (response.size() >= 3) {
-        QByteArray deviceName = response.left(3);
-        if (deviceName == "2xx") {
-            return QString::fromUtf8(deviceName);
-        }
-    }
-    return QStringLiteral("2xx");
+    Q_UNUSED(response)
+    return "212";
 }
 
 QByteArray Protocol2xx::encodeDateTime(const QDateTime &dateTime) const

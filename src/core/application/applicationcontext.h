@@ -12,6 +12,7 @@
 #include "serialmanager.h"
 #include "protocol1xx.h"
 #include "protocolsi3k.h"
+#include "protocol2xx.h"
 #include "abstractexporttable.h"
 #include "exportdispatcher.h"
 #include "unifiedinfostorage.h"
@@ -26,7 +27,7 @@
 
 class Logger;
 class TableModelIntervals;
-class SerialManagerDispatcher;
+class SerialProtocolDispatcher;
 class DataBridge;
 class DaemonCore;
 class ExporterSignalProxy;
@@ -58,7 +59,7 @@ private:
     std::unique_ptr<UnifiedInfoStorage> m_unifiedStorage;
 
     // Диспетчеры
-    std::unique_ptr<SerialManagerDispatcher> m_serialDispatcher;
+    std::unique_ptr<SerialProtocolDispatcher> m_serialDispatcher;
     std::unique_ptr<ExportDispatcher> m_exportDispatcher;
     std::unique_ptr<PdfExporterDispatcher> m_pdfExportDispatcher;
 

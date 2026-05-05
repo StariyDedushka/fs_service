@@ -1,13 +1,13 @@
 // deviceinfodispatcher.cpp
 #include "deviceinfodispatcher.h"
 
-DeviceInfoDispatcher::DeviceInfoDispatcher(SerialManagerDispatcher* factory, QObject* parent)
+DeviceInfoDispatcher::DeviceInfoDispatcher(SerialProtocolDispatcher* factory, QObject* parent)
     : QObject(parent)
     , m_factory(factory)
 {
     if (m_factory) {
         // Используем новый сигнал activeProtocolChanged
-        connect(m_factory, &SerialManagerDispatcher::activeProtocolChanged,
+        connect(m_factory, &SerialProtocolDispatcher::activeProtocolChanged,
                 this, &DeviceInfoDispatcher::onActiveProtocolChanged);
     }
 }

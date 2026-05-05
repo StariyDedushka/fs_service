@@ -3,14 +3,14 @@
 
 #include <QObject>
 #include <QTimer>
-#include "serialmanagerdispatcher.h"
+#include "serialprotocoldispatcher.h"
 
 class DaemonCore : public QObject {
     Q_OBJECT
 public:
-    DaemonCore(SerialManagerDispatcher *factory, QObject *parent = nullptr);
+    DaemonCore(SerialProtocolDispatcher *factory, QObject *parent = nullptr);
     QTimer scanTimer;
-    SerialManagerDispatcher *factory;
+    SerialProtocolDispatcher *factory;
 
 public slots:
     void scanForDevices();

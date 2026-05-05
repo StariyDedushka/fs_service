@@ -4,7 +4,7 @@
 // #include "applicationconfiguration.h"
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
-#include "serialmanagerdispatcher.h"
+#include "serialprotocoldispatcher.h"
 #include "exportersignalproxy.h"
 #include "daemoncore.h"
 
@@ -53,7 +53,7 @@ void ApplicationContext::initSerialManager()
     m_serialManager.reset(manager);
 
     // Создаём диспетчер (в главном потоке)
-    m_serialDispatcher = std::make_unique<SerialManagerDispatcher>(
+    m_serialDispatcher = std::make_unique<SerialProtocolDispatcher>(
         m_serialManager.get(), m_unifiedStorage.get());
 
     // Запускаем поток
@@ -102,6 +102,12 @@ void ApplicationContext::registerProtocols()
         return protocol;
     });
 
+    m_serialDispatcher->registerProtocolFactory("2xx", [this]() {
+        auto protocol = std::make_unique<Protocol2xx>();
+        protocol->setParent(m_serialManager.get());
+        return protocol;
+    });
+
     m_serialDispatcher->setActiveProtocol("si3k");
 }
 
@@ -127,11 +133,11 @@ void ApplicationContext::initConnections()
 {
 
     // === Соединения для данных от устройства ===
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::controlRangeReadFinished,
+    connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::controlRangeReadFinished,
             m_dataBridge.get(), &DataBridge::onControlRangeReady, Qt::QueuedConnection);
 
     // Логи идут в хранилище
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::logDataReady,
+    connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::logDataReady,
             m_unifiedStorage.get(), &UnifiedInfoStorage::setLogData);
 
     // === Соединения хранилища с UI ===
@@ -142,7 +148,7 @@ void ApplicationContext::initConnections()
 
     // === Смена активного протокола ===
     // applicationcontext.cpp - в initConnections() добавить
-    connect(m_serialDispatcher.get(), &SerialManagerDispatcher::deviceFound,
+    connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::deviceFound,
             this, [this](const QString& type) {
                 // Убеждаемся, что активный протокол соответствует найденному устройству
                 if (m_serialDispatcher->activeProtocol() != type) {

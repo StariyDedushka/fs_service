@@ -156,7 +156,7 @@ QByteArray SerialManager::requestData(const QByteArray &command,
         Logger::logWarning("Bytes written timeout");
     }
 
-    QThread::msleep(20);
+    QThread::msleep(40);
 
     QByteArray result;
     QDeadlineTimer deadline(globalTimeoutMs);

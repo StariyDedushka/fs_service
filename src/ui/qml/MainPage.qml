@@ -230,7 +230,7 @@ Item {
                     }
 
                     onClicked: {
-                        SerialDispatcher.connectToDevice()
+                        SerialDispatcher.searchWithAllProtocols()
                     }
                     Connections {
                         target: SerialDispatcher
