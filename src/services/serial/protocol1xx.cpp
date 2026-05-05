@@ -27,8 +27,8 @@ bool Protocol1xx::isValidHandshakeResponse(const QByteArray &response) const
     QByteArray deviceName = response.left(3);
     return (response.size() >= 3 &&
             static_cast<uint8_t>(response[0]) == 1 &&
-            static_cast<uint8_t>(response[0]) == 0 &&
-            static_cast<uint8_t>(response[1]) == 2);
+            static_cast<uint8_t>(response[1]) == 0 &&
+            static_cast<uint8_t>(response[2]) == 2);
 }
 
 QString Protocol1xx::parseDeviceType(const QByteArray &response) const

@@ -583,6 +583,7 @@ void SerialManager::updateAllData()
     if (!m_serialPort->isOpen()) return;
 
     readTimezone();
+    readDateTimeFromDevice();
     readMeasureInterval();
     readStartDelay();
     readControlRanges();

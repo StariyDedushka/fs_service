@@ -76,6 +76,20 @@ Item {
                 }
                 }
                 DisplayField {
+                id: timeDisplay
+                labelText: qsTr("Время")
+                labelWidth: 160
+                height: 40
+                width: 250
+                contentsText: ""
+                Connections {
+                    target: DeviceInfo
+                    function onDateTimeChanged() {
+                    timeDisplay.contentsText = DeviceInfo.getDateTime()
+                    }
+                }
+                }
+                DisplayField {
                 id: delayDisplay
                 labelText: qsTr("Задержка, мин.")
                 labelWidth: 160
