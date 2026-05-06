@@ -1,12 +1,12 @@
 
-#include "pdfexporter1xx.h"
+#include "pdfexporter102.h"
 
-PdfExporter1xx::PdfExporter1xx(UnifiedInfoStorage *storage)
+PdfExporter102::PdfExporter102(UnifiedInfoStorage *storage)
     : m_storage(storage) {
 
 }
 
-void PdfExporter1xx::createPdf()
+void PdfExporter102::createPdf()
 {
     QPdfWriter writer(m_filePath);
     writer.setPageSize(QPageSize(QPageSize::A4));
@@ -45,7 +45,7 @@ void PdfExporter1xx::createPdf()
     painter.end();
 }
 
-QString PdfExporter1xx::createHeader() {
+QString PdfExporter102::createHeader() {
     QString text = "Изделие %1\tОрганизация\nМесторасположение изделия\t%2\n"
                    "%3\tОтветственное лицо\n%4\n"
                    "Серийный номер\t_______________\n"

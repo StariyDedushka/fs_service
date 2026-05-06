@@ -6,8 +6,10 @@
 namespace Data {
      struct LogPoint {
         quint64 timestamp;
-        float tempC;
-        float humidity;
+        float tempCIn;
+        float humidityIn;
+        float tempCOut;
+        float humidityOut;
         quint8 amount;
         bool tooCold;
         bool tooHot;

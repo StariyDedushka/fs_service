@@ -2,26 +2,27 @@ add_library(reports STATIC
     abstractpdfexporter.h
     pdfexportersi3k.cpp
     pdfexportersi3k.h
-    pdfexporter1xx.cpp
-    pdfexporter1xx.h
-    pdfexporter2xx.cpp
-    pdfexporter2xx.h
+    pdfexporter102.cpp
+    pdfexporter102.h
+    pdfexporter212.cpp
+    pdfexporter212.h
     pdfexporterdispatcher.cpp
     pdfexporterdispatcher.h
     databridge.h
     databridge.cpp
     abstractexporttable.h
-    exporttable1xx.cpp
-    exporttable1xx.h
-    exporttable2xx.cpp
-    exporttable2xx.h
+    exporttable102.cpp
+    exporttable102.h
+    exporttable212.cpp
+    exporttable212.h
     exporttablesi3k.cpp
     exporttablesi3k.h
     exportdispatcher.cpp
     exportdispatcher.h
-
     exportersignalproxy.h
 )
+
+
 add_subdirectory(${CMAKE_SOURCE_DIR}/include/QXlsx-1.5.0/QXlsx
                  ${CMAKE_BINARY_DIR}/QXlsx)
 

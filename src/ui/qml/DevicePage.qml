@@ -166,9 +166,9 @@ Item {
                         if(DeviceInfo) {
                             if(slider.device === "si3k")
                                 return [2, 8, 15, 25, 30]
-                            else if(slider.device === "1xx")
+                            else if(slider.device === "102")
                                 return [1, 2]
-                            else if(slider.device === "2xx")
+                            else if(slider.device === "212")
                                 return [2, 8, 15, 25, 30]
                             else return [-1, 0]
                         } else {

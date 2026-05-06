@@ -9,7 +9,7 @@ DataBridge::DataBridge(QObject *parent)
 {
     m_valueRanges = QVariantMap{
         {"temperature", QVariantMap{{"lower", -5}, {"upper", 30}}},
-        {"humidity", QVariantMap{{"lower", 0}, {"upper", 100}}}
+        {"humidityIn", QVariantMap{{"lower", 0}, {"upper", 100}}}
     };
 }
 
@@ -23,16 +23,16 @@ QVariantMap DataBridge::buildChartData(const QVector<Data::LogPoint>& data)
     for (const auto& point : data) {
         labels.append(QDateTime::fromSecsSinceEpoch(point.timestamp)
                           .toString("dd.MM.yyyy hh:mm"));
-        values.append(point.tempC);
-        temperatures.append(point.tempC);
-        humidities.append(point.humidity);
+        values.append(point.tempCIn);
+        temperatures.append(point.tempCIn);
+        humidities.append(point.humidityIn);
     }
 
     QVariantMap result;
     result["labels"] = labels;
     result["values"] = values;
     result["temperature"] = temperatures;
-    result["humidity"] = humidities;
+    result["humidityIn"] = humidities;
 
     return result;
 }
@@ -41,16 +41,16 @@ void DataBridge::updateValueRanges(const QVector<Data::LogPoint>& data)
 {
     if (data.isEmpty()) return;
 
-    double minTemp = data.first().tempC;
-    double maxTemp = data.first().tempC;
-    double minHum = data.first().humidity;
-    double maxHum = data.first().humidity;
+    double minTemp = data.first().tempCIn;
+    double maxTemp = data.first().tempCIn;
+    double minHum = data.first().humidityIn;
+    double maxHum = data.first().humidityIn;
 
     for (const auto& point : data) {
-        minTemp = qMin(minTemp, point.tempC);
-        maxTemp = qMax(maxTemp, point.tempC);
-        minHum = qMin(minHum, point.humidity);
-        maxHum = qMax(maxHum, point.humidity);
+        minTemp = qMin(minTemp, point.tempCIn);
+        maxTemp = qMax(maxTemp, point.tempCIn);
+        minHum = qMin(minHum, point.humidityIn);
+        maxHum = qMax(maxHum, point.humidityIn);
     }
 
     double tempRange = qMax(maxTemp - minTemp, 5.0);
@@ -60,7 +60,7 @@ void DataBridge::updateValueRanges(const QVector<Data::LogPoint>& data)
     };
 
     double humRange = qMax(maxHum - minHum, 10.0);
-    m_valueRanges["humidity"] = QVariantMap{
+    m_valueRanges["humidityIn"] = QVariantMap{
         {"lower", qMax(0.0, minHum - humRange * 0.1)},
         {"upper", qMin(100.0, maxHum + humRange * 0.1)}
     };

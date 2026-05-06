@@ -100,7 +100,7 @@ void ExportTableSi3k::generateTable() {
                    QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 2,
-                   QString::number(entry.tempC, 'f', 1),
+                   QString::number(entry.tempCIn, 'f', 1),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 3,
                    entry.tooCold || entry.tooHot ? "Да" : "Нет",

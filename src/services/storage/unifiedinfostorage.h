@@ -60,9 +60,9 @@ public:
     QString getResponsible() const { return m_responsible; }
     QString getCompany() const { return m_companyName; }
 
-    // Специфичные для 1xx методы (для обратной совместимости с InfoStorage1xx)
+    // Специфичные для 102 методы (для обратной совместимости с InfoStorage102)
     float getTemperature() const { return m_temperature; }
-    float getHumid() const { return m_humidity; }
+    float getHumid() const { return m_humidityIn; }
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
     uint8_t getRangeValue() const { return m_rangeValue; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
@@ -73,7 +73,7 @@ public:
     void setControlFlag(int index, bool value);
     bool isInnerSensor() const { return m_isInnerSensor; }
 
-    // ==================== CONTROL RANGES 8 (для 2xx) ====================
+    // ==================== CONTROL RANGES 8 (для 212) ====================
     void setInnerTempRange(int lower, int upper);
     int getInnerTempLower() const;
     int getInnerTempUpper() const;
@@ -116,7 +116,7 @@ public:
     Q_INVOKABLE void setCompany(const QString& company);
     void setTimezone(int shift);
 
-    // Специфичные для 1xx сеттеры
+    // Специфичные для 102 сеттеры
     void setDeviceInfo(const QByteArray& info);
     void setVolumeLevel(uint8_t level);
     void setBlockSizeValue(uint32_t size);
@@ -201,7 +201,7 @@ private:
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
 
     float m_temperature = 0.0f;
-    float m_humidity = 0.0f;
+    float m_humidityIn = 0.0f;
     uint8_t m_volumeLevel = 0;
     uint8_t m_rangeValue = 0;
     uint32_t m_blockSizeValue = 0;

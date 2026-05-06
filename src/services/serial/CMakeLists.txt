@@ -2,12 +2,12 @@ add_library(serial STATIC
     abstractserialprotocol.h
     serialprotocoldispatcher.cpp
     serialprotocoldispatcher.h
-    protocol1xx.cpp
-    protocol1xx.h
+    protocol102.cpp
+    protocol102.h
     protocolsi3k.cpp
     protocolsi3k.h
-    protocol2xx.cpp
-    protocol2xx.h
+    protocol212.cpp
+    protocol212.h
     serialmanager.cpp
     serialmanager.h
 )

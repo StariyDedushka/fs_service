@@ -239,7 +239,7 @@ void SerialManager::writeControlRange()
             Logger::logInfo(QString("Writing control range: %1 - %2").arg(lower).arg(upper));
             sendCommands(commands);
         }
-        else if (m_protocol->type() == "2xx") {
+        else if (m_protocol->type() == "212") {
             QByteArray commands = m_protocol->buildControlRanges8Commands(
                 m_storage->getInnerTempLower(),
                 m_storage->getInnerTempUpper(),
@@ -250,7 +250,7 @@ void SerialManager::writeControlRange()
                 m_storage->getOuterHumidLower(),
                 m_storage->getOuterHumidUpper()
                 );
-            Logger::logInfo(QString("Writing 8 control ranges for 2xx device"));
+            Logger::logInfo(QString("Writing 8 control ranges for 212 device"));
             sendCommands(commands);
         }
     }
@@ -353,8 +353,8 @@ void SerialManager::readControlRanges()
 
         Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
     }
-    else if (m_protocol->type() == "1xx") {
-        // 1xx: парсим флаги отдельно для температуры и влажности
+    else if (m_protocol->type() == "102") {
+        // 102: парсим флаги отдельно для температуры и влажности
 
         // Диапазон температуры
         auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
@@ -366,20 +366,20 @@ void SerialManager::readControlRanges()
         m_storage->setControlRange(Sensors::HumidityOut, humidLower, humidUpper);
         emit controlRangeReadFinished(Sensors::HumidityOut, humidLower, humidUpper);
 
-        Logger::logInfo(QString("1xx control ranges - Temp: %1..%2, Humidity: %3..%4")
+        Logger::logInfo(QString("102 control ranges - Temp: %1..%2, Humidity: %3..%4")
                             .arg(tempLower).arg(tempUpper)
                             .arg(humidLower).arg(humidUpper));
     }
-    else if (m_protocol->type() == "2xx") {
-        // 2xx: 4 диапазона (внутренняя/внешняя температура, внутренняя/внешняя влажность)
+    else if (m_protocol->type() == "212") {
+        // 212: 4 диапазона (внутренняя/внешняя температура, внутренняя/внешняя влажность)
 
         auto [inTempLower, inTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
         m_storage->setControlRange(Sensors::TemperatureIn, inTempLower, inTempUpper);
         emit controlRangeReadFinished(Sensors::TemperatureIn, inTempLower, inTempUpper);
 
-        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-        m_storage->setControlRange(Sensors::TemperatureIn, outTempLower, outTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, outTempLower, outTempUpper);
+        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
+        m_storage->setControlRange(Sensors::TemperatureOut, outTempLower, outTempUpper);
+        emit controlRangeReadFinished(Sensors::TemperatureOut, outTempLower, outTempUpper);
 
         auto [inHumidLower, inHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityIn, buf);
         m_storage->setControlRange(Sensors::HumidityIn, inHumidLower, inHumidUpper);
@@ -389,7 +389,7 @@ void SerialManager::readControlRanges()
         m_storage->setControlRange(Sensors::HumidityOut, outHumidLower, outHumidUpper);
         emit controlRangeReadFinished(Sensors::HumidityOut, outHumidLower, outHumidUpper);
 
-        Logger::logInfo(QString("2xx control ranges - InTemp: %1..%2, OutTemp: %3..%4, InHum: %5..%6, OutHum: %7..%8")
+        Logger::logInfo(QString("212 control ranges - InTemp: %1..%2, OutTemp: %3..%4, InHum: %5..%6, OutHum: %7..%8")
                             .arg(inTempLower).arg(inTempUpper)
                             .arg(outTempLower).arg(outTempUpper)
                             .arg(inHumidLower).arg(inHumidUpper)
@@ -462,6 +462,10 @@ void SerialManager::readMeasureInterval()
 
     QByteArray command = m_protocol->buildReadEepromCommand(m_protocol->getMeasureIntervalEeprom());
     QByteArray response = requestData(command, 100, 2000);
+    if(m_protocol->type() == "212") {
+        m_storage->setMeasureInterval(1);
+        return;
+    }
 
     if (!response.isEmpty()) {
         int interval = static_cast<uint8_t>(response[0]);
@@ -556,14 +560,15 @@ void SerialManager::readLogs()
 
     QByteArray response = requestData(
         m_protocol->buildReadLogsCommand(), 100, 30000);
-    response.append(';');
+    // including the log start timestamp into the received raw data, parsing it later with the logs
+    // response.append(';');
 
-    const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
-    for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
-        QByteArray r = requestData(
-            m_protocol->buildReadEepromCommand(tsBase + i), 70, 2000);
-        response.append(r.isEmpty() ? QByteArray(1, 0) : r);
-    }
+    // const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
+    // for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
+    //     QByteArray r = requestData(
+    //         m_protocol->buildReadLogTimestampCommand(tsBase + i), 70, 2000);
+    //     response.append(r.isEmpty() ? QByteArray(1, 0) : r);
+    // }
 
     if (!response.isEmpty()) {
         dumpLogsRaw(response);

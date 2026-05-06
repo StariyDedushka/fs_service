@@ -1,17 +1,17 @@
-#ifndef PROTOCOL1XX_H
-#define PROTOCOL1XX_H
+#ifndef PROTOCOL212_H
+#define PROTOCOL212_H
 
 #include "abstractserialprotocol.h"
 
-class Protocol1xx : public AbstractSerialProtocol
+class Protocol212 : public AbstractSerialProtocol
 {
     Q_OBJECT
 
 public:
-    explicit Protocol1xx(QObject *parent = nullptr);
-    ~Protocol1xx() override = default;
+    explicit Protocol212(QObject *parent = nullptr);
+    ~Protocol212() override = default;
 
-    // AbstractSerialProtocol interface
+    // Базовые команды
     QByteArray buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const override;
 
     // Handshake
@@ -26,8 +26,9 @@ public:
     uint8_t getReadDateTimeCommand() const override { return 0x3E; }
     uint8_t getApplyDateTimeCommand() const override { return 0x00; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
-    uint8_t getLogTimestampEepromStart() const override { return EEPROM_SN_SHIFT; }
+    uint8_t getLogTimestampEepromStart() const override { return 0x00; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
+    QByteArray buildReadLogTimestampCommand(uint8_t address) const override;
 
     // EEPROM
     uint8_t getReadEepromCommand() const override { return 0x07; }
@@ -45,8 +46,6 @@ public:
     uint32_t parseLogSize(const QByteArray &data) const override;
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
-    // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
-
     // Инспекции
     uint8_t getReadInspectionsCommand() const override { return 0x3B; }
     uint8_t getReadInspectionsSizeCommand() const override { return 0x3A; }
@@ -54,13 +53,13 @@ public:
     QByteArray buildReadInspectionsSizeCommand() const override;
     int parseInspectionsSize(const QByteArray &data) const override;
 
-    // Firmware
+    // Прошивка
     uint8_t getReadFirmwareCommand() const override { return 0x3D; }
     uint8_t getFirmwareEepromStart() const override { return 0x00; }
     uint8_t getFirmwareEepromLength() const override { return 1; }
     QString parseFirmwareVersion(const QByteArray &data) const override;
 
-    // Serial Number
+    // Серийный номер
     uint8_t getReadSerialNumberCommand() const override { return 0x15; }
     uint8_t getSerialNumberEepromStart() const override { return 0x00; }
     uint8_t getSerialNumberEepromLength() const override { return 1; }
@@ -73,32 +72,36 @@ public:
     int parseTimezone(const QByteArray &data) const override;
     QByteArray encodeTimezone(int timezone) const override;
 
-    // Control Range
-    uint8_t getControlRangeEepromStart() const override { return 0x18; }
-    uint8_t getControlRangeEepromLength() const override { return 1; }
+    // Control Range (для 212 - 8 байт)
+    uint8_t getControlRangeEepromStart() const override { return 0x44; }
+    uint8_t getControlRangeEepromLength() const override { return 8; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
-    QByteArray buildControlRangeCommands(int lower, int upper) const override;
 
-    // ==================== CONTROL FLAGS ====================
+    // CONTROL FLAGS (заглушка)
     uint8_t getControlFlagsEeprom() const override;
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
 
-    // ==================== CONTROL RANGES 8 (заглушка для 1xx) ====================
+    // CONTROL RANGE (для si3k - заглушка)
+    QByteArray buildControlRangeCommands(int lower, int upper) const override;
+
+    // CONTROL RANGES 8 (для 212)
     QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                            int outTempLower, int outTempUpper,
                                            int inHumidLower, int inHumidUpper,
                                            int outHumidLower, int outHumidUpper) const override;
+
     void parseControlRanges8(const QByteArray &data,
                              int &inTempLower, int &inTempUpper,
                              int &outTempLower, int &outTempUpper,
                              int &inHumidLower, int &inHumidUpper,
                              int &outHumidLower, int &outHumidUpper) const override;
 
-    // ==================== ТИП ПОДДЕРЖКИ ====================
-    bool supportsControlFlags() const override;
-    bool supportsControlRanges() const override;
+    // SENSOR SELECT (заглушка)
+    // uint8_t getSensorSelectEeprom() const override;
+    // bool parseSensorSelect(const QByteArray &data) const override;
+    // QByteArray buildSetSensorSelectCommand(bool useInner) const override;
 
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
@@ -108,13 +111,15 @@ public:
     uint8_t getReadTempHumidCommand() const override { return 0x14; }
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
-    QString type() const override { return QStringLiteral("1xx"); }
+    // Тип протокола
+    QString type() const override { return QStringLiteral("212"); }
+
+    // Тип поддержки
+    bool supportsControlFlags() const override;
+    bool supportsControlRanges() const override;
 
 private:
-    void controlSettings(const QByteArray& data, bool* settings);
-    void resetSpeed();
-    void setHighBaudRate();
-    std::array<bool, 9> createButtonsMaskByte();
+    uint8_t calculateChecksum(uint8_t cmd, uint8_t data1, uint8_t data2) const;
 };
 
-#endif // PROTOCOL1XX_H
+#endif // PROTOCOL212_H

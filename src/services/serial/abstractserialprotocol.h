@@ -43,6 +43,7 @@ public:
     virtual QByteArray buildSetDateTimeCommands(const QDateTime &dt) const = 0;
     virtual uint8_t getLogTimestampEepromStart() const = 0;
     virtual uint8_t getLogTimestampEepromLength() const = 0;
+    virtual QByteArray buildReadLogTimestampCommand(uint8_t address) const = 0;
 
     // EEPROM
     virtual uint8_t getReadEepromCommand() const = 0;
@@ -94,20 +95,19 @@ public:
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
     virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
-    // virtual std::pair<int, int> parseControlRangeHumidity(const QByteArray &data) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
     virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                                    int outTempLower, int outTempUpper,
                                                    int inHumidLower, int inHumidUpper,
                                                    int outHumidLower, int outHumidUpper) const = 0;
 
-    // ==================== CONTROL RANGES 8 (для 2xx) ====================
+    // ==================== CONTROL RANGES 8 (для 212) ====================
     virtual void parseControlRanges8(const QByteArray &data,
                              int &inTempLower, int &inTempUpper,
                              int &outTempLower, int &outTempUpper,
                              int &inHumidLower, int &inHumidUpper,
                              int &outHumidLower, int &outHumidUpper) const = 0;
-    // ==================== CONTROL FLAGS (для 1xx) ====================
+    // ==================== CONTROL FLAGS (для 102) ====================
     virtual uint8_t getControlFlagsEeprom() const = 0;
     virtual uint8_t getControlFlagsEepromLength() const = 0;
     virtual uint8_t parseControlFlags(const QByteArray &data) const = 0;
@@ -129,6 +129,18 @@ public:
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {
         return command + data1 + data2;
+    }
+
+    uint16_t selectBits(const QByteArray& data, uint8_t& startBit, uint8_t length, uint32_t iter) {
+      uint16_t value = 0;
+      for(int i = 0; i < length; ++i){
+          uint32_t byteIndex = (startBit + i) / 8 + iter;
+          uint8_t bitIndex = 7 - ((startBit + i) % 8);
+          value <<= 1;
+          value|=data[byteIndex]>>bitIndex & 0x01;
+        }
+      startBit += length;
+  return value;
     }
 };
 

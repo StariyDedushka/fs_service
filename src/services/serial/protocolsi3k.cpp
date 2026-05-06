@@ -93,6 +93,10 @@ QByteArray ProtocolSi3k::buildReadLogsCommand() const
     return buildCommand(getReadLogsCommand(), 0, 0);
 }
 
+QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t address) const  {
+    return buildCommand(getLogTimestampEepromStart(), 0, 0);
+}
+
 QByteArray ProtocolSi3k::buildReadLogSizeCommand() const
 {
     return buildCommand(getReadLogSizeCommand(), 0, 0);
@@ -130,18 +134,16 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
         tempDeci = qint16(tbits);
     }
 
-    float tempC = tempDeci / 10.0f;
+    float tempCIn = tempDeci / 10.0f;
 
-    // ВАЖНО: Коррекция артефактов (как в Pascal)
-    if (tempC > 100.0f) {
-        tempC = tempC - 204.8f;  // 2048/10 = 204.8, но в Pascal 202.5?
-        // Проверьте эмпирически какая константа правильная
+    if (tempCIn > 100.0f) {
+        tempCIn = tempCIn - 204.8f;
     }
 
     // Проверка на специальное значение -100.0°C (индикатор ошибки)
     if (tempDeci == -1000) {
         Data::LogPoint p;
-        p.tempC = std::numeric_limits<float>::quiet_NaN();
+        p.tempCIn = std::numeric_limits<float>::quiet_NaN();
         p.amount = amount;
         p.interpolated = interpolated;
         p.invalid = true;
@@ -151,12 +153,12 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
     }
 
     Data::LogPoint p;
-    p.tempC = tempC;
+    p.tempCIn = tempCIn;
     p.amount = amount;
     p.interpolated = interpolated;
     p.invalid = false;
-    p.tooCold = p.tempC < lower;
-    p.tooHot = p.tempC > upper;
+    p.tooCold = p.tempCIn < lower;
+    p.tooHot = p.tempCIn > upper;
 
     return p;
 }
@@ -233,7 +235,7 @@ int ProtocolSi3k::scoreRecords(const QVector<Data::LogPoint>& v)
 {
     int ok = 0;
     for (const auto& p : v) {
-        bool tempOk = (p.tempC > -40.0f && p.tempC < 50.0f);
+        bool tempOk = (p.tempCIn > -40.0f && p.tempCIn < 50.0f);
         bool amtOk = (p.amount <= 15);
         if (tempOk && amtOk) ++ok;
     }

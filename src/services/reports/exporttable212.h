@@ -1,15 +1,15 @@
-#ifndef EXPORTTABLE1XX_H
-#define EXPORTTABLE1XX_H
+#ifndef EXPORTTABLE212_H
+#define EXPORTTABLE212_H
 
 #include "abstractexporttable.h"
 
 
-class ExportTable1xx: public AbstractExportTable
+class ExportTable212: public AbstractExportTable
 {
     Q_OBJECT
 
 public:
-    ExportTable1xx(UnifiedInfoStorage *storage = nullptr);
+    ExportTable212(UnifiedInfoStorage *storage = nullptr);
 
 
 public slots:

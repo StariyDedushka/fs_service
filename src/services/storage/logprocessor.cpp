@@ -5,7 +5,7 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
 {
     QVector<Data::LogPoint> decompressed;
     qint64 currentTime = compressed.first().timestamp;
-    float prevTemp = compressed.first().tempC;
+    float prevTemp = compressed.first().tempCIn;
 
     for (const auto& point : compressed) {
         if (!point.interpolated) {
@@ -21,10 +21,10 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
         } else {
             // Тип 1: линейная интерполяция
             if (point.amount > 0) {
-                float step = (point.tempC - prevTemp) / point.amount;
+                float step = (point.tempCIn - prevTemp) / point.amount;
                 for (int i = 1; i < point.amount; ++i) {
                     Data::LogPoint p = point;
-                    p.tempC = prevTemp + step * i;
+                    p.tempCIn = prevTemp + step * i;
                     p.timestamp = currentTime;
                     p.amount = 1;
                     decompressed.append(p);
@@ -38,7 +38,7 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
             decompressed.append(final);
             currentTime += measureInterval * 60;
         }
-        prevTemp = point.tempC;
+        prevTemp = point.tempCIn;
 
     }
     return decompressed;
@@ -46,8 +46,8 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
 
 void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp) {
     for(auto& point : data) {
-        point.tempC > maxTemp ? point.tooHot = true : point.tooHot = false;
-        point.tempC < minTemp ? point.tooCold = true : point.tooCold = false;
+        point.tempCIn > maxTemp ? point.tooHot = true : point.tooHot = false;
+        point.tempCIn < minTemp ? point.tooCold = true : point.tooCold = false;
     }
 }
 
@@ -63,19 +63,19 @@ void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSiz
 }
 
 float LogProcessor::calculateMinTemperature(const QVector<Data::LogPoint>& data) const {
-    float minTemp = data.first().tempC;
+    float minTemp = data.first().tempCIn;
     for(auto& point : data) {
-        if(point.tempC < minTemp)
-            minTemp = point.tempC;
+        if(point.tempCIn < minTemp)
+            minTemp = point.tempCIn;
     }
     return minTemp;
 }
 
 float LogProcessor::calculateMaxTemperature(const QVector<Data::LogPoint>& data) const {
-    float maxTemp = data.first().tempC;
+    float maxTemp = data.first().tempCIn;
     for(auto& point : data)
-        if(point.tempC > maxTemp)
-            maxTemp = point.tempC;
+        if(point.tempCIn > maxTemp)
+            maxTemp = point.tempCIn;
     return maxTemp;
 }
 
@@ -83,7 +83,7 @@ float LogProcessor::calculateAverageTemperature(const QVector<Data::LogPoint>& d
     float average = 0;
     float sum = 0;
     for(auto& point : data)
-        sum += point.tempC;
+        sum += point.tempCIn;
     average = sum / data.size();
     return average;
 }
@@ -93,7 +93,7 @@ float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogP
     float counter = 0;
     float result = 0;
     for(auto& point : data) {
-        weight = point.amount * point.tempC;
+        weight = point.amount * point.tempCIn;
         counter += point.amount;
         result += weight;
     }

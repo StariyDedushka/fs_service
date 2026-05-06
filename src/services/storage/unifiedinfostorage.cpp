@@ -229,7 +229,7 @@ void UnifiedInfoStorage::setTemperature(float t)
 
 void UnifiedInfoStorage::setHumid(float h)
 {
-    m_humidity = h;
+    m_humidityIn = h;
 }
 
 void UnifiedInfoStorage::setVerificationDate(const QDate& d)
@@ -455,7 +455,7 @@ void UnifiedInfoStorage::setControlFlag(int index, bool value)
 }
 
 
-// ==================== CONTROL RANGES 8 (2xx) ====================
+// ==================== CONTROL RANGES 8 (212) ====================
 void UnifiedInfoStorage::setInnerTempRange(int lower, int upper)
 {
     m_innerTempLower = lower;
@@ -544,7 +544,7 @@ void UnifiedInfoStorage::dumpLogs(const QVector<Data::LogPoint>& data) {
     if(file.open(QIODevice::WriteOnly)) {
         QTextStream stream(&file);
         for(int i = 0; i < data.size() - 1; i++) {
-            stream << data.at(i).tempC << ' '
+            stream << data.at(i).tempCIn << ' '
                    << data.at(i).amount
                    << "tooCold?" << data.at(i).tooCold
                    << "tooHot?" << data.at(i).tooHot << '\n';

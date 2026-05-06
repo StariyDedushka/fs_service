@@ -10,19 +10,19 @@
 #include <QThread>
 
 #include "serialmanager.h"
-#include "protocol1xx.h"
+#include "protocol102.h"
 #include "protocolsi3k.h"
-#include "protocol2xx.h"
+#include "protocol212.h"
 #include "abstractexporttable.h"
 #include "exportdispatcher.h"
 #include "unifiedinfostorage.h"
 #include "databridge.h"
-#include "exporttable1xx.h"
-#include "exporttable2xx.h"
+#include "exporttable102.h"
+#include "exporttable212.h"
 #include "exporttablesi3k.h"
 #include "pdfexportersi3k.h"
-#include "pdfexporter1xx.h"
-#include "pdfexporter2xx.h"
+#include "pdfexporter102.h"
+#include "pdfexporter212.h"
 #include "pdfexporterdispatcher.h"
 
 class Logger;
@@ -64,13 +64,13 @@ private:
     std::unique_ptr<PdfExporterDispatcher> m_pdfExportDispatcher;
 
     // Экспортёры (остаются специфичными для типов устройств)
-    std::unique_ptr<ExportTable1xx> m_exportTable1xx;
-    std::unique_ptr<ExportTable2xx> m_exportTable2xx;
+    std::unique_ptr<ExportTable102> m_exportTable102;
+    std::unique_ptr<ExportTable212> m_exportTable212;
     std::unique_ptr<ExportTableSi3k> m_exportTableSi3k;
 
     std::unique_ptr<PdfExporterSi3k> m_pdfExporterSi3k;
-    std::unique_ptr<PdfExporter1xx> m_pdfExporter1xx;
-    std::unique_ptr<PdfExporter2xx> m_pdfExporter2xx;
+    std::unique_ptr<PdfExporter102> m_pdfExporter102;
+    std::unique_ptr<PdfExporter212> m_pdfExporter212;
 
     // Единый менеджер (один вместо двух)
     std::unique_ptr<SerialManager> m_serialManager;

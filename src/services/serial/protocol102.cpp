@@ -1,12 +1,12 @@
-#include "protocol1xx.h"
+#include "protocol102.h"
 #include "serialmanager.h"
 
-Protocol1xx::Protocol1xx(QObject *parent)
+Protocol102::Protocol102(QObject *parent)
     : AbstractSerialProtocol(parent)
 {
 }
 
-QByteArray Protocol1xx::buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const
+QByteArray Protocol102::buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const
 {
     QByteArray cmd;
     cmd.resize(7);
@@ -20,7 +20,7 @@ QByteArray Protocol1xx::buildCommand(uint8_t command, uint8_t data1, uint8_t dat
     return cmd;
 }
 
-bool Protocol1xx::isValidHandshakeResponse(const QByteArray &response) const
+bool Protocol102::isValidHandshakeResponse(const QByteArray &response) const
 {
     if (response.size() < 3) return false;
 
@@ -31,13 +31,13 @@ bool Protocol1xx::isValidHandshakeResponse(const QByteArray &response) const
             static_cast<uint8_t>(response[2]) == 2);
 }
 
-QString Protocol1xx::parseDeviceType(const QByteArray &response) const
+QString Protocol102::parseDeviceType(const QByteArray &response) const
 {
     Q_UNUSED(response)
-    return "1xx";
+    return "102";
 }
 
-QByteArray Protocol1xx::encodeDateTime(const QDateTime &dateTime) const
+QByteArray Protocol102::encodeDateTime(const QDateTime &dateTime) const
 {
     QByteArray result;
 
@@ -49,7 +49,7 @@ QByteArray Protocol1xx::encodeDateTime(const QDateTime &dateTime) const
     return result;
 }
 
-QDateTime Protocol1xx::decodeDateTime(const QByteArray &data) const
+QDateTime Protocol102::decodeDateTime(const QByteArray &data) const
 {
     if (data.size() < 5) return QDateTime();
     QDateTime dt;
@@ -60,7 +60,7 @@ QDateTime Protocol1xx::decodeDateTime(const QByteArray &data) const
     return dt;
 }
 
-QByteArray Protocol1xx::buildSetDateTimeCommands(const QDateTime &dt) const
+QByteArray Protocol102::buildSetDateTimeCommands(const QDateTime &dt) const
 {
     QByteArray encoded = encodeDateTime(dt);
     QByteArray commands;
@@ -76,42 +76,46 @@ QByteArray Protocol1xx::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
-QByteArray Protocol1xx::buildReadEepromCommand(uint8_t address) const
+QByteArray Protocol102::buildReadEepromCommand(uint8_t address) const
 {
     return buildCommand(getReadEepromCommand(), 0, address);
 }
 
-QByteArray Protocol1xx::buildReadSerialNumberCommand(uint8_t address) {
+QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t address) const  {
+    return buildCommand(getLogTimestampEepromStart(), 0, 0);
+}
+
+QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t address) {
     return buildCommand(getReadSerialNumberCommand(), 0, address);
 }
 
-QByteArray Protocol1xx::buildReadFirmwareCommand(uint8_t address) {
+QByteArray Protocol102::buildReadFirmwareCommand(uint8_t address) {
     return buildCommand(getReadFirmwareCommand(), 0, address);
 }
 
-QByteArray Protocol1xx::buildWriteEepromCommand(uint8_t value, uint8_t address) const
+QByteArray Protocol102::buildWriteEepromCommand(uint8_t value, uint8_t address) const
 {
     return buildCommand(getWriteEepromCommand(), value, address);
 }
 
-QByteArray Protocol1xx::buildReadLogsCommand() const
+QByteArray Protocol102::buildReadLogsCommand() const
 {
     return buildCommand(getReadLogsCommand(), 0, 0);
 }
 
-QByteArray Protocol1xx::buildReadLogSizeCommand() const
+QByteArray Protocol102::buildReadLogSizeCommand() const
 {
     return buildCommand(getReadLogSizeCommand(), 0, 0);
 }
 
-QVector<Data::LogPoint> Protocol1xx::parseLogs(const QByteArray &data, int interval)
+QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int interval)
 {
     QVector<Data::LogPoint> logs;
     Q_UNUSED(data)
     return logs;
 }
 
-uint32_t Protocol1xx::parseLogSize(const QByteArray &data) const
+uint32_t Protocol102::parseLogSize(const QByteArray &data) const
 {
     if (data.size() >= 4) {
         return static_cast<uint8_t>(data[0]) |
@@ -125,23 +129,23 @@ uint32_t Protocol1xx::parseLogSize(const QByteArray &data) const
 
 // ==================== ОСТАЛЬНЫЕ МЕТОДЫ 1XX ====================
 
-QByteArray Protocol1xx::buildReadInspectionsCommand() const
+QByteArray Protocol102::buildReadInspectionsCommand() const
 {
     return buildCommand(getReadInspectionsCommand(), 0, 0);
 }
 
-QByteArray Protocol1xx::buildReadInspectionsSizeCommand() const
+QByteArray Protocol102::buildReadInspectionsSizeCommand() const
 {
     return buildCommand(getReadInspectionsSizeCommand(), 0, 0);
 }
 
-int Protocol1xx::parseInspectionsSize(const QByteArray &data) const
+int Protocol102::parseInspectionsSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
 }
 
-QString Protocol1xx::parseFirmwareVersion(const QByteArray &data) const
+QString Protocol102::parseFirmwareVersion(const QByteArray &data) const
 {
     QString version;
     for (char c : data) {
@@ -150,7 +154,7 @@ QString Protocol1xx::parseFirmwareVersion(const QByteArray &data) const
     return version;
 }
 
-QString Protocol1xx::parseSerialNumber(const QByteArray &data) const
+QString Protocol102::parseSerialNumber(const QByteArray &data) const
 {
     QString sn;
     for (char c : data) {
@@ -160,19 +164,19 @@ QString Protocol1xx::parseSerialNumber(const QByteArray &data) const
 }
 
 
-int Protocol1xx::parseTimezone(const QByteArray &data) const
+int Protocol102::parseTimezone(const QByteArray &data) const
 {
     Q_UNUSED(data)
     return 0;
 }
 
-QByteArray Protocol1xx::encodeTimezone(int timezone) const
+QByteArray Protocol102::encodeTimezone(int timezone) const
 {
     Q_UNUSED(timezone)
     return QByteArray();
 }
 
-std::pair<QDateTime, QDateTime> Protocol1xx::parseLogStartEndTime(const QByteArray& data)
+std::pair<QDateTime, QDateTime> Protocol102::parseLogStartEndTime(const QByteArray& data)
 {
     auto unpackDateTime = [](quint32 pd) -> QDateTime {
         int day   =  pd        & 0x1F;
@@ -202,10 +206,10 @@ std::pair<QDateTime, QDateTime> Protocol1xx::parseLogStartEndTime(const QByteArr
 }
 
 
-std::pair<int, int> Protocol1xx::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
+std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
 {
     if (data.size() < 2) {
-        qWarning() << "Protocol1xx::parseControlRange: not enough data" << data.size();
+        qWarning() << "Protocol102::parseControlRange: not enough data" << data.size();
         return {0, 0};
     }
 
@@ -240,7 +244,7 @@ std::pair<int, int> Protocol1xx::parseControlRange(Sensors::ReadingType type, co
         int lower = (startTemp > 0) ? tempArray[startTemp] : 0;
         int upper = (endTemp > 0) ? tempArray[endTemp] : 0;
 
-        qDebug() << "Protocol1xx::parseControlRange temperature:" << lower << ".." << upper;
+        qDebug() << "Protocol102::parseControlRange temperature:" << lower << ".." << upper;
         return {lower, upper};
     }
     else if (type == Sensors::HumidityOut || type == Sensors::HumidityIn) {
@@ -259,21 +263,21 @@ std::pair<int, int> Protocol1xx::parseControlRange(Sensors::ReadingType type, co
         int lower = (startHumid > 0) ? humidArray[startHumid] : 0;
         int upper = (endHumid > 0) ? humidArray[endHumid] : 0;
 
-        qDebug() << "Protocol1xx::parseControlRange humidity:" << lower << ".." << upper;
+        qDebug() << "Protocol102::parseControlRange humidityIn:" << lower << ".." << upper;
         return {lower, upper};
     }
 
-    qWarning() << "Protocol1xx::parseControlRange: unknown sensor type" << static_cast<int>(type);
+    qWarning() << "Protocol102::parseControlRange: unknown sensor type" << static_cast<int>(type);
     return {0, 0};
 }
 
-QByteArray Protocol1xx::buildControlRangeCommands(int lower, int upper) const
+QByteArray Protocol102::buildControlRangeCommands(int lower, int upper) const
 {
     Q_UNUSED(lower)
     return buildWriteEepromCommand(static_cast<uint8_t>(upper), getControlRangeEepromStart());
 }
 
-void Protocol1xx::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
+void Protocol102::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
 {
     if (data.size() >= 8) {
         uint16_t rawTemp = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)) |
@@ -285,7 +289,7 @@ void Protocol1xx::parseTemperatureHumidity(const QByteArray &data, float &temp, 
     }
 }
 
-void Protocol1xx::parseControlRanges8(const QByteArray &data,
+void Protocol102::parseControlRanges8(const QByteArray &data,
                                       int &inTempLower, int &inTempUpper,
                                       int &outTempLower, int &outTempUpper,
                                       int &inHumidLower, int &inHumidUpper,
@@ -296,40 +300,40 @@ void Protocol1xx::parseControlRanges8(const QByteArray &data,
     Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
     Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
     Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "Protocol1xx::parseControlRanges8: not supported";
+    qWarning() << "Protocol102::parseControlRanges8: not supported";
 }
 
-std::array<bool, 9> Protocol1xx::createButtonsMaskByte() {
+std::array<bool, 9> Protocol102::createButtonsMaskByte() {
 
 }
 // ==================== CONTROL FLAGS ====================
-uint8_t Protocol1xx::getControlFlagsEeprom() const
+uint8_t Protocol102::getControlFlagsEeprom() const
 {
     return 0x18;
 }
 
-uint8_t Protocol1xx::getControlFlagsEepromLength() const
+uint8_t Protocol102::getControlFlagsEepromLength() const
 {
     return 1;
 }
 
-uint8_t Protocol1xx::parseControlFlags(const QByteArray &data) const
+uint8_t Protocol102::parseControlFlags(const QByteArray &data) const
 {
     if (data.isEmpty()) {
-        qWarning() << "Protocol1xx::parseControlFlags: empty data";
+        qWarning() << "Protocol102::parseControlFlags: empty data";
         return 0;
     }
     return static_cast<uint8_t>(data[0]);
 }
 
-QByteArray Protocol1xx::buildSetControlFlagsCommand(uint8_t flags) const
+QByteArray Protocol102::buildSetControlFlagsCommand(uint8_t flags) const
 {
     return buildWriteEepromCommand(flags, getControlFlagsEeprom());
 }
 
 
 // ==================== CONTROL RANGES 8 (заглушка) ====================
-QByteArray Protocol1xx::buildControlRanges8Commands(int inTempLower, int inTempUpper,
+QByteArray Protocol102::buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                                     int outTempLower, int outTempUpper,
                                                     int inHumidLower, int inHumidUpper,
                                                     int outHumidLower, int outHumidUpper) const
@@ -338,17 +342,17 @@ QByteArray Protocol1xx::buildControlRanges8Commands(int inTempLower, int inTempU
     Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
     Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
     Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "Protocol1xx::buildControlRanges8Commands: not supported";
+    qWarning() << "Protocol102::buildControlRanges8Commands: not supported";
     return QByteArray();
 }
 
 // ==================== ТИП ПОДДЕРЖКИ ====================
-bool Protocol1xx::supportsControlFlags() const
+bool Protocol102::supportsControlFlags() const
 {
     return true;
 }
 
-bool Protocol1xx::supportsControlRanges() const
+bool Protocol102::supportsControlRanges() const
 {
     return false;
 }

@@ -28,6 +28,7 @@ public:
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
     uint8_t getLogTimestampEepromStart() const override { return EEPROM_SN_SHIFT + 4; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
+    QByteArray buildReadLogTimestampCommand(uint8_t address) const override;
 
     // EEPROM
     uint8_t getReadEepromCommand() const override { return 7; }

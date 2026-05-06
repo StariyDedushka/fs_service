@@ -21,13 +21,13 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_pdfExportDispatcher = std::make_unique<PdfExporterDispatcher>();
     m_exporterProxy = std::make_unique<ExporterSignalProxy>();
     m_dataBridge = std::make_unique<DataBridge>(this);
-    m_exportTable1xx = std::make_unique<ExportTable1xx>(m_unifiedStorage.get());
-    m_exportTable2xx = std::make_unique<ExportTable2xx>(m_unifiedStorage.get());
+    m_exportTable102 = std::make_unique<ExportTable102>(m_unifiedStorage.get());
+    m_exportTable212 = std::make_unique<ExportTable212>(m_unifiedStorage.get());
     m_exportTableSi3k = std::make_unique<ExportTableSi3k>(m_unifiedStorage.get());
 
     m_pdfExporterSi3k = std::make_unique<PdfExporterSi3k>(m_unifiedStorage.get());
-    m_pdfExporter1xx = std::make_unique<PdfExporter1xx>(m_unifiedStorage.get());
-    m_pdfExporter2xx = std::make_unique<PdfExporter2xx>(m_unifiedStorage.get());
+    m_pdfExporter102 = std::make_unique<PdfExporter102>(m_unifiedStorage.get());
+    m_pdfExporter212 = std::make_unique<PdfExporter212>(m_unifiedStorage.get());
 
     initSerialManager();  // ← асинхронный вызов
     registerExporters();  // ← это можно делать сразу, т.к. exportDispatcher уже есть
@@ -90,8 +90,8 @@ void ApplicationContext::registerProtocols()
 {
     if (!m_serialDispatcher) return;
 
-    m_serialDispatcher->registerProtocolFactory("1xx", [this]() {
-        auto protocol = std::make_unique<Protocol1xx>();
+    m_serialDispatcher->registerProtocolFactory("102", [this]() {
+        auto protocol = std::make_unique<Protocol102>();
         protocol->setParent(m_serialManager.get());  // Важно для правильного parent
         return protocol;
     });
@@ -102,8 +102,8 @@ void ApplicationContext::registerProtocols()
         return protocol;
     });
 
-    m_serialDispatcher->registerProtocolFactory("2xx", [this]() {
-        auto protocol = std::make_unique<Protocol2xx>();
+    m_serialDispatcher->registerProtocolFactory("212", [this]() {
+        auto protocol = std::make_unique<Protocol212>();
         protocol->setParent(m_serialManager.get());
         return protocol;
     });
@@ -116,17 +116,17 @@ void ApplicationContext::registerExporters()
     if (!m_exportDispatcher || !m_pdfExportDispatcher) return;
 
     m_exportDispatcher->registerExporter("si3k", m_exportTableSi3k.get());
-    m_exportDispatcher->registerExporter("1xx", m_exportTable1xx.get());
-    m_exportDispatcher->registerExporter("2xx", m_exportTable2xx.get());
+    m_exportDispatcher->registerExporter("102", m_exportTable102.get());
+    m_exportDispatcher->registerExporter("212", m_exportTable212.get());
 
     m_pdfExportDispatcher->registerExporter("si3k", m_pdfExporterSi3k.get());
-    m_pdfExportDispatcher->registerExporter("1xx", m_pdfExporter1xx.get());
-    m_pdfExportDispatcher->registerExporter("2xx", m_pdfExporter2xx.get());
+    m_pdfExportDispatcher->registerExporter("102", m_pdfExporter102.get());
+    m_pdfExportDispatcher->registerExporter("212", m_pdfExporter212.get());
 }
 
 void ApplicationContext::registerStorage() {
     // if(!m_infoDispatcher) return;
-    // m_infoDispatcher->registerStorage("1xx", m_)
+    // m_infoDispatcher->registerStorage("102", m_)
 }
 
 void ApplicationContext::initConnections()

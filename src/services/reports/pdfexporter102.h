@@ -1,22 +1,21 @@
-
-#ifndef PDFEXPORTER2XX_H
-#define PDFEXPORTER2XX_H
+#ifndef PDFEXPORTER102_H
+#define PDFEXPORTER102_H
 
 
 #include "abstractpdfexporter.h"
 /**
 * @brief The PdfExporter class
 *
-* @details The PdfExporter class is responsible for analyzing temperature and humidity data by calculating the middle values for specific periods of the day.
+* @details The PdfExporter class is responsible for analyzing temperature and humidityIn data by calculating the middle values for specific periods of the day.
 * It aggregates this processed data and generates a detailed PDF journal, providing an insightful summary of daily environmental conditions.
 * This class ensures precise data handling and offers an easy-to-read report format for comprehensive review.
 */
-class PdfExporter2xx : public AbstractPdfExporter
+class PdfExporter102 : public AbstractPdfExporter
 {
   Q_OBJECT
 
 public:
-    explicit PdfExporter2xx(UnifiedInfoStorage *storage);
+    explicit PdfExporter102(UnifiedInfoStorage *storage);
 
 public slots:
     void createPdf() override;
@@ -29,6 +28,7 @@ signals:
 private:
     UnifiedInfoStorage *m_storage;
     QString m_filePath = "report";
+
 };
 
 #endif // PDFEXPORTER_H

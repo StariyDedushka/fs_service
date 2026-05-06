@@ -1,10 +1,10 @@
-#include "exporttable2xx.h"
+#include "exporttable212.h"
 
-ExportTable2xx::ExportTable2xx(UnifiedInfoStorage *storage)
+ExportTable212::ExportTable212(UnifiedInfoStorage *storage)
     : m_storage(storage) {
 }
 
-void ExportTable2xx::generateTable() {
+void ExportTable212::generateTable() {
     QXlsx::Document xlsx;
 
     // --- Форматы ---
@@ -100,7 +100,7 @@ void ExportTable2xx::generateTable() {
                    QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 2,
-                   QString::number(entry.tempC, 'f', 1),
+                   QString::number(entry.tempCIn, 'f', 1),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 3,
                    entry.tooCold || entry.tooHot ? "Да" : "Нет",
@@ -119,14 +119,14 @@ void ExportTable2xx::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath);
 }
 
-void ExportTable2xx::onStorageChanged(UnifiedInfoStorage *storage) {
+void ExportTable212::onStorageChanged(UnifiedInfoStorage *storage) {
     if (m_storage != storage) {
         m_storage = storage;
         Logger::logInfo("Changed active storage in ExportTable");
     }
 }
 
-bool ExportTable2xx::createFile() {
+bool ExportTable212::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";
     Logger::logInfo("Set report path: " + m_defaultPath);
     return true;
