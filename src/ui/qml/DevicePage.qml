@@ -9,8 +9,6 @@ Item {
 
         Row {
         id: mainRow
-        // anchors.top: parent.top
-        // anchors.left: parent.left
         anchors.centerIn: parent
         anchors.margins: 40
         spacing: 30
@@ -171,7 +169,7 @@ Item {
                             else if(slider.device === "1xx")
                                 return [1, 2]
                             else if(slider.device === "2xx")
-                                return [1, 2]
+                                return [2, 8, 15, 25, 30]
                             else return [-1, 0]
                         } else {
                             return [-1, -2, -3]
@@ -191,11 +189,21 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     onClicked: {
                         DeviceInfo.setDateTimeNow()
+                        DeviceInfo.setDateTime(daysField.contents)
                         DeviceInfo.setMeasureInterval(intervalField.contents)
                         DeviceInfo.setControlRange(Sensors.TemperatureIn, slider.from, slider.to)
                         DeviceInfo.setStartDelay(delayField.contents)
                         SerialDispatcher.manager.writeAllSettings();
                     }
+                }
+                LabeledField {
+                    id: daysField
+                    labelWidth: 200
+                    width: 250
+                    labelText: qsTr("Дата и время")
+                    fieldValidator: RegularExpressionValidator { regularExpression: /[\s\S]*/ }
+                    fieldMaxLength: 30
+
                 }
             }
         }

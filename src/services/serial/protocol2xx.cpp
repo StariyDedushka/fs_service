@@ -91,6 +91,14 @@ QByteArray Protocol2xx::buildReadEepromCommand(uint8_t address) const
     return buildCommand(getReadEepromCommand(), 0, address);
 }
 
+QByteArray Protocol2xx::buildReadFirmwareCommand(uint8_t address) {
+    return buildCommand(getReadFirmwareCommand(), 0, address);
+}
+
+QByteArray Protocol2xx::buildReadSerialNumberCommand(uint8_t address) {
+    return buildCommand(getReadSerialNumberCommand(), 0, address);
+}
+
 QByteArray Protocol2xx::buildWriteEepromCommand(uint8_t value, uint8_t address) const
 {
     return buildCommand(getWriteEepromCommand(), value, address);
@@ -158,8 +166,11 @@ QString Protocol2xx::parseFirmwareVersion(const QByteArray &data) const
 QString Protocol2xx::parseSerialNumber(const QByteArray &data) const
 {
     QString sn;
-    for (char c : data) {
-        sn += QString::number(static_cast<uint8_t>(c));
+    // the SN on the 212 system is received via the handshake 0x15 command
+    // the answer is 32 bytes long, so we need to single out the SN from that answer
+    // the sn is stored in bytes 10..15
+    for(int i = 10; i < 16; ++i) {
+        sn += QString::number(static_cast<uint8_t>(data[i]));
     }
     return sn;
 }

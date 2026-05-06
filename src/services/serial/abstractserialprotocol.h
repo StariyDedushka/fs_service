@@ -59,6 +59,8 @@ public:
     virtual uint32_t parseLogSize(const QByteArray &data) const = 0;
     virtual std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) = 0;
 
+    virtual QByteArray buildReadFirmwareCommand(uint8_t address) = 0;
+
     // Парсинг логов с timestamp
     // virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
 
@@ -76,9 +78,11 @@ public:
     virtual QString parseFirmwareVersion(const QByteArray &data) const = 0;
 
     // Serial Number
+    virtual uint8_t getReadSerialNumberCommand() const = 0;
     virtual uint8_t getSerialNumberEepromStart() const = 0;
     virtual uint8_t getSerialNumberEepromLength() const = 0;
     virtual QString parseSerialNumber(const QByteArray &data) const = 0;
+    virtual QByteArray buildReadSerialNumberCommand(uint8_t address) = 0;
 
     // Timezone
     virtual uint8_t getTimezoneEepromStart() const = 0;

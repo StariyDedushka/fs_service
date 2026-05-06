@@ -70,9 +70,17 @@ QByteArray ProtocolSi3k::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
+QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t address) {
+    return buildCommand(getReadSerialNumberCommand(), 0, address);
+}
+
 QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t address) const
 {
     return buildCommand(getReadEepromCommand(), 0, address);
+}
+
+QByteArray ProtocolSi3k::buildReadFirmwareCommand(uint8_t address) {
+    return buildCommand(getReadFirmwareCommand(), 0, address);
 }
 
 QByteArray ProtocolSi3k::buildWriteEepromCommand(uint8_t value, uint8_t address) const

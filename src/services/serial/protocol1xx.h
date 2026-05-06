@@ -34,6 +34,7 @@ public:
     uint8_t getWriteEepromCommand() const override { return 0x08; }
     QByteArray buildReadEepromCommand(uint8_t address) const override;
     QByteArray buildWriteEepromCommand(uint8_t value, uint8_t address) const override;
+    QByteArray buildReadFirmwareCommand(uint8_t address) override;
 
     // Логи
     uint8_t getReadLogsCommand() const override { return 0x38; }
@@ -60,9 +61,11 @@ public:
     QString parseFirmwareVersion(const QByteArray &data) const override;
 
     // Serial Number
+    uint8_t getReadSerialNumberCommand() const override { return 0x15; }
     uint8_t getSerialNumberEepromStart() const override { return 0x00; }
-    uint8_t getSerialNumberEepromLength() const override { return 0; }
+    uint8_t getSerialNumberEepromLength() const override { return 1; }
     QString parseSerialNumber(const QByteArray &data) const override;
+    QByteArray buildReadSerialNumberCommand(uint8_t address) override;
 
     // Timezone
     uint8_t getTimezoneEepromStart() const override { return 0x00; }

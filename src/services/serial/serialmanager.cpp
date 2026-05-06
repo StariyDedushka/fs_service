@@ -195,7 +195,7 @@ QList<QByteArray> SerialManager::splitCommands(const QByteArray& commands) {
 void SerialManager::sendCommands(const QByteArray &commands)
 {
     QList<QByteArray> commandList = splitCommands(commands);
-    for(int i = commandList.size() - 1; i > 0; i--) {
+    for(int i = 0; i < commandList.size(); ++i) {
         if (m_serialPort->isOpen()) {
             m_serialPort->write(commandList[i]);
             m_serialPort->waitForBytesWritten(500);
@@ -504,7 +504,7 @@ void SerialManager::readFirmwareVersion()
 
     QByteArray allData;
     for (int i = 0; i < m_protocol->getFirmwareEepromLength(); ++i) {
-        QByteArray cmd = m_protocol->buildReadEepromCommand(
+        QByteArray cmd = m_protocol->buildReadFirmwareCommand(
             m_protocol->getFirmwareEepromStart() + i);
         QByteArray response = requestData(cmd, 100, 2000);
         allData.append(response);
@@ -532,14 +532,15 @@ void SerialManager::readSerialNumber()
     snBytes.resize(m_protocol->getSerialNumberEepromLength());
 
     for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
-        QByteArray cmd = m_protocol->buildReadEepromCommand(
+        QByteArray cmd = m_protocol->buildReadSerialNumberCommand(
             m_protocol->getSerialNumberEepromStart() + i);
         QByteArray response = requestData(cmd, 100, 2000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));
             return;
         }
-        snBytes[m_protocol->getSerialNumberEepromLength() - 1 - i] = response[0];
+        // snBytes[m_protocol->getSerialNumberEepromLength() - 1 - i] = response[0];
+        snBytes.append(response);
     }
 
     QString sn = m_protocol->parseSerialNumber(snBytes);

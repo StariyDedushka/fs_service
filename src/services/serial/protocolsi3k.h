@@ -58,11 +58,14 @@ public:
     uint8_t getFirmwareEepromStart() const override { return 107; }
     uint8_t getFirmwareEepromLength() const override { return 3; }
     QString parseFirmwareVersion(const QByteArray &data) const override;
+    QByteArray buildReadFirmwareCommand(uint8_t address) override;
 
     // Serial Number
+    uint8_t getReadSerialNumberCommand() const override { return 0x15; }
     uint8_t getSerialNumberEepromStart() const override { return 4; }
     uint8_t getSerialNumberEepromLength() const override { return 4; }
     QString parseSerialNumber(const QByteArray &data) const override;
+    QByteArray buildReadSerialNumberCommand(uint8_t address) override;
 
     // Timezone
     uint8_t getTimezoneEepromStart() const override { return 0x50; }

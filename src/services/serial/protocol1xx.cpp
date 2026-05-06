@@ -81,6 +81,14 @@ QByteArray Protocol1xx::buildReadEepromCommand(uint8_t address) const
     return buildCommand(getReadEepromCommand(), 0, address);
 }
 
+QByteArray Protocol1xx::buildReadSerialNumberCommand(uint8_t address) {
+    return buildCommand(getReadSerialNumberCommand(), 0, address);
+}
+
+QByteArray Protocol1xx::buildReadFirmwareCommand(uint8_t address) {
+    return buildCommand(getReadFirmwareCommand(), 0, address);
+}
+
 QByteArray Protocol1xx::buildWriteEepromCommand(uint8_t value, uint8_t address) const
 {
     return buildCommand(getWriteEepromCommand(), value, address);
@@ -150,6 +158,7 @@ QString Protocol1xx::parseSerialNumber(const QByteArray &data) const
     }
     return sn;
 }
+
 
 int Protocol1xx::parseTimezone(const QByteArray &data) const
 {
