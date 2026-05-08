@@ -148,40 +148,51 @@ Item {
                 fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
             }
             Column {
+                id: sliderColumn
                 spacing: 20
                 padding: 40
+                property bool humiditySliderEnabled: false
 
-                SnapSlider {
-                    id: slider
-                    width: 400
-                    property var device
-                    Connections {
-                        target: DeviceInfo
-                        function onActiveDeviceChanged() {
-                            slider.device = DeviceInfo.getModelDevice()
-                        }
-                    }
-
-                    checkpoints: {
-                        if(DeviceInfo) {
-                            if(slider.device === "si3k")
-                                return [2, 8, 15, 25, 30]
-                            else if(slider.device === "102")
-                                return [1, 2]
-                            else if(slider.device === "212")
-                                return [2, 8, 15, 25, 30]
-                            else return [-1, 0]
-                        } else {
-                            return [-1, -2, -3]
-                        }
+                Connections {
+                target: DeviceInfo
+                    function onActiveDeviceChanged() {
+                        if(DeviceInfo.getModelDevice() === "212")
+                            sliderColumn.humiditySliderEnabled = true
+                        else
+                            sliderColumn.humiditySliderEnabled = false
                     }
                 }
-                Text {
-                    id: label
-                    font.pixelSize: 18
-                    anchors.horizontalCenter: slider.horizontalCenter
-                    text: `${slider.from} - ${slider.to}`
+                Column {
+                    id: temperatureSliderColumn
+                    SnapSlider {
+                        id: sliderTemperature
+                        width: 400
+                        property var device
+                        checkpoints: [2, 8, 15, 25, 30]
+                    }
+                    Text {
+                        id: labelTemperatureSlider
+                        font.pixelSize: 18
+                        anchors.horizontalCenter: sliderTemperature.horizontalCenter
+                        text: `${sliderTemperature.from} - ${sliderTemperature.to}`
+                    }
                 }
+                Column {
+                    id: humiditySliderColumn
+                    SnapSlider {
+                        id: sliderHumidity
+                        width: 400
+                        property var device
+                        checkpoints: [0, 10, 20, 30, 100]
+                    }
+                    Text {
+                        id: labelHumiditySlider
+                        font.pixelSize: 18
+                        anchors.horizontalCenter: sliderHumidity.horizontalCenter
+                        text: `${sliderHumidity.from} - ${sliderHumidity.to}`
+                    }
+                }
+
                 BouncyButton {
                     id: sendChanges
                     width: 150
@@ -191,7 +202,8 @@ Item {
                         DeviceInfo.setDateTimeNow()
                         DeviceInfo.setDateTime(daysField.contents)
                         DeviceInfo.setMeasureInterval(intervalField.contents)
-                        DeviceInfo.setControlRange(Sensors.TemperatureIn, slider.from, slider.to)
+                        DeviceInfo.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
+                        DeviceInfo.setControlRange(Sensors.HumidityIn, sliderHumidity.from, sliderHumidity.to)
                         DeviceInfo.setStartDelay(delayField.contents)
                         SerialDispatcher.manager.writeAllSettings();
                     }

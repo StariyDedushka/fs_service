@@ -148,7 +148,7 @@ function createChart(data, ranges, valRanges) {
         const datasets = [
             {
                 label: 'Температура (°C)',
-                data: data.values,
+                data: data.temperature,
                 yAxisID: 'y',
                 borderColor: 'rgb(75, 192, 192)',
                 backgroundColor: 'rgba(75, 192, 192, 0.2)',

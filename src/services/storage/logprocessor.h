@@ -21,8 +21,10 @@ public:
     long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
 
-    void scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp);
+    void scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp, float minHumidity, float maxHumidity);
     QVector<Data::LogPoint> decompressLogs(const QVector<Data::LogPoint>& compressed, int measureInterval);
 
 };

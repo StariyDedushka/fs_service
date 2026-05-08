@@ -145,6 +145,52 @@ QString UnifiedInfoStorage::getViolationTimeString() {
 
 }
 
+QString UnifiedInfoStorage::getUnderHumidTimeString() {
+    long minutes = m_processor->calculateUnderHumidTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 * 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes %= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
+
+}
+
+QString UnifiedInfoStorage::getOverHumidTimeString() {
+    long minutes = m_processor->calculateOverHumidTime(m_logs, m_measureInterval);
+    long hours = minutes / 60;
+    long days = minutes / (24 * 60);
+    QString daysString;
+    QString hoursString;
+    QString minutesString;
+    minutes %= 60;
+
+    daysString = getDaysSuffix(days);
+    hoursString = getHoursSuffix(hours);
+    minutesString = getMinutesSuffix(minutes);
+
+    return QString("%1 %2, %3 %4, %5 %6")
+        .arg(days)
+        .arg(daysString)
+        .arg(hours)
+        .arg(hoursString)
+        .arg(minutes)
+        .arg(minutesString);
+
+}
+
 QString UnifiedInfoStorage::getOvercoolingTimeString() {
     long minutes = m_processor->calculateOvercoolTime(m_logs, m_measureInterval);
     long hours = minutes / 60;
@@ -412,6 +458,11 @@ void UnifiedInfoStorage::setControlSettings(std::array<bool, 9> array)
     m_controlSettings = array;
 }
 
+void UnifiedInfoStorage::setControlStatus(bool status) {
+    m_isControlled = status;
+}
+
+
 void UnifiedInfoStorage::setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
                                         uint8_t InHumidLower, uint8_t InHumidUpper,
                                         int8_t OutTempLower, int8_t OutTempUpper,
@@ -534,7 +585,11 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
 
     m_logs = m_processor->decompressLogs(data, m_measureInterval);
     setLogTimePeriod(m_logs.first().timestamp, m_logs.last().timestamp);
-    m_processor->scoreRecords(m_logs, getControlRangeLower(Sensors::TemperatureIn), getControlRangeUpper(Sensors::TemperatureIn));
+    m_processor->scoreRecords(m_logs,
+                              getControlRangeLower(Sensors::TemperatureIn),
+                              getControlRangeUpper(Sensors::TemperatureIn),
+                              getControlRangeLower(Sensors::HumidityIn),
+                              getControlRangeUpper(Sensors::HumidityIn));
     dumpLogs(m_logs);
     updateFilteredLogs();
 }
@@ -546,6 +601,8 @@ void UnifiedInfoStorage::dumpLogs(const QVector<Data::LogPoint>& data) {
         for(int i = 0; i < data.size() - 1; i++) {
             stream << data.at(i).tempCIn << ' '
                    << data.at(i).amount
+                   << "tooDry?" << data.at(i).tooDry
+                   << "tooHumid?" << data.at(i).tooHumid
                    << "tooCold?" << data.at(i).tooCold
                    << "tooHot?" << data.at(i).tooHot << '\n';
         }

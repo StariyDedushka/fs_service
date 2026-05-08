@@ -76,26 +76,26 @@ QByteArray Protocol102::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
-QByteArray Protocol102::buildReadEepromCommand(uint8_t address) const
+QByteArray Protocol102::buildReadEepromCommand(uint8_t shift) const
 {
-    return buildCommand(getReadEepromCommand(), 0, address);
+    return buildCommand(getReadEepromCommand(), 0, shift);
 }
 
-QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t address) const  {
-    return buildCommand(getLogTimestampEepromStart(), 0, 0);
+QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t shift) const  {
+    return buildCommand(getLogTimestampEepromStart(), 0, getReadLogTi);
 }
 
-QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t address) {
-    return buildCommand(getReadSerialNumberCommand(), 0, address);
+QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t shift) {
+    return buildCommand(getReadSerialNumberCommand(), 0, shift);
 }
 
-QByteArray Protocol102::buildReadFirmwareCommand(uint8_t address) {
-    return buildCommand(getReadFirmwareCommand(), 0, address);
+QByteArray Protocol102::buildReadFirmwareCommand(uint8_t shift) {
+    return buildCommand(getReadFirmwareCommand(), 0, shift);
 }
 
-QByteArray Protocol102::buildWriteEepromCommand(uint8_t value, uint8_t address) const
+QByteArray Protocol102::buildWriteEepromCommand(uint8_t value, uint8_t shift) const
 {
-    return buildCommand(getWriteEepromCommand(), value, address);
+    return buildCommand(getWriteEepromCommand(), value, shift);
 }
 
 QByteArray Protocol102::buildReadLogsCommand() const
@@ -205,6 +205,10 @@ std::pair<QDateTime, QDateTime> Protocol102::parseLogStartEndTime(const QByteArr
     return {startDt, endDt};
 }
 
+QByteArray Protocol102::buildControlRangeReadCommand(uint8_t shift) const {
+    Q_UNUSED(shift)
+    return buildCommand(getReadControlRangeCommand(), getControlRangeEepromLength(), getControlRangeEepromStart());
+}
 
 std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
 {

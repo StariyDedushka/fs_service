@@ -44,13 +44,18 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
     return decompressed;
 }
 
-void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp) {
+void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp, float minHumidity, float maxHumidity) {
     for(auto& point : data) {
         point.tempCIn > maxTemp ? point.tooHot = true : point.tooHot = false;
         point.tempCIn < minTemp ? point.tooCold = true : point.tooCold = false;
+        if(minHumidity != maxHumidity) {
+            point.humidityIn > maxHumidity ? point.tooHumid = true : point.tooHumid = false;
+            point.humidityIn < minHumidity ? point.tooDry = true : point.tooDry = false;
+        }
     }
 }
 
+// keeps the amount of displayed on-screen points to a fixed sample size to eliminate lag
 void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSize)
 {
     if (data.size() <= targetSize) return;
@@ -130,6 +135,23 @@ long LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, in
     long time = 0;
     for(auto& point : data)
         if(point.tooCold)
+            time += timeStep;
+    return time;
+}
+
+
+long LogProcessor::calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    long time = 0;
+    for(auto& point : data)
+        if(point.tooHumid)
+            time += timeStep;
+    return time;
+}
+
+long LogProcessor::calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    long time = 0;
+    for(auto& point : data)
+        if(point.tooDry)
             time += timeStep;
     return time;
 }

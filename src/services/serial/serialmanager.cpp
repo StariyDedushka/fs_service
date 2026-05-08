@@ -330,12 +330,11 @@ void SerialManager::readControlRanges()
 {
     if (!m_protocol) return;
 
-    const uint8_t baseAddr = m_protocol->getControlRangeEepromStart();
     const uint8_t length = m_protocol->getControlRangeEepromLength();
 
     QByteArray buf;
     for (int i = 0; i < length; ++i) {
-        QByteArray cmd = m_protocol->buildReadEepromCommand(baseAddr + i);
+        QByteArray cmd = m_protocol->buildControlRangeReadCommand(i);
         QByteArray response = requestData(cmd, 80, 6000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read control range byte %1").arg(i));
@@ -349,6 +348,7 @@ void SerialManager::readControlRanges()
         auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
 
         m_storage->setControlRange(Sensors::TemperatureIn, lower, upper);
+        m_storage->setControlStatus(true);
         emit controlRangeReadFinished(Sensors::TemperatureIn, lower, upper);
 
         Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
@@ -363,8 +363,15 @@ void SerialManager::readControlRanges()
 
         // Диапазон влажности
         auto [humidLower, humidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut,buf);
-        m_storage->setControlRange(Sensors::HumidityOut, humidLower, humidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityOut, humidLower, humidUpper);
+        m_storage->setControlRange(Sensors::HumidityIn, humidLower, humidUpper);
+        emit controlRangeReadFinished(Sensors::HumidityIn, humidLower, humidUpper);
+        if(tempLower == 0
+            && tempUpper == 0
+            && humidLower == 0
+            && humidUpper == 0)
+            m_storage->setControlStatus(false);
+        else
+            m_storage->setControlStatus(true);
 
         Logger::logInfo(QString("102 control ranges - Temp: %1..%2, Humidity: %3..%4")
                             .arg(tempLower).arg(tempUpper)
@@ -394,6 +401,17 @@ void SerialManager::readControlRanges()
                             .arg(outTempLower).arg(outTempUpper)
                             .arg(inHumidLower).arg(inHumidUpper)
                             .arg(outHumidLower).arg(outHumidUpper));
+        if(inTempLower == 0
+            && inTempUpper == 0
+            && outTempLower == 0
+            && outTempUpper == 0
+            && inHumidLower == 0
+            && inHumidUpper == 0
+            && outHumidLower == 0
+            && outHumidUpper == 0)
+            m_storage->setControlStatus(false);
+        else
+            m_storage->setControlStatus(true);
     }
 }
 
@@ -508,8 +526,7 @@ void SerialManager::readFirmwareVersion()
 
     QByteArray allData;
     for (int i = 0; i < m_protocol->getFirmwareEepromLength(); ++i) {
-        QByteArray cmd = m_protocol->buildReadFirmwareCommand(
-            m_protocol->getFirmwareEepromStart() + i);
+        QByteArray cmd = m_protocol->buildReadFirmwareCommand(i);
         QByteArray response = requestData(cmd, 100, 2000);
         allData.append(response);
     }
@@ -536,8 +553,7 @@ void SerialManager::readSerialNumber()
     snBytes.resize(m_protocol->getSerialNumberEepromLength());
 
     for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
-        QByteArray cmd = m_protocol->buildReadSerialNumberCommand(
-            m_protocol->getSerialNumberEepromStart() + i);
+        QByteArray cmd = m_protocol->buildReadSerialNumberCommand(i);
         QByteArray response = requestData(cmd, 100, 2000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));

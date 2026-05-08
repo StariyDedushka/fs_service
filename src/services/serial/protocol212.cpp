@@ -86,26 +86,26 @@ QByteArray Protocol212::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
-QByteArray Protocol212::buildReadEepromCommand(uint8_t address) const
+QByteArray Protocol212::buildReadEepromCommand(uint8_t shift) const
 {
-    return buildCommand(getReadEepromCommand(), 0, address);
+    return buildCommand(getReadEepromCommand(), 0, shift);
 }
 
-QByteArray Protocol212::buildReadLogTimestampCommand(uint8_t address) const  {
+QByteArray Protocol212::buildReadLogTimestampCommand(uint8_t shift) const  {
     return buildCommand(getLogTimestampEepromStart(), 0, 0);
 }
 
-QByteArray Protocol212::buildReadFirmwareCommand(uint8_t address) {
-    return buildCommand(getReadFirmwareCommand(), 0, address);
+QByteArray Protocol212::buildReadFirmwareCommand(uint8_t shift) {
+    return buildCommand(getReadFirmwareCommand(), 0, getFirmwareEepromStart() + shift);
 }
 
-QByteArray Protocol212::buildReadSerialNumberCommand(uint8_t address) {
-    return buildCommand(getReadSerialNumberCommand(), 0, address);
+QByteArray Protocol212::buildReadSerialNumberCommand(uint8_t shift) {
+    return buildCommand(getReadSerialNumberCommand(), 0, getSerialNumberEepromStart() + shift);
 }
 
-QByteArray Protocol212::buildWriteEepromCommand(uint8_t value, uint8_t address) const
+QByteArray Protocol212::buildWriteEepromCommand(uint8_t value, uint8_t shift) const
 {
-    return buildCommand(getWriteEepromCommand(), value, address);
+    return buildCommand(getWriteEepromCommand(), value, shift);
 }
 
 QByteArray Protocol212::buildReadLogsCommand() const
@@ -173,11 +173,10 @@ QVector<Data::LogPoint> Protocol212::parseLogs(const QByteArray &data, int inter
 
         // Извлечение битовых полей из 6-байтовой записи
         uint8_t bitPos = 4;  // Начинаем после флагов (4 бита)
-
-        // Бит 4: состояние реле (cntrlIsOn)
-        bool relayOn = selectBits(const_cast<QByteArray&>(data), bitPos, 1, i);
-        point.tooCold = relayOn;   // Если реле включено - нагрев
-        point.tooHot = !relayOn;   // Если реле выключено - не нагрев
+        // is the device controlling temperature/humidity ranges?
+        // UNUSED, checking the control status is moved to the serial manager class
+        bool rangeControl = selectBits(const_cast<QByteArray&>(data), bitPos, 1, i);
+        bitPos++;
 
         // Биты 5-15: внешняя температура (11 бит)
         int16_t tempOutRaw = selectBits(const_cast<QByteArray&>(data), bitPos, 11, i);
@@ -212,6 +211,7 @@ QVector<Data::LogPoint> Protocol212::parseLogs(const QByteArray &data, int inter
 
         logPoints.append(point);
        qDebug() << "Point" << logPoints.size() << "time:" << QDateTime::fromSecsSinceEpoch(point.timestamp).toString("hh:mm:ss");
+        qDebug() << "tempIn: " << point.tempCIn << "\nhumidityIn: " << point.humidityIn;
 
         // Следующая точка будет через 60 секунд
         pointDateTime = pointDateTime.addSecs(60);
@@ -308,6 +308,11 @@ std::pair<int, int> Protocol212::parseControlRange(Sensors::ReadingType type, co
         qWarning() << "Protocol212::parseControlRangeByType: unknown type" << static_cast<int>(type);
         return {0, 0};
     }
+}
+
+QByteArray Protocol212::buildControlRangeReadCommand(uint8_t shift) const {
+    Q_UNUSED(shift)
+    return buildCommand(getReadControlRangeCommand(), 8, getControlRangeEepromStart());
 }
 
 uint8_t Protocol212::getControlFlagsEeprom() const

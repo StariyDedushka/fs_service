@@ -15,6 +15,8 @@ namespace Data {
         bool tooHot;
         bool interpolated;
         bool invalid;
+        bool tooDry;
+        bool tooHumid;
     };
 }
 

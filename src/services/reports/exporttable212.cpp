@@ -57,13 +57,13 @@ void ExportTable212::generateTable() {
     int row = 1;
 
     // Строка 1: Заголовок
-    xlsx.mergeCells(QXlsx::CellRange(row, 1, row, 4), fmtTitle);
+    xlsx.mergeCells(QXlsx::CellRange(row, 1, row, 5), fmtTitle);
     xlsx.write(row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", fmtTitle);
     ++row;
 
     // Строка 2: Серийный номер
     xlsx.write(row, 1, "Серийный №", fmtLabel);
-    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 5), fmtCell);
     xlsx.write(row, 2, m_storage->getSn(), fmtCell);
     ++row;
 
@@ -73,15 +73,16 @@ void ExportTable212::generateTable() {
                            m_storage->getLogStartTimeString() +
                            " по " +
                            m_storage->getLogEndTimeString();
-    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 5), fmtCell);
     xlsx.write(row, 2, period, fmtCell);
     ++row;
 
     // Строка 4: Заголовки колонок
     xlsx.write(row, 1, "Дата/время",  fmtHeader);
     xlsx.write(row, 2, "T,°С",        fmtHeader);
-    xlsx.write(row, 3, "Нарушение",   fmtHeader);
-    xlsx.write(row, 4, "Контроль",    fmtHeader);
+    xlsx.write(row, 3, "Влажность",   fmtHeader);
+    xlsx.write(row, 4, "Нарушение",   fmtHeader);
+    xlsx.write(row, 5, "Контроль",    fmtHeader);
     ++row;
 
     // Строка 5: Норма
@@ -90,7 +91,7 @@ void ExportTable212::generateTable() {
                          QString::number(m_storage->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
                          " до " +
                          QString::number(m_storage->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1);
-    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 4), fmtCell);
+    xlsx.mergeCells(QXlsx::CellRange(row, 2, row, 5), fmtCell);
     xlsx.write(row, 2, norm, fmtCell);
     ++row;
 
@@ -103,9 +104,12 @@ void ExportTable212::generateTable() {
                    QString::number(entry.tempCIn, 'f', 1),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 3,
-                   entry.tooCold || entry.tooHot ? "Да" : "Нет",
+                   QString::number(entry.humidityIn, 'f', 1),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 4,
+                   entry.tooCold || entry.tooHot ? "Да" : "Нет",
+                   row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        xlsx.write(row, 5,
                    "Да",
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         ++row;

@@ -28,14 +28,14 @@ public:
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
     uint8_t getLogTimestampEepromStart() const override { return 0x00; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
-    QByteArray buildReadLogTimestampCommand(uint8_t address) const override;
+    QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
     // EEPROM
     uint8_t getReadEepromCommand() const override { return 0x07; }
     uint8_t getWriteEepromCommand() const override { return 0x08; }
-    QByteArray buildReadEepromCommand(uint8_t address) const override;
-    QByteArray buildWriteEepromCommand(uint8_t value, uint8_t address) const override;
-    QByteArray buildReadFirmwareCommand(uint8_t address) override;
+    QByteArray buildReadEepromCommand(uint8_t shift) const override;
+    QByteArray buildWriteEepromCommand(uint8_t value, uint8_t shift) const override;
+    QByteArray buildReadFirmwareCommand(uint8_t shift) override;
 
     // Логи
     uint8_t getReadLogsCommand() const override { return 0x38; }
@@ -64,7 +64,7 @@ public:
     uint8_t getSerialNumberEepromStart() const override { return 0x00; }
     uint8_t getSerialNumberEepromLength() const override { return 1; }
     QString parseSerialNumber(const QByteArray &data) const override;
-    QByteArray buildReadSerialNumberCommand(uint8_t address) override;
+    QByteArray buildReadSerialNumberCommand(uint8_t shift) override;
 
     // Timezone
     uint8_t getTimezoneEepromStart() const override { return 0x00; }
@@ -73,6 +73,8 @@ public:
     QByteArray encodeTimezone(int timezone) const override;
 
     // Control Range (для 212 - 8 байт)
+    QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
+    uint8_t getReadControlRangeCommand() const override { return 0x0A; }
     uint8_t getControlRangeEepromStart() const override { return 0x44; }
     uint8_t getControlRangeEepromLength() const override { return 8; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;

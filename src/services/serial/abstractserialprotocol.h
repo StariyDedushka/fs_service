@@ -92,9 +92,11 @@ public:
     virtual QByteArray encodeTimezone(int timezone) const = 0;
 
     // Control Range
+    virtual uint8_t getReadControlRangeCommand() const = 0;
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
     virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
+    virtual QByteArray buildControlRangeReadCommand(uint8_t address) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
     virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
                                                    int outTempLower, int outTempUpper,

@@ -70,22 +70,26 @@ QByteArray ProtocolSi3k::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
-QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t address) {
-    return buildCommand(getReadSerialNumberCommand(), 0, address);
+QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t shift) {
+    return buildCommand(getReadSerialNumberCommand(), 0, getSerialNumberEepromStart() + shift);
 }
 
-QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t address) const
+QByteArray ProtocolSi3k::buildControlRangeReadCommand(uint8_t shift) const {
+    return buildCommand(getReadControlRangeCommand(), 4, getControlRangeEepromStart() + shift);
+}
+
+QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t shift) const
 {
-    return buildCommand(getReadEepromCommand(), 0, address);
+    return buildCommand(getReadEepromCommand(), 0, shift);
 }
 
-QByteArray ProtocolSi3k::buildReadFirmwareCommand(uint8_t address) {
-    return buildCommand(getReadFirmwareCommand(), 0, address);
+QByteArray ProtocolSi3k::buildReadFirmwareCommand(uint8_t shift) {
+    return buildCommand(getReadFirmwareCommand(), 0, getFirmwareEepromStart() + shift);
 }
 
-QByteArray ProtocolSi3k::buildWriteEepromCommand(uint8_t value, uint8_t address) const
+QByteArray ProtocolSi3k::buildWriteEepromCommand(uint8_t value, uint8_t shift) const
 {
-    return buildCommand(getWriteEepromCommand(), value, address);
+    return buildCommand(getWriteEepromCommand(), value, shift);
 }
 
 QByteArray ProtocolSi3k::buildReadLogsCommand() const
@@ -93,7 +97,7 @@ QByteArray ProtocolSi3k::buildReadLogsCommand() const
     return buildCommand(getReadLogsCommand(), 0, 0);
 }
 
-QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t address) const  {
+QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t shift) const  {
     return buildCommand(getLogTimestampEepromStart(), 0, 0);
 }
 

@@ -55,6 +55,8 @@ public:
     QString getNormTimeString();
     QString getMeasureIntervalString();
     QString getStartDelayString();
+    QString getUnderHumidTimeString();
+    QString getOverHumidTimeString();
 
     QString getLocation() const { return m_location; }
     QString getResponsible() const { return m_responsible; }
@@ -90,6 +92,8 @@ public:
     int getOuterHumidLower() const;
     int getOuterHumidUpper() const;
 
+    bool getControlStatus() const { return m_isControlled; }
+
     std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t> getRangeFor211();
 
     // Setters (полностью совместимые)
@@ -116,13 +120,13 @@ public:
     Q_INVOKABLE void setCompany(const QString& company);
     void setTimezone(int shift);
 
-    // Специфичные для 102 сеттеры
     void setDeviceInfo(const QByteArray& info);
     void setVolumeLevel(uint8_t level);
     void setBlockSizeValue(uint32_t size);
     void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
     void setControlSettings(std::array<bool, 9> array);
+    void setControlStatus(bool status);
     void setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
                         uint8_t InHumidLower, uint8_t InHumidUpper,
                         int8_t OutTempLower, int8_t OutTempUpper,
@@ -208,6 +212,8 @@ private:
     QByteArray m_dataBlock;
     std::array<bool, 9> m_controlSettings = { false };
     bool m_isInnerSensor = true;
+    bool m_isControlled = true;
+
 
     // Диапазоны для 211
     int8_t m_inTempLower = 0;
