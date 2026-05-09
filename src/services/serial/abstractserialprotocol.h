@@ -62,6 +62,9 @@ public:
 
     virtual QByteArray buildReadFirmwareCommand(uint8_t address) = 0;
 
+    virtual QByteArray buildSaveSettingsCommand() const = 0;
+    virtual uint8_t getSaveSettingsCommand() const = 0;
+
     // Парсинг логов с timestamp
     // virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
 
@@ -97,18 +100,8 @@ public:
     virtual uint8_t getControlRangeEepromLength() const = 0;
     virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
     virtual QByteArray buildControlRangeReadCommand(uint8_t address) const = 0;
-    virtual QByteArray buildControlRangeCommands(int lower, int upper) const = 0;
-    virtual QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                                   int outTempLower, int outTempUpper,
-                                                   int inHumidLower, int inHumidUpper,
-                                                   int outHumidLower, int outHumidUpper) const = 0;
+    virtual QByteArray buildControlRangeCommands(int lower, int upper, int shift) const = 0;
 
-    // ==================== CONTROL RANGES 8 (для 212) ====================
-    virtual void parseControlRanges8(const QByteArray &data,
-                             int &inTempLower, int &inTempUpper,
-                             int &outTempLower, int &outTempUpper,
-                             int &inHumidLower, int &inHumidUpper,
-                             int &outHumidLower, int &outHumidUpper) const = 0;
     // ==================== CONTROL FLAGS (для 102) ====================
     virtual uint8_t getControlFlagsEeprom() const = 0;
     virtual uint8_t getControlFlagsEepromLength() const = 0;

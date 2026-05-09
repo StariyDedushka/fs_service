@@ -85,20 +85,10 @@ public:
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
 
-    // CONTROL RANGE (для si3k - заглушка)
-    QByteArray buildControlRangeCommands(int lower, int upper) const override;
+    QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;
 
-    // CONTROL RANGES 8 (для 212)
-    QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                           int outTempLower, int outTempUpper,
-                                           int inHumidLower, int inHumidUpper,
-                                           int outHumidLower, int outHumidUpper) const override;
-
-    void parseControlRanges8(const QByteArray &data,
-                             int &inTempLower, int &inTempUpper,
-                             int &outTempLower, int &outTempUpper,
-                             int &inHumidLower, int &inHumidUpper,
-                             int &outHumidLower, int &outHumidUpper) const override;
+    QByteArray buildSaveSettingsCommand() const override;
+    uint8_t getSaveSettingsCommand() const override { return 0x40; }
 
     // SENSOR SELECT (заглушка)
     // uint8_t getSensorSelectEeprom() const override;

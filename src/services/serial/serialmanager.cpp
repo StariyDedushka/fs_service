@@ -224,37 +224,26 @@ void SerialManager::writeDateTime()
 void SerialManager::writeControlRange()
 {
     if (!m_protocol) return;
+    QByteArray commands;
 
     if (m_protocol->supportsControlFlags()) {
         uint8_t flags = m_storage->getControlFlags();
-        QByteArray commands = m_protocol->buildSetControlFlagsCommand(flags);
+        commands = m_protocol->buildSetControlFlagsCommand(flags);
         Logger::logInfo(QString("Writing control flags: 0x%1").arg(flags, 2, 16, QChar('0')));
-        sendCommands(commands);
     }
     else if (m_protocol->supportsControlRanges()) {
-        if (m_protocol->type() == "si3k") {
-            int lower = m_storage->getControlRangeLower(Sensors::TemperatureIn);
-            int upper = m_storage->getControlRangeUpper(Sensors::TemperatureIn);
-            QByteArray commands = m_protocol->buildControlRangeCommands(lower, upper);
-            Logger::logInfo(QString("Writing control range: %1 - %2").arg(lower).arg(upper));
-            sendCommands(commands);
+        for(int i = 0; i < m_protocol->getControlRangeEepromLength() / 2; ++i) {
+            Sensors::ReadingType type = static_cast<Sensors::ReadingType>(i);
+            int lower = m_storage->getControlRangeLower(type);
+            int upper = m_storage->getControlRangeUpper(type);
+            commands.append(m_protocol->buildControlRangeCommands(lower, upper, i));
+            Logger::logInfo("Writing range value to device: " + QString::number(lower) + "-" + QString::number(upper));
         }
-        else if (m_protocol->type() == "212") {
-            QByteArray commands = m_protocol->buildControlRanges8Commands(
-                m_storage->getInnerTempLower(),
-                m_storage->getInnerTempUpper(),
-                m_storage->getOuterTempLower(),
-                m_storage->getOuterTempUpper(),
-                m_storage->getInnerHumidLower(),
-                m_storage->getInnerHumidUpper(),
-                m_storage->getOuterHumidLower(),
-                m_storage->getOuterHumidUpper()
-                );
-            Logger::logInfo(QString("Writing 8 control ranges for 212 device"));
-            sendCommands(commands);
-        }
-    }
-    else {
+        Logger::logInfo(QString("Writing control ranges for device"));
+        commands.append(m_protocol->buildSaveSettingsCommand());
+        sendCommands(commands);
+
+} else {
         Logger::logWarning("Protocol doesn't support any control settings");
     }
 }

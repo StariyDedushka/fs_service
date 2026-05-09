@@ -82,7 +82,7 @@ QByteArray Protocol102::buildReadEepromCommand(uint8_t shift) const
 }
 
 QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t shift) const  {
-    return buildCommand(getLogTimestampEepromStart(), 0, getReadLogTi);
+    return buildCommand(getLogTimestampEepromStart(), 0, shift);
 }
 
 QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t shift) {
@@ -275,10 +275,15 @@ std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, co
     return {0, 0};
 }
 
-QByteArray Protocol102::buildControlRangeCommands(int lower, int upper) const
+QByteArray Protocol102::buildControlRangeCommands(int lower, int upper, int shift) const
 {
     Q_UNUSED(lower)
     return buildWriteEepromCommand(static_cast<uint8_t>(upper), getControlRangeEepromStart());
+}
+
+QByteArray Protocol102::buildSaveSettingsCommand() const
+{
+    return buildCommand(getSaveSettingsCommand(), 0x00, 0x00);
 }
 
 void Protocol102::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
@@ -291,20 +296,6 @@ void Protocol102::parseTemperatureHumidity(const QByteArray &data, float &temp, 
         temp = rawTemp * 0.1f;
         humid = rawHumid * 0.1f;
     }
-}
-
-void Protocol102::parseControlRanges8(const QByteArray &data,
-                                      int &inTempLower, int &inTempUpper,
-                                      int &outTempLower, int &outTempUpper,
-                                      int &inHumidLower, int &inHumidUpper,
-                                      int &outHumidLower, int &outHumidUpper) const
-{
-    Q_UNUSED(data);
-    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
-    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
-    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
-    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "Protocol102::parseControlRanges8: not supported";
 }
 
 std::array<bool, 9> Protocol102::createButtonsMaskByte() {
@@ -336,19 +327,6 @@ QByteArray Protocol102::buildSetControlFlagsCommand(uint8_t flags) const
 }
 
 
-// ==================== CONTROL RANGES 8 (заглушка) ====================
-QByteArray Protocol102::buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                                    int outTempLower, int outTempUpper,
-                                                    int inHumidLower, int inHumidUpper,
-                                                    int outHumidLower, int outHumidUpper) const
-{
-    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
-    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
-    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
-    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "Protocol102::buildControlRanges8Commands: not supported";
-    return QByteArray();
-}
 
 // ==================== ТИП ПОДДЕРЖКИ ====================
 bool Protocol102::supportsControlFlags() const

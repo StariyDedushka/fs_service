@@ -26,7 +26,7 @@ public:
     uint8_t getReadDateTimeCommand() const override { return 0x3E; }
     uint8_t getApplyDateTimeCommand() const override { return 51; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
-    uint8_t getLogTimestampEepromStart() const override { return EEPROM_SN_SHIFT + 4; }
+    uint8_t getLogTimestampEepromStart() const override { return 8; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
@@ -80,24 +80,16 @@ public:
     uint8_t getControlRangeEepromStart() const override { return 0x24; }
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
-    QByteArray buildControlRangeCommands(int lower, int upper) const override;
+    QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;
+
+    QByteArray buildSaveSettingsCommand() const override;
+    uint8_t getSaveSettingsCommand() const override { return 0x40; }
 
     // ==================== CONTROL FLAGS (заглушка) ====================
     uint8_t getControlFlagsEeprom() const override;
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
-
-    // ==================== CONTROL RANGES 8 (заглушка) ====================
-    QByteArray buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                           int outTempLower, int outTempUpper,
-                                           int inHumidLower, int inHumidUpper,
-                                           int outHumidLower, int outHumidUpper) const override;
-    void parseControlRanges8(const QByteArray &data,
-                             int &inTempLower, int &inTempUpper,
-                             int &outTempLower, int &outTempUpper,
-                             int &inHumidLower, int &inHumidUpper,
-                             int &outHumidLower, int &outHumidUpper) const override;
 
     // ==================== ТИП ПОДДЕРЖКИ ====================
     bool supportsControlFlags() const override;

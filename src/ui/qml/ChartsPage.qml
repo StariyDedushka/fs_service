@@ -11,7 +11,6 @@ import QtMultimedia
 Item {
     id: root
 
-    // Добавляем свойства для хранения текущего диапазона в числовом виде
     property real currentFromValue: 0
     property real currentToValue: 1
 
@@ -23,7 +22,6 @@ Item {
         anchors.horizontalCenter: chartArea.horizontalCenter
         anchors.margins: 10
 
-        // Используем числовые значения для слайдера
         fromValue: currentFromValue
         toValue: currentToValue
 
@@ -31,9 +29,7 @@ Item {
             updateDelay.restart()
         }
 
-        // Добавляем обработчик для инициализации значений после загрузки данных
         Component.onCompleted: {
-            // Инициализируем значения слайдера
             currentFromValue = 0
             currentToValue = 1
         }
@@ -41,7 +37,6 @@ Item {
         Connections {
             target: DeviceInfo
             function onLogsTimePeriodChanged() {
-                // Сбрасываем слайдер при изменении периода
                 currentFromValue = 0
                 currentToValue = 1
                 timeRange.fromValue = 0
@@ -54,11 +49,8 @@ Item {
             interval: 200
             repeat: false
             onTriggered: {
-                // Сохраняем текущие значения
                 currentFromValue = timeRange.fromValue
                 currentToValue = timeRange.toValue
-
-                // Обновляем диапазон в C++
                 DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
                 console.log("time range from-to changed:", timeRange.fromValue, timeRange.toValue)
             }
@@ -68,35 +60,14 @@ Item {
     Label {
         id: timePeriodDisplay
         anchors.top: timeRange.bottom
+        anchors.topMargin: 10
         height: 40
         anchors.horizontalCenter: chartArea.horizontalCenter
 
-        property string displayText: ""
-
-        Timer {
-            id: displayUpdateTimer
-            interval: 100
-            repeat: false
-            onTriggered: {
-                var fromStr = DeviceInfo.getLogCutStartTimeString()
-                var toStr = DeviceInfo.getLogCutEndTimeString()
-                timePeriodDisplay.displayText = fromStr + " - " + toStr
-            }
-        }
-
-        text: displayText
-
-        Component.onCompleted: {
-            // Обновляем отображение при загрузке
-            displayUpdateTimer.start()
-        }
-
-        Connections {
-            target: DeviceInfo
-            function onLogsDataChanged() {
-                displayUpdateTimer.start()
-            }
-        }
+        // Прямой биндинг к свойствам - автоматически обновляется
+        text: DeviceInfo.logCutStartTime + " - " + DeviceInfo.logCutEndTime
+        font.pixelSize: 14
+        verticalAlignment: Text.AlignVCenter
     }
 
     Rectangle {
@@ -107,7 +78,9 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.top: timePeriodDisplay.bottom
-        anchors.margins: 30
+        anchors.topMargin: 10
+        anchors.rightMargin: 30
+        anchors.bottomMargin: 30
         border.color: "#AAAAAA"
         color: "#FFFFFF"
 
@@ -182,7 +155,9 @@ Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 30
+        anchors.leftMargin: 30
+        anchors.topMargin: 30
+        anchors.bottomMargin: 30
         color: "#ABCeE6"
         border.color: "#a1baa7"
         radius: 15
@@ -199,105 +174,109 @@ Item {
                 labelText: qsTr("checkbox 1")
                 labelWidth: 50
             }
-        BouncyButton {
-            id: generateTableBtn
-            text: qsTr("Сгенерировать таблицу")
-            width: 200
-            onClicked: {
-                TableExportDispatcher.exporter.generateTable()
-                PdfExportDispatcher.exporter.createPdf()
-                popup.open()
+
+            BouncyButton {
+                id: generateTableBtn
+                text: qsTr("Сгенерировать таблицу")
+                width: 200
+                onClicked: {
+                    TableExportDispatcher.exporter.generateTable()
+                    PdfExportDispatcher.exporter.createPdf()
+                    popup.open()
                 }
-        }
+            }
 
+            Column {
+                spacing: 5
+                Label {
+                    text: qsTr("Местоположение")
+                    font.pixelSize: 16
+                }
+                LabeledField {
+                    id: locationField
+                    onEdited: DeviceInfo.location = contents
+                    fieldMaxLength: 20
+                }
+            }
 
-        Column {
-            Label {
-                text: qsTr("Местоположение")
-                font.pixelSize: 16
+            Column {
+                spacing: 5
+                Label {
+                    text: qsTr("Организация")
+                    font.pixelSize: 16
+                }
+                LabeledField {
+                    id: companyField
+                    onEdited: DeviceInfo.company = contents
+                    fieldMaxLength: 20
+                }
             }
-            LabeledField {
-                id: locationField
-                onEdited: DeviceInfo.setLocation(contents)
-                fieldMaxLength: 20
-            }
-        }
-        Column {
-            Label {
-                text: qsTr("Организация")
-                font.pixelSize: 16
-            }
-            LabeledField {
-            id: companyField
-            onEdited: DeviceInfo.setCompany(contents)
-                fieldMaxLength: 20
-            }
-        }
-        Column {
-            Label {
-                text: qsTr("Ответственный")
-                font.pixelSize: 16
-            }
-            LabeledField {
-                id: responsibleField
-                onEdited: DeviceInfo.setResponsible(contents)
-                fieldMaxLength: 20
-            }
-        }
 
-        LabeledField {
-        }
-        LabeledField {
+            Column {
+                spacing: 5
+                Label {
+                    text: qsTr("Ответственный")
+                    font.pixelSize: 16
+                }
+                LabeledField {
+                    id: responsibleField
+                    onEdited: DeviceInfo.responsible = contents
+                    fieldMaxLength: 20
+                }
+            }
         }
     }
-        Popup {
-            id: popup
-            height: 150
-            width: 350
-            modal: true
-            focus: true
-            y: 0
-            x: root.width / 2 - width / 2
-            closePolicy: Popup.NoAutoClose
-            property int lingerTime: 1500
-            opacity: 0
 
-            onOpened: {
-                timeout.start()
-                opacity = 1.0
-                y = parent.height / 2 - height / 2
+    Popup {
+        id: popup
+        height: 150
+        width: 350
+        modal: true
+        focus: true
+        y: 0
+        x: root.width / 2 - width / 2
+        closePolicy: Popup.NoAutoClose
+        property int lingerTime: 1500
+        opacity: 0
+
+        onOpened: {
+            timeout.start()
+            opacity = 1.0
+            y = parent.height / 2 - height / 2
         }
+
         Timer {
             id: relocateTimer
             interval: 300
             onTriggered: {
-            popup.y = 0
-            stop()
-            popup.close()
+                popup.y = 0
+                stop()
+                popup.close()
             }
         }
 
         Timer {
             id: timeout
             onTriggered: {
-            popup.y = root.height
-            popup.opacity = 0
-            stop()
-            relocateTimer.start()
+                popup.y = root.height
+                popup.opacity = 0
+                stop()
+                relocateTimer.start()
             }
             interval: 1500
         }
 
         Behavior on opacity {
             NumberAnimation {
-            duration: 300
-            easing: Easing.InOutCubic
+                duration: 300
+                easing: Easing.InOutCubic
             }
         }
+
         Behavior on y {
             SmoothedAnimation {
-            velocity: 400
-            easing: Easing.InOutCubic
+                velocity: 400
+                easing: Easing.InOutCubic
             }
         }
 
@@ -313,13 +292,12 @@ Item {
             volume: 0.8
         }
 
-
         Connections {
             target: ExporterProxy
             function onGenerated() {
                 popup.open()
                 successSound.play()
-        }
+            }
             function onGenerationError() {
                 popup.open()
                 errorSound.play()
@@ -328,13 +306,16 @@ Item {
 
         Rectangle {
             id: contentsRect
-            Text {
-            id: popupText
             anchors.fill: parent
-            font.pointSize: 16
-            text: qsTr("Отчёт и таблица сформированы!")
+            color: "#DDDDDD"
+            radius: 10
+
+            Text {
+                id: popupText
+                anchors.centerIn: parent
+                font.pointSize: 16
+                text: qsTr("Отчёт и таблица сформированы!")
             }
-        }
         }
     }
 }

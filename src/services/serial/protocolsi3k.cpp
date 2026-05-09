@@ -301,6 +301,11 @@ QString ProtocolSi3k::parseSerialNumber(const QByteArray &data) const
     return QString();
 }
 
+QByteArray ProtocolSi3k::buildSaveSettingsCommand() const
+{
+    return buildCommand(getSaveSettingsCommand(), 0x00, 0x00);
+}
+
 int ProtocolSi3k::parseTimezone(const QByteArray &data) const
 {
     return data.toInt();
@@ -386,20 +391,16 @@ std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, c
 //     return { lower, upper };
 // }
 
-QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper) const
+QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shift) const
 {
     QByteArray commands;
     int16_t lowerRaw = lower * 10;
     int16_t upperRaw = upper * 10;
 
     commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw >> 8),
-                                            getControlRangeEepromStart()));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw & 0xFF),
-                                            getControlRangeEepromStart() + 1));
+                                            getControlRangeEepromStart() + shift));
     commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw >> 8),
-                                            getControlRangeEepromStart() + 2));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw & 0xFF),
-                                            getControlRangeEepromStart() + 3));
+                                            getControlRangeEepromStart() + shift + 1));
     return commands;
 }
 
@@ -438,34 +439,6 @@ QByteArray ProtocolSi3k::buildSetControlFlagsCommand(uint8_t flags) const
     return QByteArray();
 }
 
-
-// ==================== CONTROL RANGES 8 (заглушка) ====================
-QByteArray ProtocolSi3k::buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                                     int outTempLower, int outTempUpper,
-                                                     int inHumidLower, int inHumidUpper,
-                                                     int outHumidLower, int outHumidUpper) const
-{
-    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
-    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
-    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
-    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "ProtocolSi3k::buildControlRanges8Commands: not supported";
-    return QByteArray();
-}
-
-void ProtocolSi3k::parseControlRanges8(const QByteArray &data,
-                                       int &inTempLower, int &inTempUpper,
-                                       int &outTempLower, int &outTempUpper,
-                                       int &inHumidLower, int &inHumidUpper,
-                                       int &outHumidLower, int &outHumidUpper) const
-{
-    Q_UNUSED(data);
-    Q_UNUSED(inTempLower); Q_UNUSED(inTempUpper);
-    Q_UNUSED(outTempLower); Q_UNUSED(outTempUpper);
-    Q_UNUSED(inHumidLower); Q_UNUSED(inHumidUpper);
-    Q_UNUSED(outHumidLower); Q_UNUSED(outHumidUpper);
-    qWarning() << "ProtocolSi3k::parseControlRanges8: not supported";
-}
 
 // ==================== ТИП ПОДДЕРЖКИ ====================
 bool ProtocolSi3k::supportsControlFlags() const

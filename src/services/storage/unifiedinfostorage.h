@@ -12,10 +12,70 @@ class UnifiedInfoStorage : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+
+    // Основные свойства
     Q_PROPERTY(uint timezoneShift READ getTimezone WRITE setTimezone NOTIFY timezoneChanged)
-    // Q_PROPERTY(QString dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(QString logStartTime READ getLogCutStartTimeString NOTIFY logsStartTimeChanged)
-    Q_PROPERTY(QString logEndTime READ getLogCutEndTimeString NOTIFY logsEndTimeChanged)
+    Q_PROPERTY(QString modelDevice READ getModelDevice NOTIFY activeDeviceChanged)
+    Q_PROPERTY(QString fwVersion READ getFwVersion NOTIFY fwVersionChanged)
+    Q_PROPERTY(QString sn READ getSn NOTIFY snChanged)
+    Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    Q_PROPERTY(QDate verificationDate READ getVerificationDate WRITE setVerificationDate)
+    Q_PROPERTY(QByteArray deviceInfo READ getDeviceInfo WRITE setDeviceInfo)
+
+    // Свойства измерений
+    Q_PROPERTY(int measureInterval READ getMeasureInterval WRITE setMeasureInterval NOTIFY intervalChanged)
+    Q_PROPERTY(int startDelay READ getStartDelay WRITE setStartDelay NOTIFY startDelayChanged)
+    Q_PROPERTY(float temperature READ getTemperature WRITE setTemperature)
+    Q_PROPERTY(float humid READ getHumid WRITE setHumid)
+
+    // Свойства логов
+    Q_PROPERTY(QString logStartTime READ getLogStartTimeString NOTIFY logsStartTimeChanged)
+    Q_PROPERTY(QString logEndTime READ getLogEndTimeString NOTIFY logsEndTimeChanged)
+    Q_PROPERTY(QString logDuration READ getLogDurationString)
+    Q_PROPERTY(QString logCutStartTime READ getLogCutStartTimeString NOTIFY logsStartTimeChanged)
+    Q_PROPERTY(QString logCutEndTime READ getLogCutEndTimeString NOTIFY logsEndTimeChanged)
+
+    // Свойства статистики
+    Q_PROPERTY(float minTemperature READ getMinTemperature)
+    Q_PROPERTY(float maxTemperature READ getMaxTemperature)
+    Q_PROPERTY(float averageTemperature READ getAverageTemperature)
+    Q_PROPERTY(float medianTemperature READ getMedianTemperature)
+
+    // Свойства времени состояний
+    Q_PROPERTY(QString violationTime READ getViolationTimeString)
+    Q_PROPERTY(QString overcoolingTime READ getOvercoolingTimeString)
+    Q_PROPERTY(QString overheatingTime READ getOverheatingTimeString)
+    Q_PROPERTY(QString normTime READ getNormTimeString)
+    Q_PROPERTY(QString underHumidTime READ getUnderHumidTimeString)
+    Q_PROPERTY(QString overHumidTime READ getOverHumidTimeString)
+    Q_PROPERTY(QString measureIntervalString READ getMeasureIntervalString)
+    Q_PROPERTY(QString startDelayString READ getStartDelayString)
+
+    // Свойства местоположения и организации
+    Q_PROPERTY(QString location READ getLocation WRITE setLocation)
+    Q_PROPERTY(QString responsible READ getResponsible WRITE setResponsible)
+    Q_PROPERTY(QString company READ getCompany WRITE setCompany)
+
+    // Свойства для 102
+    Q_PROPERTY(uint8_t volumeLevel READ getVolumeLevel WRITE setVolumeLevel)
+    Q_PROPERTY(uint8_t rangeValue READ getRangeValue WRITE setRangeValue)
+    Q_PROPERTY(uint32_t blockSizeValue READ getBlockSizeValue WRITE setBlockSizeValue)
+    Q_PROPERTY(QByteArray dataBlock READ getDataBlock WRITE setDataBlock)
+    Q_PROPERTY(bool isInnerSensor READ isInnerSensor)
+
+    // Свойства контрольных диапазонов
+    Q_PROPERTY(int innerTempLower READ getInnerTempLower)
+    Q_PROPERTY(int innerTempUpper READ getInnerTempUpper)
+    Q_PROPERTY(int outerTempLower READ getOuterTempLower)
+    Q_PROPERTY(int outerTempUpper READ getOuterTempUpper)
+    Q_PROPERTY(int innerHumidLower READ getInnerHumidLower)
+    Q_PROPERTY(int innerHumidUpper READ getInnerHumidUpper)
+    Q_PROPERTY(int outerHumidLower READ getOuterHumidLower)
+    Q_PROPERTY(int outerHumidUpper READ getOuterHumidUpper)
+    Q_PROPERTY(bool controlStatus READ getControlStatus)
+
+    // Свойства лог-данных
+    Q_PROPERTY(QVector<Data::LogPoint> logData READ getLogData NOTIFY logsDataChanged)
 
 public:
     UnifiedInfoStorage();
@@ -26,24 +86,28 @@ public:
     void setLogProcessor(std::unique_ptr<LogProcessor> processor);
     LogProcessor* logProcessor() const { return m_processor.get(); }
 
-    // Getters (полностью совместимые с UnifiedInfoStorage)
-    Q_INVOKABLE uint getTimezone() const { return m_timezoneShift; }
+    // Getters
+    uint getTimezone() const { return m_timezoneShift; }
+
+    // Эти методы остаются Q_INVOKABLE для совместимости с C++ кодом
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
+
     QDate getVerificationDate() const { return m_verificationDate; }
-    Q_INVOKABLE QString getModelDevice() const { return m_modelDevice; }
-    Q_INVOKABLE QString getFwVersion() const { return m_fwVersion; }
-    Q_INVOKABLE QString getSn() const { return m_serialNumber; }
-    Q_INVOKABLE QDateTime getDateTime() const { return m_dateTime; }
-    Q_INVOKABLE QByteArray getDeviceInfo() const { return m_deviceInfo; }
-    Q_INVOKABLE int getMeasureInterval() const { return m_measureInterval; }
-    Q_INVOKABLE int getStartDelay() const { return m_startDelay; }
+    QString getModelDevice() const { return m_modelDevice; }
+    QString getFwVersion() const { return m_fwVersion; }
+    QString getSn() const { return m_serialNumber; }
+    QDateTime getDateTime() const { return m_dateTime; }
+    QByteArray getDeviceInfo() const { return m_deviceInfo; }
+    int getMeasureInterval() const { return m_measureInterval; }
+    int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
-    Q_INVOKABLE QString getLogStartTimeString();
-    Q_INVOKABLE QString getLogEndTimeString();
-    Q_INVOKABLE QString getLogDurationString();
-    Q_INVOKABLE QString getLogCutStartTimeString();
-    Q_INVOKABLE QString getLogCutEndTimeString();
+
+    QString getLogStartTimeString();
+    QString getLogEndTimeString();
+    QString getLogDurationString();
+    QString getLogCutStartTimeString();
+    QString getLogCutEndTimeString();
 
     float getMinTemperature();
     float getMaxTemperature();
@@ -62,7 +126,6 @@ public:
     QString getResponsible() const { return m_responsible; }
     QString getCompany() const { return m_companyName; }
 
-    // Специфичные для 102 методы (для обратной совместимости с InfoStorage102)
     float getTemperature() const { return m_temperature; }
     float getHumid() const { return m_humidityIn; }
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
@@ -75,28 +138,19 @@ public:
     void setControlFlag(int index, bool value);
     bool isInnerSensor() const { return m_isInnerSensor; }
 
-    // ==================== CONTROL RANGES 8 (для 212) ====================
-    void setInnerTempRange(int lower, int upper);
     int getInnerTempLower() const;
     int getInnerTempUpper() const;
-
-    void setOuterTempRange(int lower, int upper);
     int getOuterTempLower() const;
     int getOuterTempUpper() const;
-
-    void setInnerHumidRange(int lower, int upper);
     int getInnerHumidLower() const;
     int getInnerHumidUpper() const;
-
-    void setOuterHumidRange(int lower, int upper);
     int getOuterHumidLower() const;
     int getOuterHumidUpper() const;
-
     bool getControlStatus() const { return m_isControlled; }
 
     std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t> getRangeFor211();
 
-    // Setters (полностью совместимые)
+    // Setters
     void setTemperature(float t);
     void setHumid(float h);
     void setVerificationDate(const QDate& d);
@@ -104,6 +158,17 @@ public:
     void setFwVersion(const QString& fw);
     void setSn(const QString& sn);
     void setControlFlags(uint8_t flags);
+    void setTimezone(int shift);
+    void setDeviceInfo(const QByteArray& info);
+    void setVolumeLevel(uint8_t level);
+    void setBlockSizeValue(uint32_t size);
+    void setDataBlock(const QByteArray& db);
+    void setRangeValue(uint8_t range);
+    void setControlSettings(std::array<bool, 9> array);
+    void setControlStatus(bool status);
+    void setSensorType211(bool isInner);
+
+    // Методы для QML
     Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setDateTime(const QDateTime& dt);
@@ -118,20 +183,15 @@ public:
     Q_INVOKABLE void setLocation(const QString& place);
     Q_INVOKABLE void setResponsible(const QString& name);
     Q_INVOKABLE void setCompany(const QString& company);
-    void setTimezone(int shift);
 
-    void setDeviceInfo(const QByteArray& info);
-    void setVolumeLevel(uint8_t level);
-    void setBlockSizeValue(uint32_t size);
-    void setDataBlock(const QByteArray& db);
-    void setRangeValue(uint8_t range);
-    void setControlSettings(std::array<bool, 9> array);
-    void setControlStatus(bool status);
+    void setInnerTempRange(int lower, int upper);
+    void setOuterTempRange(int lower, int upper);
+    void setInnerHumidRange(int lower, int upper);
+    void setOuterHumidRange(int lower, int upper);
     void setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
                         uint8_t InHumidLower, uint8_t InHumidUpper,
                         int8_t OutTempLower, int8_t OutTempUpper,
                         uint8_t OutHumidLower, uint8_t OutHumidUpper);
-    void setSensorType211(bool isInner);
 
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data);
@@ -157,7 +217,6 @@ signals:
     void logsStartTimeChanged(const QString& start);
     void logsEndTimeChanged(const QString& end);
 
-
 private:
     void updateFilteredLogs();
     QString getDaysSuffix(int days);
@@ -165,7 +224,6 @@ private:
     QString getMinutesSuffix(int minutes);
     void dumpLogs(const QVector<Data::LogPoint>& data);
 
-    // Bridge: процессор логов
     std::unique_ptr<LogProcessor> m_processor;
 
     uint m_timezoneShift = 0;
@@ -180,16 +238,6 @@ private:
 
     int m_temperatureControlLower = 0;
     int m_temperatureControlUpper = 0;
-
-    int m_innerTempLower = 0;
-    int m_innerTempUpper = 0;
-    int m_outerTempLower = 0;
-    int m_outerTempUpper = 0;
-    int m_innerHumidLower = 0;
-    int m_innerHumidUpper = 0;
-    int m_outerHumidLower = 0;
-    int m_outerHumidUpper = 0;
-
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsCut;
@@ -214,8 +262,6 @@ private:
     bool m_isInnerSensor = true;
     bool m_isControlled = true;
 
-
-    // Диапазоны для 211
     int8_t m_inTempLower = 0;
     int8_t m_inTempUpper = 0;
     int8_t m_outTempLower = 0;

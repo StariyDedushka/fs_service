@@ -338,59 +338,20 @@ QByteArray Protocol212::buildSetControlFlagsCommand(uint8_t flags) const
     return QByteArray();
 }
 
-QByteArray Protocol212::buildControlRangeCommands(int lower, int upper) const
-{
-    Q_UNUSED(lower);
-    Q_UNUSED(upper);
-    qWarning() << "Protocol212::buildControlRangeCommands: not supported, use buildControlRanges8Commands";
-    return QByteArray();
-}
-
-QByteArray Protocol212::buildControlRanges8Commands(int inTempLower, int inTempUpper,
-                                                    int outTempLower, int outTempUpper,
-                                                    int inHumidLower, int inHumidUpper,
-                                                    int outHumidLower, int outHumidUpper) const
+QByteArray Protocol212::buildControlRangeCommands(int lower, int upper, int shift) const
 {
     QByteArray commands;
-
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(inTempLower), 0x44));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(inTempUpper), 0x45));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(outTempLower), 0x46));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(outTempUpper), 0x47));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(inHumidLower), 0x48));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(inHumidUpper), 0x49));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(outHumidLower), 0x4A));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(outHumidUpper), 0x4B));
-
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lower), getControlRangeEepromStart() + shift * 2));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upper), getControlRangeEepromStart() + shift * 2 + 1));
     return commands;
 }
 
-void Protocol212::parseControlRanges8(const QByteArray &data,
-                                      int &inTempLower, int &inTempUpper,
-                                      int &outTempLower, int &outTempUpper,
-                                      int &inHumidLower, int &inHumidUpper,
-                                      int &outHumidLower, int &outHumidUpper) const
+
+QByteArray Protocol212::buildSaveSettingsCommand() const
 {
-    if (data.size() < 8) {
-        qWarning() << "Protocol212::parseControlRanges8: insufficient data size" << data.size();
-        return;
-    }
-
-    inTempLower = static_cast<int8_t>(data[0]);
-    inTempUpper = static_cast<int8_t>(data[1]);
-    outTempLower = static_cast<int8_t>(data[2]);
-    outTempUpper = static_cast<int8_t>(data[3]);
-    inHumidLower = static_cast<int8_t>(data[4]);
-    inHumidUpper = static_cast<int8_t>(data[5]);
-    outHumidLower = static_cast<int8_t>(data[6]);
-    outHumidUpper = static_cast<int8_t>(data[7]);
-
-    qDebug() << "Protocol212::parseControlRanges8:"
-             << "inT" << inTempLower << inTempUpper
-             << "outT" << outTempLower << outTempUpper
-             << "inH" << inHumidLower << inHumidUpper
-             << "outH" << outHumidLower << outHumidUpper;
+    return buildCommand(getSaveSettingsCommand(), 0x00, 0x00);
 }
+
 
 // uint8_t Protocol212::getSensorSelectEeprom() const
 // {

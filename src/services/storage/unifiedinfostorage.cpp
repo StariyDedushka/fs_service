@@ -304,18 +304,22 @@ void UnifiedInfoStorage::setSn(const QString& sn)
 void UnifiedInfoStorage::setControlRangeLower(Sensors::ReadingType type, int limit)
 {
     m_currentRanges[type].first = limit;
+    Logger::logInfo("Set control range lower to " + QString::number(limit));
     emit controlRangesChanged(type, limit, getControlRangeUpper(type));
 }
 
 void UnifiedInfoStorage::setControlRangeUpper(Sensors::ReadingType type, int limit)
 {
     m_currentRanges[type].second = limit;
+    Logger::logInfo("Set control range upper to " + QString::number(limit));
     emit controlRangesChanged(type, getControlRangeLower(type), limit);
 }
 
 void UnifiedInfoStorage::setControlRange(Sensors::ReadingType type, int min, int max)
 {
     m_currentRanges[type] = {min, max};
+    Logger::logInfo("Set control range lower to " + QString::number(min));
+    Logger::logInfo("Set control range upper to " + QString::number(max));
     emit controlRangesChanged(type, min, max);
 }
 
@@ -509,66 +513,66 @@ void UnifiedInfoStorage::setControlFlag(int index, bool value)
 // ==================== CONTROL RANGES 8 (212) ====================
 void UnifiedInfoStorage::setInnerTempRange(int lower, int upper)
 {
-    m_innerTempLower = lower;
-    m_innerTempUpper = upper;
+    m_inTempLower = lower;
+    m_inTempUpper = upper;
 }
 
 int UnifiedInfoStorage::getInnerTempLower() const
 {
-    return m_innerTempLower;
+    return m_inTempLower;
 }
 
 int UnifiedInfoStorage::getInnerTempUpper() const
 {
-    return m_innerTempUpper;
+    return m_inTempUpper;
 }
 
 void UnifiedInfoStorage::setOuterTempRange(int lower, int upper)
 {
-    m_outerTempLower = lower;
-    m_outerTempUpper = upper;
+    m_outTempLower = lower;
+    m_outTempUpper = upper;
 }
 
 int UnifiedInfoStorage::getOuterTempLower() const
 {
-    return m_outerTempLower;
+    return m_outTempLower;
 }
 
 int UnifiedInfoStorage::getOuterTempUpper() const
 {
-    return m_outerTempUpper;
+    return m_outTempUpper;
 }
 
 void UnifiedInfoStorage::setInnerHumidRange(int lower, int upper)
 {
-    m_innerHumidLower = lower;
-    m_innerHumidUpper = upper;
+    m_inHumidLower = lower;
+    m_inHumidUpper = upper;
 }
 
 int UnifiedInfoStorage::getInnerHumidLower() const
 {
-    return m_innerHumidLower;
+    return m_inHumidLower;
 }
 
 int UnifiedInfoStorage::getInnerHumidUpper() const
 {
-    return m_innerHumidUpper;
+    return m_inHumidUpper;
 }
 
 void UnifiedInfoStorage::setOuterHumidRange(int lower, int upper)
 {
-    m_outerHumidLower = lower;
-    m_outerHumidUpper = upper;
+    m_outHumidLower = lower;
+    m_outHumidUpper = upper;
 }
 
 int UnifiedInfoStorage::getOuterHumidLower() const
 {
-    return m_outerHumidLower;
+    return m_outHumidLower;
 }
 
 int UnifiedInfoStorage::getOuterHumidUpper() const
 {
-    return m_outerHumidUpper;
+    return m_outHumidUpper;
 }
 
 void UnifiedInfoStorage::setSensorType211(bool isInner)
