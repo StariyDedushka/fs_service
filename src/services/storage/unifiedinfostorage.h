@@ -111,6 +111,10 @@ public:
 
     float getMinTemperature();
     float getMaxTemperature();
+    float getMinHumidity();
+    float getMaxHumidity();
+    float getAverageHumidity();
+    float getAverageWeightedHumidity();
     float getAverageTemperature();
     float getMedianTemperature();
     QString getViolationTimeString();

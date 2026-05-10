@@ -131,7 +131,7 @@ void PdfExporter212::createPdf()
     drawRow("Средняя температура:", QString::number(m_storage->getAverageTemperature()) + " °C");
     drawRow("Средневзвешенная температура:", QString::number(m_storage->getMedianTemperature()) + " °C");
 
-    drawRow("Максимальная влажность:", QString::number(m_storage->getMaxTemperature()) + " °C");
+    drawRow("Максимальная влажность:", QString::number(m_storage->getMaxHumidity()) + " °C");
     drawRow("Минимальная влажность:", QString::number(m_storage->getMinTemperature()) + " °C");
     drawRow("Средняя влажность:", QString::number(m_storage->getAverageTemperature()) + " °C");
     drawRow("Средневзвешенная влажность:", QString::number(m_storage->getMedianTemperature()) + " °C");

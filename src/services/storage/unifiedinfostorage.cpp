@@ -82,6 +82,23 @@ float UnifiedInfoStorage::getMedianTemperature() {
     return m_processor->calculateWeightedAverageTemperature(m_logs);
 }
 
+float UnifiedInfoStorage::getMinHumidity() {
+    return m_processor->calculateMinHumidity(m_logs);
+}
+
+float UnifiedInfoStorage::getMaxHumidity() {
+    return m_processor->calculateMaxTemperature(m_logs);
+}
+
+float UnifiedInfoStorage::getAverageHumidity() {
+    return m_processor->calculateAverageTemperature(m_logs);
+}
+
+float UnifiedInfoStorage::getAverageWeightedHumidity() {
+    return m_processor->calculateWeightedAverageTemperature(m_logs);
+}
+
+
 QString UnifiedInfoStorage::getDaysSuffix(int days) {
     if(days >= 20 || days <= 10) {
         days %= 10;

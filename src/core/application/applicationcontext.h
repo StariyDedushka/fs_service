@@ -10,10 +10,6 @@
 #include <QThread>
 
 #include "serialmanager.h"
-#include "protocol102.h"
-#include "protocolsi3k.h"
-#include "protocol212.h"
-#include "abstractexporttable.h"
 #include "exportdispatcher.h"
 #include "unifiedinfostorage.h"
 #include "databridge.h"
@@ -31,6 +27,9 @@ class SerialProtocolDispatcher;
 class DataBridge;
 class DaemonCore;
 class ExporterSignalProxy;
+class Protocol102;
+class Protocol212;
+class ProtocolSi3k;
 
 class ApplicationContext : public QObject {
     Q_OBJECT
@@ -39,23 +38,57 @@ class ApplicationContext : public QObject {
     Q_PROPERTY(DataBridge* dataBridge READ getDataBridge CONSTANT FINAL)
 
 public:
+    /**
+     * @brief constructs most major objects of the application and manages their memory
+     * @param this object's Qt parent used for automatic memory management
+     * @param this parameter determines whether the application is launched in daemon mode (no UI)
+     */
     ApplicationContext(QObject *parent = nullptr, bool daemonMode = false);
     ~ApplicationContext();
 
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
     DataBridge *getDataBridge() const { return m_dataBridge.get(); }
 
+    /**
+     * @brief Initializes QML data types such as singleton service objects for use in QML
+     * @see qmlRegisterType
+     * @see qmlRegisterSingletonInstance
+     * @see setupDataBridge()
+     */
     void initializeQmlTypes();
+    /**
+     * @brief registers the data bridge in the web channel used in charts
+     * @details Charts.js that is used in the application for chart rendering is communicated with through a c++-js data bridge.
+     * That bridge needs to be registered in a WebChannel object to be used by the browser emulator
+     */
     void setupDataBridge();
 
 private:
+    /**
+     * @brief sets up all Qt connections between the application's classes
+     */
     void initConnections();
+    /**
+     * @brief registers microcontroller protocols in the protocol dispatcher object for further dispatching
+     */
     void registerProtocols();
+    /**
+     * @brief registers exporter objects in the PDF/XLSX exporter dispatcher for further dispatching
+     * @pre m_serialDispatcher и m_serialManager are initialized in the constructor
+     * @see SerialProtocolDispatcher::registerProtocolFactory()
+     * @see SerialProtocolDispatcher::setActiveProtocol()
+     * @see Protocol212, ProtocolSi3k, Protocol102
+     */
     void registerExporters();
-    void registerStorage();
+    /**
+     * @brief sets up the serial manager class in a separate thread
+     * @details the function is one of the first called initializers that calls protocol intiialization (for own use)
+     * and Qt connection init procedure
+     * @see registerProtocols()
+     * @see initConnections()
+     */
     void initSerialManager();
 
-    // Единое хранилище (теперь одно вместо двух)
     std::unique_ptr<UnifiedInfoStorage> m_unifiedStorage;
 
     // Диспетчеры
@@ -63,7 +96,7 @@ private:
     std::unique_ptr<ExportDispatcher> m_exportDispatcher;
     std::unique_ptr<PdfExporterDispatcher> m_pdfExportDispatcher;
 
-    // Экспортёры (остаются специфичными для типов устройств)
+    // Экспортёры
     std::unique_ptr<ExportTable102> m_exportTable102;
     std::unique_ptr<ExportTable212> m_exportTable212;
     std::unique_ptr<ExportTableSi3k> m_exportTableSi3k;
@@ -72,7 +105,6 @@ private:
     std::unique_ptr<PdfExporter102> m_pdfExporter102;
     std::unique_ptr<PdfExporter212> m_pdfExporter212;
 
-    // Единый менеджер (один вместо двух)
     std::unique_ptr<SerialManager> m_serialManager;
 
     // Прокси для QML

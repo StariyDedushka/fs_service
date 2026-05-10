@@ -1,12 +1,14 @@
 // applicationcontext.cpp
 #include "applicationcontext.h"
 #include "logging.h"
-// #include "applicationconfiguration.h"
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
 #include "serialprotocoldispatcher.h"
 #include "exportersignalproxy.h"
 #include "daemoncore.h"
+#include "protocol102.h"
+#include "protocol212.h"
+#include "protocolsi3k.h"
 
 #include "unifiedinfostorage.h"
 #include <QtWebChannel/QWebChannel>
@@ -29,9 +31,9 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_pdfExporter102 = std::make_unique<PdfExporter102>(m_unifiedStorage.get());
     m_pdfExporter212 = std::make_unique<PdfExporter212>(m_unifiedStorage.get());
 
-    initSerialManager();  // ← асинхронный вызов
-    registerExporters();  // ← это можно делать сразу, т.к. exportDispatcher уже есть
-    // registerProtocols() и initConnections() теперь внутри initSerialManager() после создания диспетчера
+    initSerialManager();  // ← async call
+    registerExporters();  // ← can be done immediately since exportDispatcher already exists
+    // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
 
     if (!m_daemonMode)
         initializeQmlTypes();
@@ -43,43 +45,43 @@ void ApplicationContext::initSerialManager()
 {
     m_serialThread = new QThread(this);
 
-    // Создаём менеджер
+    // Create manager
     auto* manager = new SerialManager(m_unifiedStorage.get());
 
-    // Перемещаем в поток
+    // Move to thread
     manager->moveToThread(m_serialThread);
 
-    // Сохраняем указатель
+    // Save pointer
     m_serialManager.reset(manager);
 
-    // Создаём диспетчер (в главном потоке)
+    // Create dispatcher (in main thread)
     m_serialDispatcher = std::make_unique<SerialProtocolDispatcher>(
         m_serialManager.get(), m_unifiedStorage.get());
 
-    // Запускаем поток
+    // Start thread
     m_serialThread->start();
 
-    // Инициализируем COM-порт в рабочем потоке
+    // Initialize COM port in worker thread
     QMetaObject::invokeMethod(m_serialManager.get(), &SerialManager::initComPort, Qt::QueuedConnection);
 
-    // Регистрируем протоколы и соединения
+    // Register protocols and connections
     registerProtocols();
     initConnections();
 }
 
 ApplicationContext::~ApplicationContext()
 {
-    // Отключаем соединения с потоком
+    // Disconnect thread connections
     disconnect(m_serialThread, nullptr, nullptr, nullptr);
 
-    // Закрываем порт в потоке менеджера
+    // Close port in manager's thread
     if (m_serialThread->isRunning()) {
         QMetaObject::invokeMethod(m_serialManager.get(), [this]() {
             m_serialManager->closeSerialPort();
         }, Qt::BlockingQueuedConnection);
     }
 
-    // Завершаем поток
+    // Terminate thread
     m_serialThread->quit();
     m_serialThread->wait();
 
@@ -92,7 +94,7 @@ void ApplicationContext::registerProtocols()
 
     m_serialDispatcher->registerProtocolFactory("102", [this]() {
         auto protocol = std::make_unique<Protocol102>();
-        protocol->setParent(m_serialManager.get());  // Важно для правильного parent
+        protocol->setParent(m_serialManager.get());  // Important for correct parent
         return protocol;
     });
 
@@ -124,33 +126,29 @@ void ApplicationContext::registerExporters()
     m_pdfExportDispatcher->registerExporter("212", m_pdfExporter212.get());
 }
 
-void ApplicationContext::registerStorage() {
-    // if(!m_infoDispatcher) return;
-    // m_infoDispatcher->registerStorage("102", m_)
-}
 
 void ApplicationContext::initConnections()
 {
 
-    // === Соединения для данных от устройства ===
+    // === Connections for data from device ===
     connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::controlRangeReadFinished,
             m_dataBridge.get(), &DataBridge::onControlRangeReady, Qt::QueuedConnection);
 
-    // Логи идут в хранилище
+    // Logs go to storage
     connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::logDataReady,
             m_unifiedStorage.get(), &UnifiedInfoStorage::setLogData);
 
-    // === Соединения хранилища с UI ===
+    // === Storage connections to UI ===
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::logsDataChanged,
             m_dataBridge.get(), &DataBridge::onLogDataReady);
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::controlRangesChanged,
             m_dataBridge.get(), &DataBridge::onControlRangeReady);
 
-    // === Смена активного протокола ===
-    // applicationcontext.cpp - в initConnections() добавить
+    // === Active protocol change ===
+    // applicationcontext.cpp - add inside initConnections()
     connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::deviceFound,
             this, [this](const QString& type) {
-                // Убеждаемся, что активный протокол соответствует найденному устройству
+                // Ensure active protocol matches the found device
                 if (m_serialDispatcher->activeProtocol() != type) {
                     m_serialDispatcher->setActiveProtocol(type);
                 }
@@ -174,27 +172,27 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 
 void ApplicationContext::initializeQmlTypes()
 {
-    // Регистрация типов для QML
+    // Register types for QML
     qmlRegisterType<TableModelIntervals>("fs_service.ViewModels", 1, 0, "TableModelIntervals");
     qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
 
-    // Синглтоны для QML
+    // Singletons for QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "PdfExportDispatcher", m_pdfExportDispatcher.get());
     qmlRegisterUncreatableMetaObject(
-        Sensors::staticMetaObject,   // мета-объект namespace
-        "fs_service.Sensors",        // URI, по которому импортируем в QML
-        1, 0,                        // мажорная и минорная версии
-        "Sensors",                   // имя в QML (то, что пишем перед точкой)
+        Sensors::staticMetaObject,   // namespace meta-object
+        "fs_service.Sensors",        // URI to import in QML
+        1, 0,                        // major and minor versions
+        "Sensors",                   // name in QML (what is written before the dot)
         "Cannot create Sensors namespace"
         );
 
-    // Интерфейсы (не создаваемые)
+    // Interfaces (non-creatable)
 
-    // Настройка DataBridge для WebChannel
+    // Setup DataBridge for WebChannel
     setupDataBridge();
 }
 

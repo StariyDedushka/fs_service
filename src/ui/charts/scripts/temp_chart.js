@@ -280,7 +280,7 @@ function updateChart(data) {
     if (!chart) return;
 
     chart.data.labels = data.labels;
-    chart.data.datasets[0].data = data.values;
+    chart.data.datasets[0].data = data.temperature;
     chart.data.datasets[1].data = makeConstantArray(data.labels.length, controlRanges.upper);
     chart.data.datasets[2].data = makeConstantArray(data.labels.length, controlRanges.lower);
 

@@ -17,6 +17,11 @@ public:
     float calculateAverageTemperature(const QVector<Data::LogPoint>& data) const;
     float calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const;
 
+    float calculateMinHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateMaxHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateAverageHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const;
+
     long calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;

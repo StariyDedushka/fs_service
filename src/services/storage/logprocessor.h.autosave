@@ -1,0 +1,55 @@
+// logprocessorsi3k.h
+#ifndef LOGPROCESSOR_H
+#define LOGPROCESSOR_H
+
+#include <QtCore>
+#include <QtMath>
+#include "data_structures.h"
+
+class LogProcessor : public QObject
+{
+public:
+    /**
+     * @brief decimates a data point vector to the selected size
+     * @param incoming data point vector to decimate
+     * @param final desired data point amount
+     */
+    void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 200);
+
+    float calculateMinTemperature(const QVector<Data::LogPoint>& data) const;
+    float calculateMaxTemperature(const QVector<Data::LogPoint>& data) const;
+    float calculateAverageTemperature(const QVector<Data::LogPoint>& data) const;
+    float calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const;
+
+    float calculateMinHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateMaxHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateAverageHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const;
+    
+    /**
+     * @brief calculates the time of control intervals violation in the input vector
+     * @param incoming vector of data points
+     * @param minutes elapsed between each data point
+     * @return the violation time in minutes
+     */
+    long calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    
+    /**
+     * @brief scores the data points by comparing their fields to provi
+     * @param data
+     * @param minTemp
+     * @param maxTemp
+     * @param minHumidity
+     * @param maxHumidity
+     */
+    void scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp, float minHumidity, float maxHumidity);
+    QVector<Data::LogPoint> decompressLogs(const QVector<Data::LogPoint>& compressed, int measureInterval);
+
+};
+
+#endif // LOGPROCESSOR_H

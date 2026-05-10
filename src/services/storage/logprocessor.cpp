@@ -106,6 +106,46 @@ float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogP
 
 }
 
+float LogProcessor::calculateMinHumidity(const QVector<Data::LogPoint>& data) const {
+    float min = data.first().humidityIn;
+    for(auto& point : data) {
+        if(point.humidityIn < min)
+            min= point.tempCIn;
+    }
+    return min;
+}
+
+float LogProcessor::calculateMaxHumidity(const QVector<Data::LogPoint>& data) const {
+    float max = data.first().humidityIn;
+    for(auto& point : data) {
+        if(point.humidityIn < max)
+            max = point.tempCIn;
+    }
+    return max;
+}
+
+float LogProcessor::calculateAverageHumidity(const QVector<Data::LogPoint>& data) const {
+    float average = 0;
+    float sum = 0;
+    for(auto& point : data)
+        sum += point.humidityIn;
+    average = sum / data.size();
+    return average;
+}
+
+float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const {
+    float weight = 0;
+    float counter = 0;
+    float result = 0;
+    for(auto& point : data) {
+        weight = point.amount * point.humidityIn;
+        counter += point.amount;
+        result += weight;
+    }
+    return result / counter;
+
+}
+
 long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     long time = 0;
     for(auto& point : data)

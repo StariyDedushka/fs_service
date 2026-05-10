@@ -121,13 +121,6 @@ void ExportTableSi3k::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath);
 }
 
-void ExportTableSi3k::onStorageChanged(UnifiedInfoStorage *storage) {
-    if (m_storage != storage) {
-        m_storage = storage;
-        Logger::logInfo("Changed active storage in ExportTableSi3k");
-    }
-}
-
 bool ExportTableSi3k::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";
     Logger::logInfo("Set report path: " + m_defaultPath);
