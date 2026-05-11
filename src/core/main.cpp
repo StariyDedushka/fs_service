@@ -18,6 +18,7 @@ int main(int argc, char *argv[])
   QDir dir("logs");
   dir.mkpath(".");
 
+  // Web Engine is used for Canvas.js to render charts in a web browser environment
   QtWebEngineQuick::initialize();
   QApplication a(argc, argv);
 

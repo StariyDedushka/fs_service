@@ -9,12 +9,16 @@ class ExportTable102: public AbstractExportTable
     Q_OBJECT
 
 public:
-    ExportTable102(UnifiedInfoStorage *storage = nullptr);
+    ExportTable102(UnifiedInfoStorage *storage);
 
 
 public slots:
+    /**
+     * @brief generates an XLSX table from the device's received data
+     * @details uses an QXlsx-1.5.0 library to generate a table of data received from the 102 device:
+     * temperature and humidity data points
+     */
     Q_INVOKABLE void generateTable() override;
-    void onStorageChanged(UnifiedInfoStorage *storage) override;
 
 
 private:

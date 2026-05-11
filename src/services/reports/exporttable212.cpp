@@ -123,12 +123,6 @@ void ExportTable212::generateTable() {
     Logger::logInfo("Finished generating report: " + m_defaultPath);
 }
 
-void ExportTable212::onStorageChanged(UnifiedInfoStorage *storage) {
-    if (m_storage != storage) {
-        m_storage = storage;
-        Logger::logInfo("Changed active storage in ExportTable");
-    }
-}
 
 bool ExportTable212::createFile() {
     m_defaultPath = QDir::currentPath() + "/temperature_report.xlsx";

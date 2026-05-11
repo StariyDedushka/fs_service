@@ -55,6 +55,7 @@ void SerialProtocolDispatcher::setActiveProtocol(const QString &type)
     if (!protocol)
         return;
 
+    // blocking queued connection is required to eliminate possible race conditions
     QMetaObject::invokeMethod(m_manager, [this, p = std::move(protocol)]() mutable {
         m_manager->setProtocol(std::move(p));
     }, Qt::BlockingQueuedConnection);
@@ -69,6 +70,7 @@ void SerialProtocolDispatcher::searchWithAllProtocols()
         return;
 
     m_pendingProtocols = m_protocolTypes;
+    // multithreading guard
     m_isSearching = true;
     searchNextProtocol();
 }

@@ -111,6 +111,10 @@ public:
 
     float getMinTemperature();
     float getMaxTemperature();
+    float getMinHumidity();
+    float getMaxHumidity();
+    float getAverageHumidity();
+    float getAverageWeightedHumidity();
     float getAverageTemperature();
     float getMedianTemperature();
     QString getViolationTimeString();
@@ -188,10 +192,6 @@ public:
     void setOuterTempRange(int lower, int upper);
     void setInnerHumidRange(int lower, int upper);
     void setOuterHumidRange(int lower, int upper);
-    void setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
-                        uint8_t InHumidLower, uint8_t InHumidUpper,
-                        int8_t OutTempLower, int8_t OutTempUpper,
-                        uint8_t OutHumidLower, uint8_t OutHumidUpper);
 
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data);

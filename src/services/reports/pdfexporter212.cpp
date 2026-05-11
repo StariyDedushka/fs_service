@@ -20,7 +20,7 @@ void PdfExporter212::createPdf()
 
     const int pageWidth = painter.viewport().width();
     const int leftColX = 70;
-    const int rightColX = 1100;
+    const int rightColX = 1250;
     int currentY = 60;
 
     // --- Заголовок ---
@@ -48,7 +48,7 @@ void PdfExporter212::createPdf()
         qDebug() << "Original image size:" << image.size();
 
         // Рассчитываем доступную ширину для изображения (с учетом полей)
-        int availableWidth = writer.width() - 40;
+        int availableWidth = writer.width() - 20;
         qDebug() << "Available width:" << availableWidth;
 
         // Если изображение шире доступного места, масштабируем, но с сохранением качества
@@ -131,10 +131,10 @@ void PdfExporter212::createPdf()
     drawRow("Средняя температура:", QString::number(m_storage->getAverageTemperature()) + " °C");
     drawRow("Средневзвешенная температура:", QString::number(m_storage->getMedianTemperature()) + " °C");
 
-    drawRow("Максимальная влажность:", QString::number(m_storage->getMaxTemperature()) + " °C");
-    drawRow("Минимальная влажность:", QString::number(m_storage->getMinTemperature()) + " °C");
-    drawRow("Средняя влажность:", QString::number(m_storage->getAverageTemperature()) + " °C");
-    drawRow("Средневзвешенная влажность:", QString::number(m_storage->getMedianTemperature()) + " °C");
+    drawRow("Максимальная влажность:", QString::number(m_storage->getMaxHumidity()) + "%");
+    drawRow("Минимальная влажность:", QString::number(m_storage->getMinHumidity()) + "%");
+    drawRow("Средняя влажность:", QString::number(m_storage->getAverageHumidity()) + "%");
+    drawRow("Средневзвешенная влажность:", QString::number(m_storage->getAverageWeightedHumidity()) + "%");
 
     drawRow("", "");
 

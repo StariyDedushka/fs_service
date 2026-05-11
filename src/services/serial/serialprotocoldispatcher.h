@@ -14,6 +14,14 @@
 
 class UnifiedInfoStorage;
 
+/**
+ * @brief The SerialProtocolDispatcher class is needed to swap device communication protocols in runtime
+ * @details To communicate with different devices this application uses a generalized SerialManager class
+ * that uses protocol classes to interface with the connected device.
+ * This class makes sure that a device is found when connected and the correct protocol class is selected
+ * for interfacing with the device
+ * @see SerialManager
+ */
 class SerialProtocolDispatcher : public QObject
 {
     Q_OBJECT
@@ -39,10 +47,29 @@ public:
                                  std::function<std::unique_ptr<AbstractSerialProtocol>()> factory);
 
 public slots:
+    /**
+     * @brief set a new protocol as active to interface with a device correctly
+     * @param protocol identificator string (si3k, 102, 212)
+     */
     void setActiveProtocol(const QString &type);
+    /**
+     * @brief tries sending the handshake command with all registered protocols to find the currently connected device
+     */
     void searchWithAllProtocols();
+    /**
+     * @brief wrapper made to start searching for an active device
+     * @see searchWithAllProtocols()
+     */
     void connectToDevice();
+    /**
+     * @brief closes the serial port
+     */
     void closeActivePort();
+    /**
+     * @brief triggers downloading all data from the connected device
+     * @see SerialManager::updateAllData()
+     * @see connectToDevice()
+     */
     void downloadData();
 
 signals:
@@ -69,11 +96,22 @@ private slots:
     void onFailedToConnect();
 
 private:
+    /**
+     * @brief searches for a device trying a new protocol until it receives a valid answer
+     */
     void searchNextProtocol();
+    /**
+     * @brief this class is wrapping and controlling the serial manager class including routing signals through itself
+     */
     void connectManagerSignals();
+    /**
+     * @brief creates a new protocol type, used in the ApplicationContext class to fill the available protocols list
+     * @param type of protocol that will be used every time you need to call a specific protocol
+     * @return returns a smart pointer with the newly created protocol
+     */
     std::unique_ptr<AbstractSerialProtocol> createProtocol(const QString &type);
 
-    // Не владеем — владелец ApplicationContext
+    // Ownership is in the ApplicationContext class
     SerialManager *m_manager = nullptr;
     UnifiedInfoStorage *m_storage = nullptr;
 
@@ -82,6 +120,7 @@ private:
 
     QString m_activeProtocol;
     QStringList m_pendingProtocols;
+    // multithreading protection variable
     bool m_isSearching = false;
 };
 

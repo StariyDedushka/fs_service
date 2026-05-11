@@ -64,7 +64,6 @@ Item {
         height: 40
         anchors.horizontalCenter: chartArea.horizontalCenter
 
-        // Прямой биндинг к свойствам - автоматически обновляется
         text: DeviceInfo.logCutStartTime + " - " + DeviceInfo.logCutEndTime
         font.pixelSize: 14
         verticalAlignment: Text.AlignVCenter

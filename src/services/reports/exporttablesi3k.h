@@ -9,12 +9,11 @@ class ExportTableSi3k: public AbstractExportTable
     Q_OBJECT
 
 public:
-    ExportTableSi3k(UnifiedInfoStorage *storage = nullptr);
+    ExportTableSi3k(UnifiedInfoStorage *storage);
 
 
 public slots:
     Q_INVOKABLE void generateTable() override;
-    void onStorageChanged(UnifiedInfoStorage *storage) override;
 
 
 private:

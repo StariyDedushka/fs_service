@@ -9,14 +9,29 @@
 class LogProcessor : public QObject
 {
 public:
-    // void filterAnomalies(QVector<Data::LogPoint>& data);
-    void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 400);
+    /**
+     * @brief decimates a data point vector to the selected size
+     * @param incoming data point vector to decimate
+     * @param final desired data point amount
+     */
+    void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 200);
 
     float calculateMinTemperature(const QVector<Data::LogPoint>& data) const;
     float calculateMaxTemperature(const QVector<Data::LogPoint>& data) const;
     float calculateAverageTemperature(const QVector<Data::LogPoint>& data) const;
     float calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const;
 
+    float calculateMinHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateMaxHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateAverageHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const;
+
+    /**
+     * @brief calculates the time of control intervals violation in the input vector
+     * @param incoming vector of data points
+     * @param minutes elapsed between each data point
+     * @return the control interval violation time in minutes
+     */
     long calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
@@ -24,7 +39,26 @@ public:
     long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
 
+    /**
+     * @brief scores the data points by comparing their data fields to a selected normal range
+     * @details if the data point's field is out of normal range it gets marked as out of range
+     * @param input vector of data points
+     * @param minimum acceptable temperature
+     * @param maximu acceptable temperature
+     * @param minimum acceptable humidity
+     * @param maximum acceptable humidity
+     */
     void scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp, float minHumidity, float maxHumidity);
+    /**
+     * @brief decompresses logs in case they are encoded by SI-3K
+     * @details SI-3K uses a special algorithm that merges data points with the exact same values.
+     * Merged data looks like data points with an amount parameter that specifies the amount of
+     * following data points with the exact same temperature value. This methods unpacks the data points
+     * to separate them for further use.
+     * @param compressed input vector
+     * @param time interval in minutes between neighboring data points
+     * @return uncompressed data point vector
+     */
     QVector<Data::LogPoint> decompressLogs(const QVector<Data::LogPoint>& compressed, int measureInterval);
 
 };

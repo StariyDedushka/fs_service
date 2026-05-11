@@ -34,7 +34,6 @@ Item {
                 DisplayField {
                     id: snDisplay
                     labelText: "Серийный номер"
-                    // Прямой биндинг к свойству - автоматически обновляется при изменении
                     contentsText: DeviceInfo.sn
                     height: 40
                     width: 250
@@ -46,7 +45,6 @@ Item {
                     height: 40
                     width: 250
                     labelWidth: 160
-                    // Прямой биндинг к свойству
                     contentsText: DeviceInfo.fwVersion
                 }
                 DisplayField {
@@ -55,7 +53,6 @@ Item {
                     labelWidth: 160
                     height: 40
                     width: 250
-                    // Прямой биндинг к свойству
                     contentsText: DeviceInfo.timezoneShift.toString()
                 }
                 DisplayField {
@@ -64,7 +61,6 @@ Item {
                     labelWidth: 160
                     height: 40
                     width: 250
-                    // Прямой биндинг к свойству
                     contentsText: DeviceInfo.dateTime.toLocaleString()
                 }
                 DisplayField {
@@ -73,7 +69,6 @@ Item {
                     labelWidth: 160
                     height: 40
                     width: 250
-                    // Прямой биндинг к свойству
                     contentsText: DeviceInfo.startDelay.toString()
                 }
                 DisplayField {
@@ -82,7 +77,6 @@ Item {
                     labelWidth: 160
                     height: 40
                     width: 250
-                    // Прямой биндинг к свойству
                     contentsText: DeviceInfo.measureInterval.toString()
                 }
             }

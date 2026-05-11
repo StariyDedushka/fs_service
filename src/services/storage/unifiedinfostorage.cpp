@@ -82,6 +82,23 @@ float UnifiedInfoStorage::getMedianTemperature() {
     return m_processor->calculateWeightedAverageTemperature(m_logs);
 }
 
+float UnifiedInfoStorage::getMinHumidity() {
+    return m_processor->calculateMinHumidity(m_logs);
+}
+
+float UnifiedInfoStorage::getMaxHumidity() {
+    return m_processor->calculateMaxHumidity(m_logs);
+}
+
+float UnifiedInfoStorage::getAverageHumidity() {
+    return m_processor->calculateAverageHumidity(m_logs);
+}
+
+float UnifiedInfoStorage::getAverageWeightedHumidity() {
+    return m_processor->calculateWeightedAverageHumidity(m_logs);
+}
+
+
 QString UnifiedInfoStorage::getDaysSuffix(int days) {
     if(days >= 20 || days <= 10) {
         days %= 10;
@@ -466,21 +483,6 @@ void UnifiedInfoStorage::setControlStatus(bool status) {
     m_isControlled = status;
 }
 
-
-void UnifiedInfoStorage::setRangeFor211(int8_t InTempLower, int8_t InTempUpper,
-                                        uint8_t InHumidLower, uint8_t InHumidUpper,
-                                        int8_t OutTempLower, int8_t OutTempUpper,
-                                        uint8_t OutHumidLower, uint8_t OutHumidUpper)
-{
-    m_inTempLower = InTempLower;
-    m_inTempUpper = InTempUpper;
-    m_inHumidLower = InHumidLower;
-    m_inHumidUpper = InHumidUpper;
-    m_outTempLower = OutTempLower;
-    m_outTempUpper = OutTempUpper;
-    m_outHumidLower = OutHumidLower;
-    m_outHumidUpper = OutHumidUpper;
-}
 
 // ==================== CONTROL FLAGS ====================
 void UnifiedInfoStorage::setControlFlags(uint8_t flags)

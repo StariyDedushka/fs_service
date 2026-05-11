@@ -9,12 +9,11 @@ class ExportTable212: public AbstractExportTable
     Q_OBJECT
 
 public:
-    ExportTable212(UnifiedInfoStorage *storage = nullptr);
+    ExportTable212(UnifiedInfoStorage *storage);
 
 
 public slots:
     Q_INVOKABLE void generateTable() override;
-    void onStorageChanged(UnifiedInfoStorage *storage) override;
 
 
 private:
