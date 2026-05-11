@@ -148,9 +148,10 @@ float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoin
 
 long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     long time = 0;
-    for(auto& point : data)
-        if(point.tooHot || point.tooCold)
-            time += timeStep;
+    time = calculateOverheatTime(data, timeStep)
+           + calculateOvercoolTime(data, timeStep)
+           + calculateUnderHumidTime(data, timeStep)
+           + calculateOverHumidTime(data, timeStep);
     return time;
 }
 
