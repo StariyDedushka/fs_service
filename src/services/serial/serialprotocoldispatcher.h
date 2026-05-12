@@ -80,15 +80,17 @@ signals:
     void connected();
 
     // Прокси-сигналы от менеджера
+    void dateTimeReadFinished();
     void controlRangeReadFinished(Sensors::ReadingType type, int min, int max);
     void serialNumberReadFinished(const QString &serialNumber);
     void firmwareVersionReadFinished(const QString &version);
     void logDataReady(const QVector<Data::LogPoint> &data);
     void logsReadFinished();
     void timezoneReadFinished();
-    void inspectionsReadFinished();
+    void verificationDateReadFinished();
     void startDelayReadFinished();
     void intervalReadFinished();
+    void allControlRangesReadFinished();
 
 private slots:
     void onDeviceFound(const QString &deviceType);

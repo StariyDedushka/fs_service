@@ -68,12 +68,17 @@ public:
     // Парсинг логов с timestamp
     // virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
 
-    // Инспекции
-    virtual uint8_t getReadInspectionsCommand() const = 0;
-    virtual uint8_t getReadInspectionsSizeCommand() const = 0;
-    virtual QByteArray buildReadInspectionsCommand() const = 0;
-    virtual QByteArray buildReadInspectionsSizeCommand() const = 0;
-    virtual int parseInspectionsSize(const QByteArray &data) const = 0;
+    // Verification verifications
+    virtual uint8_t getVerificationEepromStart() const = 0;
+    virtual uint8_t getVerificationEepromLength() const = 0;
+    virtual uint8_t getReadVerificationCommand() const = 0;
+    virtual uint8_t getReadVerificationSizeCommand() const = 0;
+    virtual QByteArray buildReadVerificationCommand() const = 0;
+    virtual QByteArray buildReadVerificationSizeCommand() const = 0;
+    virtual uint8_t getWriteVerificationCommand() const = 0;
+    virtual QByteArray buildWriteVerificationCommand(uint8_t shift) const = 0;
+    virtual int parseVerificationSize(const QByteArray &data) const = 0;
+    virtual QDate parseVerificationDate(const QByteArray& data) = 0;
 
     // Firmware
     virtual uint8_t getReadFirmwareCommand() const = 0;

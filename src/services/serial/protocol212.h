@@ -47,11 +47,16 @@ public:
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
     // Инспекции
-    uint8_t getReadInspectionsCommand() const override { return 0x3B; }
-    uint8_t getReadInspectionsSizeCommand() const override { return 0x3A; }
-    QByteArray buildReadInspectionsCommand() const override;
-    QByteArray buildReadInspectionsSizeCommand() const override;
-    int parseInspectionsSize(const QByteArray &data) const override;
+    uint8_t getVerificationEepromStart() const override { return 0x12; }
+    uint8_t getVerificationEepromLength() const override { return 4; }
+    uint8_t getReadVerificationCommand() const override { return 0x15; }
+    uint8_t getReadVerificationSizeCommand() const override { return 0x3A; }
+    QByteArray buildReadVerificationCommand() const override;
+    QByteArray buildReadVerificationSizeCommand() const override;
+    uint8_t getWriteVerificationCommand() const override { return 0x12; }
+    QByteArray buildWriteVerificationCommand(uint8_t shift) const override;
+    QDate parseVerificationDate(const QByteArray& data) override;
+    int parseVerificationSize(const QByteArray &data) const override;
 
     // Прошивка
     uint8_t getReadFirmwareCommand() const override { return 0x3D; }
@@ -112,6 +117,8 @@ public:
 
 private:
     uint8_t calculateChecksum(uint8_t cmd, uint8_t data1, uint8_t data2) const;
+    uint8_t bcdToByte(uint8_t value);
+    uint8_t byteToBcd(uint8_t value);
 };
 
 #endif // PROTOCOL212_H

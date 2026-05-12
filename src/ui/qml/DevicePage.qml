@@ -48,21 +48,19 @@ Item {
                     contentsText: DeviceInfo.fwVersion
                 }
                 DisplayField {
-                    id: timezoneDisplay
-                    labelText: qsTr("Часовой пояс")
-                    labelWidth: 160
-                    height: 40
-                    width: 250
-                    contentsText: DeviceInfo.timezoneShift.toString()
-                }
-                DisplayField {
                     id: timeDisplay
                     labelText: qsTr("Время")
                     labelWidth: 160
                     height: 40
                     width: 250
-                    contentsText: DeviceInfo.dateTime.toLocaleString()
-                }
+                    contentsText: {
+                        var dt = DeviceInfo.dateTime
+                        var datePart = dt.toLocaleString(Qt.locale(), "dd.MM.yyyy")
+                        var timePart = dt.toLocaleString(Qt.locale(), "hh:mm")
+                        var offset = DeviceInfo.timezoneShift
+                        var sign = offset >= 0 ? "+" : ""
+                        return `${datePart} ${timePart} UTC${sign}${offset}`
+                    }                }
                 DisplayField {
                     id: delayDisplay
                     labelText: qsTr("Задержка, мин.")
@@ -140,6 +138,7 @@ Item {
                         SnapSlider {
                             id: sliderTemperature
                             width: 400
+                            threeHandleMode: true
                             property var device
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
@@ -165,9 +164,10 @@ Item {
 
                         SnapSlider {
                             id: sliderHumidity
+                            threeHandleMode: true
                             width: 400
                             property var device
-                            checkpoints: [0, 10, 20, 30, 100]
+                            checkpoints: [20, 30, 50, 65, 80]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {
                                     DeviceInfo.setControlRange(Sensors.HumidityOut, sliderHumidity.from, sliderHumidity.to)

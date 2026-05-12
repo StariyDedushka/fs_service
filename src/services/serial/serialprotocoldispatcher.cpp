@@ -160,13 +160,19 @@ void SerialProtocolDispatcher::connectManagerSignals()
     connect(m_manager, &SerialManager::timezoneReadFinished,
             this, &SerialProtocolDispatcher::timezoneReadFinished,
             Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::inspectionsReadFinished,
-            this, &SerialProtocolDispatcher::inspectionsReadFinished,
+    connect(m_manager, &SerialManager::verificationDateReadFinished,
+            this, &SerialProtocolDispatcher::verificationDateReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::startDelayReadFinished,
             this, &SerialProtocolDispatcher::startDelayReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::intervalReadFinished,
             this, &SerialProtocolDispatcher::intervalReadFinished,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::dateTimeReadFinished,
+            this, &SerialProtocolDispatcher::dateTimeReadFinished,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::allControlRangesReadFinished,
+            this, &SerialProtocolDispatcher::allControlRangesReadFinished,
             Qt::QueuedConnection);
 }

@@ -50,6 +50,7 @@ public slots:
     void writeAcceptableViolationTime();
     void writeMeasureInterval();
     void writeStartDelay();
+    void writeVerificationDate();
     void writeAllSettings();
 
     void readMeasureInterval();
@@ -60,11 +61,11 @@ public slots:
     void readControlFlags();
     void readControlRange();
     void readTimezone();
-    void readInspections();
+    void readVerificationDate();
     void updateAllData();
 
 private slots:
-    // void readInspectionsSize();
+    // void readVerificationDateSize();
 
     bool identifyDevice();
 
@@ -129,10 +130,12 @@ signals:
     void logsReadStarted();
     void logsReadFinished();
     void timezoneReadFinished();
-    void inspectionsReadFinished();
+    void verificationDateReadFinished();
     void startDelayReadFinished();
     void intervalReadFinished();
     void dataReady();
+    void dateTimeReadFinished();
+    void allControlRangesReadFinished();
     // Сигналы подключения
     void deviceFound(const QString &name);
     void deviceDisconnected(const QString &name);

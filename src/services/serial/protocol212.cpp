@@ -210,14 +210,32 @@ QVector<Data::LogPoint> Protocol212::parseLogs(const QByteArray &data, int inter
         point.timestamp = static_cast<quint64>(pointDateTime.toSecsSinceEpoch());
 
         logPoints.append(point);
-       qDebug() << "Point" << logPoints.size() << "time:" << QDateTime::fromSecsSinceEpoch(point.timestamp).toString("hh:mm:ss");
-        qDebug() << "tempIn: " << point.tempCIn << "\nhumidityIn: " << point.humidityIn;
 
         // Следующая точка будет через 60 секунд
         pointDateTime = pointDateTime.addSecs(60);
     }
 
     return logPoints;
+}
+
+
+uint8_t Protocol212::bcdToByte(uint8_t value)
+{
+    uint8_t higher= (value >> 4) & 0x0F;
+    uint8_t lower = value & 0x0F;
+    return higher * 10 + lower;
+}
+
+//convert byte value to the bcd data format, 20(dec) = 0x20(hex)
+uint8_t Protocol212::byteToBcd(uint8_t value)
+{
+    uint8_t bcdhigh = 0;
+
+    while (value >= 10) {
+        bcdhigh++;
+        value -= 10;
+    }
+    return static_cast<uint8_t>(static_cast<uint8_t>(bcdhigh << 4) | value);
 }
 
 uint32_t Protocol212::parseLogSize(const QByteArray &data) const
@@ -237,20 +255,35 @@ std::pair<QDateTime, QDateTime> Protocol212::parseLogStartEndTime(const QByteArr
     return {};
 }
 
-QByteArray Protocol212::buildReadInspectionsCommand() const
+QByteArray Protocol212::buildReadVerificationCommand() const
 {
-    return buildCommand(getReadInspectionsCommand(), 0, 0);
+    return buildCommand(getReadVerificationCommand(), 0, 0);
 }
 
-QByteArray Protocol212::buildReadInspectionsSizeCommand() const
+QByteArray Protocol212::buildReadVerificationSizeCommand() const
 {
-    return buildCommand(getReadInspectionsSizeCommand(), 0, 0);
+    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
 }
 
-int Protocol212::parseInspectionsSize(const QByteArray &data) const
+int Protocol212::parseVerificationSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
+}
+
+QByteArray Protocol212::buildWriteVerificationCommand(uint8_t shift) const {
+    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
+}
+
+QDate Protocol212::parseVerificationDate(const QByteArray& data) {
+    QString year = QString::number(bcdToByte(data[28]))
+                 + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
+    QString month = QString::number(bcdToByte(data[30]));
+    QString day = QString::number(bcdToByte(data[31]));
+    QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
+    if(!verificationDate.isValid() || verificationDate.isNull())
+        return QDate();
+    return verificationDate;
 }
 
 QString Protocol212::parseFirmwareVersion(const QByteArray &data) const

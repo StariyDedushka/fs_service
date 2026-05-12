@@ -596,7 +596,7 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
                               getControlRangeUpper(Sensors::TemperatureIn),
                               getControlRangeLower(Sensors::HumidityIn),
                               getControlRangeUpper(Sensors::HumidityIn));
-    dumpLogs(m_logs);
+    // dumpLogs(m_logs);
     updateFilteredLogs();
 }
 

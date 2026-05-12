@@ -52,10 +52,6 @@ Item {
         // Основная область контента (слева от сайдбара)
         Rectangle {
             id: mainContent
-            // anchors.left: parent.left
-            // anchors.top: parent.top
-            // anchors.bottom: parent.bottom
-            // anchors.right: sidebar.left
             anchors.fill: parent
             anchors.margins: 10
             color: "#f2f5f7"
@@ -292,6 +288,7 @@ Item {
                         easing: Easing.InOutCubic
                         }
                     }
+
                     Behavior on y {
                         SmoothedAnimation {
                         velocity: 400
@@ -305,16 +302,17 @@ Item {
                     volume: 0.8
                     }
 
-
                     Connections {
                         target: SerialDispatcher
-                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
-                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
+                        // handlers are listed in chronological order, descending
                         function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
-                        function onControlRangeReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
+                        function onDateTimeReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("date time read succesful") }
+                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
+                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
+                        function onAllControlRangesReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
                         function onSerialNumberReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
                         function onFirmwareVersionReadFinished(){ loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
-                        function onInspectionsReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("inspections read succesful") }
+                        function onVerificationDateReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("verifications read succesful") }
                         function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
                         function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                     }
@@ -322,18 +320,19 @@ Item {
                     onCounterChanged: {
                         switch(counter) {
 
-                        case 1: popupText.text = qsTr("Читаем интервал записи..."); 			break
-                        case 2: popupText.text = qsTr("Читаем задержку перед измерением...");	break
-                        case 3: popupText.text = qsTr("Читаем контрольный диапазон..."); 		break
-                        case 4: popupText.text = qsTr("Читаем серийный номер...");       		break
-                        case 5: popupText.text = qsTr("Читаем версию прошивки...");     		break
-                        case 6: popupText.text = qsTr("Читаем данные инспекций...");    		break
-                        case 7:
+                        case 1: popupText.text = qsTr("Читаем дату и время устройства..."); 	break
+                        case 2: popupText.text = qsTr("Читаем интервал записи..."); 			break
+                        case 3: popupText.text = qsTr("Читаем задержку перед измерением...");	break
+                        case 4: popupText.text = qsTr("Читаем контрольный диапазон..."); 		break
+                        case 5: popupText.text = qsTr("Читаем серийный номер...");       		break
+                        case 6: popupText.text = qsTr("Читаем версию прошивки...");     		break
+                        case 7: popupText.text = qsTr("Читаем данные инспекций...");    		break
+                        case 8:
                             popupText.text = qsTr("Читаем логи...")
-                            timeout.interval = 10000
+                            timeout.interval = 15000
                             timeout.start()
                             break
-                        case 8:
+                        case 9:
                             popupText.text = qsTr("Чтение завершено!")
                             timeout.interval = 2000
                             timeout.start()
@@ -366,10 +365,11 @@ Item {
                             ProgressBar {
                                 id: progress
                                 implicitWidth: parent.width - 20
-                                height: 30
+                                height: 15
+
                                 x: 10
                                 opacity: value === 1.0 ? 0 : 1
-                                value: loadingPopup.counter / 8.0	// !!! change the constant to the number of current info retrieval steps !!!
+                                value: loadingPopup.counter / 9.0	// !!! change the constant to the number of current info retrieval steps !!!
                                 Behavior on value {
                                     NumberAnimation {
                                         duration: 250

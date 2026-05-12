@@ -279,6 +279,7 @@ void SerialManager::writeAllSettings()
     writeControlRange();
     writeMeasureInterval();
     writeStartDelay();
+    writeVerificationDate();
 }
 
 void SerialManager::readControlFlags()
@@ -402,6 +403,7 @@ void SerialManager::readControlRanges()
         else
             m_storage->setControlStatus(true);
     }
+    emit allControlRangesReadFinished();
 }
 
 void SerialManager::readControlRange()
@@ -425,6 +427,7 @@ void SerialManager::readTimezone()
 
     if (m_protocol->getTimezoneEepromLength() == 0) {
         Logger::logInfo("Protocol doesn't support timezone");
+        emit timezoneReadFinished();
         return;
     }
 
@@ -443,24 +446,45 @@ void SerialManager::readTimezone()
     }
 }
 
-void SerialManager::readInspections()
+void SerialManager::readVerificationDate()
 {
     if (!m_protocol) return;
 
-    QByteArray sizeCmd = m_protocol->buildReadInspectionsSizeCommand();
-    QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
+    // QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
+    // QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
 
-    int size = m_protocol->parseInspectionsSize(sizeResponse);
-    if (size <= 0) {
-        Logger::logInfo("No inspections data available");
-        emit inspectionsReadFinished();
+    // int size = m_protocol->parseVerificationSize(sizeResponse);
+    // if (size <= 0) {
+    //     Logger::logInfo("No verifications data available");
+    //     return;
+    // }
+
+    QByteArray cmd = m_protocol->buildReadVerificationCommand();
+    QByteArray response = requestData(cmd, 100, 3000);
+    QDate verificationDate = m_protocol->parseVerificationDate(response);
+    if(verificationDate.isNull() || !verificationDate.isValid()) {
+        Logger::logError("Received verification data is not valid");
         return;
     }
+    Logger::logInfo("Parsed verification date: " + verificationDate.toString("dd.MM.yyyy"));
+    m_storage->setVerificationDate(verificationDate);
+    emit verificationDateReadFinished();
+}
 
-    QByteArray cmd = m_protocol->buildReadInspectionsCommand();
-    QByteArray response = requestData(cmd, 100, 5000);
+void SerialManager::writeVerificationDate() {
+    QDate verificationDate = m_storage->getVerificationDate();
 
-    emit inspectionsReadFinished();
+    uint8_t date[4];
+    date[0] = static_cast<uint8_t>(verificationDate.year() / 100);
+    date[1] = static_cast<uint8_t>((verificationDate.year() % 100) & 0xFF);
+    date[2] = static_cast<uint8_t>((verificationDate.month() % 100) & 0xFF);
+    date[3] = static_cast<uint8_t>((verificationDate.day() % 100) & 0xFF);
+
+    for(uint8_t i = 0; i < m_protocol->getVerificationEepromLength(); ++i){
+        sendCommands(m_protocol->buildWriteVerificationCommand(i));
+    }
+    m_storage->setVerificationDate(verificationDate);
+    Logger::logWarning("Set new verification date from storage");
 }
 
 void SerialManager::readMeasureInterval()
@@ -471,6 +495,7 @@ void SerialManager::readMeasureInterval()
     QByteArray response = requestData(command, 100, 2000);
     if(m_protocol->type() == "212") {
         m_storage->setMeasureInterval(1);
+        emit intervalReadFinished();
         return;
     }
 
@@ -506,6 +531,7 @@ void SerialManager::readDateTimeFromDevice()
         QDateTime dt = m_protocol->decodeDateTime(response);
         m_storage->setDateTime(dt);
         Logger::logInfo(QString("Device date/time: %1").arg(dt.toString()));
+        emit dateTimeReadFinished();
     }
 }
 
@@ -575,8 +601,9 @@ void SerialManager::readLogs()
     //     response.append(r.isEmpty() ? QByteArray(1, 0) : r);
     // }
 
+
     if (!response.isEmpty()) {
-        dumpLogsRaw(response);
+        // dumpLogsRaw(response);
         QVector<Data::LogPoint> logs =
             m_protocol->parseLogs(response, m_storage->getMeasureInterval());
         Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
@@ -600,7 +627,7 @@ void SerialManager::updateAllData()
     readControlRanges();
     readSerialNumber();
     readFirmwareVersion();
-    readInspections();
+    readVerificationDate();
     readLogs();
 
     emit readingFinished();

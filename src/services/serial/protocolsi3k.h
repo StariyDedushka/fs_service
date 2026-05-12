@@ -48,11 +48,16 @@ public:
     // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
 
     // Инспекции
-    uint8_t getReadInspectionsCommand() const override { return 59; }
-    uint8_t getReadInspectionsSizeCommand() const override { return 58; }
-    QByteArray buildReadInspectionsCommand() const override;
-    QByteArray buildReadInspectionsSizeCommand() const override;
-    int parseInspectionsSize(const QByteArray &data) const override;
+    uint8_t getVerificationEepromStart() const override { return 0x00; }
+    uint8_t getVerificationEepromLength() const override { return 1; }
+    uint8_t getReadVerificationCommand() const override { return 59; }
+    uint8_t getReadVerificationSizeCommand() const override { return 58; }
+    QByteArray buildReadVerificationCommand() const override;
+    QByteArray buildReadVerificationSizeCommand() const override;
+    uint8_t getWriteVerificationCommand() const override { return 0x12; }
+    QByteArray buildWriteVerificationCommand(uint8_t shift) const override;
+    QDate parseVerificationDate(const QByteArray& data) override;
+    int parseVerificationSize(const QByteArray &data) const override;
 
     // Firmware
     uint8_t getReadFirmwareCommand() const override { return 7; }

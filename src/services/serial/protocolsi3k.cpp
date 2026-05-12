@@ -264,20 +264,38 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeWithAutoAlign(const QByteArray& raw,
 
 // ==================== ОСТАЛЬНЫЕ МЕТОДЫ SI3K ====================
 
-QByteArray ProtocolSi3k::buildReadInspectionsCommand() const
+QByteArray ProtocolSi3k::buildReadVerificationCommand() const
 {
-    return buildCommand(getReadInspectionsCommand(), 0, 0);
+    return buildCommand(getReadVerificationCommand(), 0, 0);
 }
 
-QByteArray ProtocolSi3k::buildReadInspectionsSizeCommand() const
+QByteArray ProtocolSi3k::buildReadVerificationSizeCommand() const
 {
-    return buildCommand(getReadInspectionsSizeCommand(), 0, 0);
+    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
 }
 
-int ProtocolSi3k::parseInspectionsSize(const QByteArray &data) const
+int ProtocolSi3k::parseVerificationSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
+}
+
+
+QByteArray ProtocolSi3k::buildWriteVerificationCommand(uint8_t shift) const {
+    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
+}
+
+QDate ProtocolSi3k::parseVerificationDate(const QByteArray& data) {
+    Q_UNUSED(data)
+    // QString year = QString::number(bcdToByte(data[28]))
+    //              + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
+    // QString month = QString::number(bcdToByte(data[30]));
+    // QString day = QString::number(bcdToByte(data[31]));
+    // QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
+    // if(!verificationDate.isValid() || verificationDate.isNull())
+    //     return QDate();
+    // return verificationDate;
+    return QDate();
 }
 
 QString ProtocolSi3k::parseFirmwareVersion(const QByteArray &data) const

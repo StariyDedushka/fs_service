@@ -8,15 +8,23 @@ Item {
     signal rangeChanged(real from, real to)
 
     property int currentIndex: 0
+    property int rightIndex: checkpoints.length > 1 ? checkpoints.length - 1 : 0
+    property bool threeHandleMode: false
 
     readonly property real from: checkpoints.length > 0 ? checkpoints[currentIndex] : 0
-    readonly property real to: checkpoints.length > 1 ? checkpoints[currentIndex + 1] : 0
+    readonly property real to: checkpoints.length > 1 ? checkpoints[rightIndex] : 0
+
+    readonly property bool isFullRange: currentIndex === 0 && rightIndex === checkpoints.length - 1
 
     height: 22
 
     function xForIndex(idx) {
         if (checkpoints.length < 2) return 0
         return idx / (checkpoints.length - 1) * track.width
+    }
+
+    function updateRange() {
+        rangeChanged(root.from, root.to)
     }
 
     Rectangle {
@@ -31,12 +39,12 @@ Item {
         color: "#ddd"
 
         Rectangle {
-            x: handle.x
-            width: handle.width
+            x: root.xForIndex(root.currentIndex)
+            width: root.xForIndex(root.rightIndex) - root.xForIndex(root.currentIndex)
             height: parent.height
             radius: parent.radius
             color: "#4a90d9"
-            visible: root.checkpoints.length > 1
+            visible: root.checkpoints.length > 1 && root.currentIndex < root.rightIndex
         }
 
         Repeater {
@@ -49,7 +57,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 8; height: 8
                 radius: 4
-                color: index <= root.currentIndex + 1 ? "#2a70b9" : "#aaa"
+                color: {
+                    if (root.threeHandleMode) {
+                        return (index >= root.currentIndex && index <= root.rightIndex) ? "#2a70b9" : "#aaa"
+                    } else {
+                        return index <= root.currentIndex + 1 ? "#2a70b9" : "#aaa"
+                    }
+                }
 
                 Text {
                     anchors {
@@ -65,43 +79,244 @@ Item {
         }
     }
 
+    // Левая ручка
+    Rectangle {
+        id: leftHandle
+        visible: root.threeHandleMode && root.checkpoints.length > 1
+        width: 14
+        height: track.height + 10
+        radius: 5
+        color: leftMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        border { color: "white"; width: 2 }
+        anchors.verticalCenter: track.verticalCenter
+
+        x: root.xForIndex(root.currentIndex) - width / 2
+
+        Behavior on x {
+            enabled: !leftMouseArea.pressed
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+
+        MouseArea {
+            id: leftMouseArea
+            anchors.fill: parent
+            anchors.margins: -10
+            drag.target: parent
+            drag.axis: Drag.XAxis
+            // Всегда даём минимальную границу 0 (край трека)
+            drag.minimumX: 0 - parent.width / 2
+            // Максимальная граница - позиция перед правой ручкой
+            drag.maximumX: Math.max(
+                root.xForIndex(root.rightIndex - 1) - parent.width / 2,
+                drag.minimumX + 10  // Минимальный зазор для возможности движения
+            )
+
+            onReleased: {
+                var handleCenter = parent.x + parent.width / 2
+                var maxIdx = Math.max(0, root.rightIndex - 1)
+                var nearestIdx = 0
+                var minDist = Infinity
+                for (var i = 0; i <= maxIdx; i++) {
+                    var dist = Math.abs(handleCenter - root.xForIndex(i))
+                    if (dist < minDist) {
+                        minDist = dist
+                        nearestIdx = i
+                    }
+                }
+                root.currentIndex = nearestIdx
+                updateRange()
+            }
+        }
+    }
+
+    // Правая ручка
+    Rectangle {
+        id: rightHandle
+        visible: root.threeHandleMode && root.checkpoints.length > 1
+        width: 14
+        height: track.height + 10
+        radius: 5
+        color: rightMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        border { color: "white"; width: 2 }
+        anchors.verticalCenter: track.verticalCenter
+
+        x: root.xForIndex(root.rightIndex) - width / 2
+
+        Behavior on x {
+            enabled: !rightMouseArea.pressed
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+
+        MouseArea {
+            id: rightMouseArea
+            anchors.fill: parent
+            anchors.margins: -10
+            drag.target: parent
+            drag.axis: Drag.XAxis
+            // Минимальная граница - позиция после левой ручки
+            drag.minimumX: Math.min(
+                root.xForIndex(root.currentIndex + 1) - parent.width / 2,
+                drag.maximumX - 10  // Минимальный зазор для возможности движения
+            )
+            // Всегда даём максимальную границу (край трека)
+            drag.maximumX: root.xForIndex(root.checkpoints.length - 1) - parent.width / 2
+
+            onReleased: {
+                var handleCenter = parent.x + parent.width / 2
+                var minIdx = Math.min(root.checkpoints.length - 1, root.currentIndex + 1)
+                var nearestIdx = minIdx
+                var minDist = Infinity
+                for (var i = minIdx; i <= root.checkpoints.length - 1; i++) {
+                    var dist = Math.abs(handleCenter - root.xForIndex(i))
+                    if (dist < minDist) {
+                        minDist = dist
+                        nearestIdx = i
+                    }
+                }
+                root.rightIndex = nearestIdx
+                updateRange()
+            }
+        }
+    }
+
+    // Центральная ручка
+    Rectangle {
+        id: centerHandle
+        visible: root.threeHandleMode && root.checkpoints.length > 1
+        width: Math.min(
+            Math.max(20, (root.xForIndex(root.rightIndex) - root.xForIndex(root.currentIndex)) * 0.6),
+            track.width - 10
+        )
+        height: track.height + 10
+        radius: 5
+        color: {
+            if (root.isFullRange) return "#999"
+            return centerMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        }
+        border { color: "white"; width: 2 }
+        anchors.verticalCenter: track.verticalCenter
+        opacity: root.isFullRange ? 0.5 : 1.0
+
+        x: (root.xForIndex(root.currentIndex) + root.xForIndex(root.rightIndex)) / 2 - width / 2
+
+        Behavior on x {
+            enabled: !centerMouseArea.pressed
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+
+        MouseArea {
+            id: centerMouseArea
+            anchors.fill: parent
+            anchors.margins: -10
+            enabled: !root.isFullRange
+            drag.target: parent
+            drag.axis: Drag.XAxis
+
+            property int startLeftIndex: 0
+            property int startRightIndex: 0
+            property real rangeWidth: 0
+
+            onPressed: {
+                startLeftIndex = root.currentIndex
+                startRightIndex = root.rightIndex
+                rangeWidth = root.xForIndex(startRightIndex) - root.xForIndex(startLeftIndex)
+                drag.minimumX = 0 - parent.width / 2
+                drag.maximumX = track.width - parent.width / 2
+            }
+
+            onMouseXChanged: {
+                if (pressed && !root.isFullRange) {
+                    // Ограничиваем позицию, чтобы диапазон не выходил за трек
+                    var newX = parent.x
+                    if (newX < 0 - parent.width / 2) {
+                        parent.x = 0 - parent.width / 2
+                    }
+                    if (newX + parent.width > track.width + parent.width / 2) {
+                        parent.x = track.width - parent.width / 2
+                    }
+                }
+            }
+
+            onReleased: {
+                if (!root.isFullRange) {
+                    var centerX = parent.x + parent.width / 2
+                    var rangeHalf = rangeWidth / 2
+
+                    // Ограничиваем центр
+                    centerX = Math.max(rangeHalf, Math.min(track.width - rangeHalf, centerX))
+
+                    var newLeftX = centerX - rangeHalf
+                    var newRightX = centerX + rangeHalf
+
+                    // Находим ближайшие индексы
+                    var nearestLeft = 0
+                    var nearestRight = root.checkpoints.length - 1
+                    var minLeftDist = Infinity
+                    var minRightDist = Infinity
+
+                    for (var i = 0; i < root.checkpoints.length; i++) {
+                        var dist = Math.abs(newLeftX - root.xForIndex(i))
+                        if (dist < minLeftDist) {
+                            minLeftDist = dist
+                            nearestLeft = i
+                        }
+                        dist = Math.abs(newRightX - root.xForIndex(i))
+                        if (dist < minRightDist) {
+                            minRightDist = dist
+                            nearestRight = i
+                        }
+                    }
+
+                    if (nearestLeft < nearestRight) {
+                        root.currentIndex = nearestLeft
+                        root.rightIndex = nearestRight
+                    }
+
+                    updateRange()
+                }
+            }
+        }
+    }
+
+    // Оригинальная ручка для обычного режима
     Rectangle {
         id: handle
-        // Ширина от левой точки до правой
+        visible: !root.threeHandleMode
         width: root.xForIndex(root.currentIndex + 1) - root.xForIndex(root.currentIndex)
         height: track.height + 10
         radius: 5
-        color: drag.active ? "#2a70b9" : "#4a90d9"
+        color: origMouseArea.pressed ? "#2a70b9" : "#4a90d9"
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
 
         x: root.xForIndex(root.currentIndex)
 
         Behavior on x {
-            enabled: !drag.active
+            enabled: !origMouseArea.pressed
             NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
         }
 
-        DragHandler {
-            id: drag
-            xAxis {
-                minimum: 0
-                maximum: root.xForIndex(root.checkpoints.length - 1)
-            }
-            onActiveChanged: {
-                if (!active) {
-                    var nearest = 0
-                    var minDist = Infinity
-                    for (var i = 0; i < root.checkpoints.length - 1; i++) {
-                        var dist = Math.abs(handle.x - root.xForIndex(i))
-                        if (dist < minDist) {
-                            minDist = dist
-                            nearest = i
-                        }
+        MouseArea {
+            id: origMouseArea
+            anchors.fill: parent
+            anchors.margins: -10
+            drag.target: parent
+            drag.axis: Drag.XAxis
+            drag.minimumX: 0
+            drag.maximumX: root.xForIndex(root.checkpoints.length - 1)
+
+            onReleased: {
+                var nearest = 0
+                var minDist = Infinity
+                for (var i = 0; i < root.checkpoints.length - 1; i++) {
+                    var dist = Math.abs(parent.x - root.xForIndex(i))
+                    if (dist < minDist) {
+                        minDist = dist
+                        nearest = i
                     }
-                    root.currentIndex = nearest
-                    root.rangeChanged(root.from, root.to)
                 }
+                root.currentIndex = nearest
+                updateRange()
             }
         }
     }

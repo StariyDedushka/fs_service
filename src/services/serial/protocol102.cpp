@@ -129,17 +129,33 @@ uint32_t Protocol102::parseLogSize(const QByteArray &data) const
 
 // ==================== ОСТАЛЬНЫЕ МЕТОДЫ 1XX ====================
 
-QByteArray Protocol102::buildReadInspectionsCommand() const
+QByteArray Protocol102::buildReadVerificationCommand() const
 {
-    return buildCommand(getReadInspectionsCommand(), 0, 0);
+    return buildCommand(getReadVerificationCommand(), 0, 0);
 }
 
-QByteArray Protocol102::buildReadInspectionsSizeCommand() const
-{
-    return buildCommand(getReadInspectionsSizeCommand(), 0, 0);
+
+QByteArray Protocol102::buildWriteVerificationCommand(uint8_t shift) const {
+    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
 }
 
-int Protocol102::parseInspectionsSize(const QByteArray &data) const
+QDate Protocol102::parseVerificationDate(const QByteArray& data) {
+    QString year = QString::number(bcdToByte(data[28]))
+                 + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
+    QString month = QString::number(bcdToByte(data[30]));
+    QString day = QString::number(bcdToByte(data[31]));
+    QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
+    if(!verificationDate.isValid() || verificationDate.isNull())
+        return QDate();
+    return verificationDate;
+}
+
+QByteArray Protocol102::buildReadVerificationSizeCommand() const
+{
+    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
+}
+
+int Protocol102::parseVerificationSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
@@ -327,7 +343,6 @@ QByteArray Protocol102::buildSetControlFlagsCommand(uint8_t flags) const
 }
 
 
-
 // ==================== ТИП ПОДДЕРЖКИ ====================
 bool Protocol102::supportsControlFlags() const
 {
@@ -337,4 +352,24 @@ bool Protocol102::supportsControlFlags() const
 bool Protocol102::supportsControlRanges() const
 {
     return false;
+}
+
+
+uint8_t Protocol102::bcdToByte(uint8_t value)
+{
+    uint8_t higher= (value >> 4) & 0x0F;
+    uint8_t lower = value & 0x0F;
+    return higher * 10 + lower;
+}
+
+//convert byte value to the bcd data format, 20(dec) = 0x20(hex)
+uint8_t Protocol102::byteToBcd(uint8_t value)
+{
+    uint8_t bcdhigh = 0;
+
+    while (value >= 10) {
+        bcdhigh++;
+        value -= 10;
+    }
+    return static_cast<uint8_t>(static_cast<uint8_t>(bcdhigh << 4) | value);
 }
