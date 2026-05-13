@@ -246,7 +246,7 @@ Item {
 
                 Popup {
                     id: loadingPopup
-                    height: 150
+                    height: 175
                     width: 350
                     modal: true
                     focus: true
@@ -337,6 +337,7 @@ Item {
                             timeout.interval = 2000
                             timeout.start()
                             downloadFinishedSound.play()
+                            busySpin.running = false
                             break
                         }
                         console.log("counter value: " + loadingPopup.counter)
@@ -389,6 +390,11 @@ Item {
                                 font.pixelSize: 18
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Читаем часовой пояс...")
+                            }
+                            BusyIndicator {
+                                id: busySpin
+                                running: true
+                                anchors.horizontalCenter: parent.horizontalCenter
                             }
                         }
                     }
