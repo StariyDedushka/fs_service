@@ -71,7 +71,7 @@ target_link_libraries(ui
     uiplugin
         Qt6::WebEngineQuick
         Qt6::WebChannel
-        Qt6::quickmultimedia
+        Qt6::Multimedia
     PRIVATE
         Qt6::Quick
 )

@@ -314,9 +314,9 @@ void Protocol102::parseTemperatureHumidity(const QByteArray &data, float &temp, 
     }
 }
 
-std::array<bool, 9> Protocol102::createButtonsMaskByte() {
+// std::array<bool, 9> Protocol102::createButtonsMaskByte() {
 
-}
+// }
 // ==================== CONTROL FLAGS ====================
 uint8_t Protocol102::getControlFlagsEeprom() const
 {

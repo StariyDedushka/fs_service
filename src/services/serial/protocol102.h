@@ -115,9 +115,13 @@ private:
     void controlSettings(const QByteArray& data, bool* settings);
     void resetSpeed();
     void setHighBaudRate();
+<<<<<<< Updated upstream
     std::array<bool, 9> createButtonsMaskByte();
     uint8_t bcdToByte(uint8_t value);
     uint8_t byteToBcd(uint8_t value);
+=======
+    // std::array<bool, 9> createButtonsMaskByte();
+>>>>>>> Stashed changes
 };
 
 #endif // PROTOCOL102_H
