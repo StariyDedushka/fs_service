@@ -126,6 +126,10 @@ public:
 
     virtual QString type() const = 0;
 
+    virtual bool hasControlRange(Sensors::ReadingType range) = 0;
+    virtual QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
+                                                       std::pair<int, int>> &ranges) const = 0;
+
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {
         return command + data1 + data2;

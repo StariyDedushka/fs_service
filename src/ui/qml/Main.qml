@@ -44,24 +44,24 @@ Window {
                     btnChecked: mainPage.dataReceived
                 }
 
-                CustomTabButton {
-                    id: btnReports
-                    btnTextContent: qsTr("Отчеты")
-                    onClicked: loadPage(2)
-                    enabled: mainPage.dataReceived
-                }
+                // CustomTabButton {
+                //     id: btnReports
+                //     btnTextContent: qsTr("Отчеты")
+                //     onClicked: loadPage(2)
+                //     enabled: mainPage.dataReceived
+                // }
 
                 CustomTabButton {
                     id: btnDevice
                     btnTextContent: qsTr("Устройство")
-                    onClicked: loadPage(3)
+                    onClicked: loadPage(2)
                     enabled: mainPage.dataReceived
                 }
 
                 CustomTabButton {
                     id: btnHelp
                     btnTextContent: qsTr("Помощь")
-                    onClicked: loadPage(4)
+                    onClicked: loadPage(3)
                 }
             }
 
@@ -81,7 +81,7 @@ Window {
                 onDataReceivedChanged: stack.currentIndex = 1
             }
             ChartsPage { id: chartsPage }
-            ReportsPage { id: reportsPage }
+            // ReportsPage { id: reportsPage }
             DevicePage { id: devicePage }
             HelpPage { id: helpPage }
         }
@@ -100,8 +100,6 @@ Window {
             case 2:
                 break
             case 3:
-                break
-            case 4:
                 break
         }
     }

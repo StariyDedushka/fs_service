@@ -391,6 +391,18 @@ QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shi
     return commands;
 }
 
+QByteArray ProtocolSi3k::buildWriteControlSettingsCommand(
+    const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
+{
+    QByteArray commands;
+    int shift = 0;
+    for (const auto &[type, range] : ranges) {
+        commands.append(buildControlRangeCommands(range.first, range.second, shift++));
+    }
+    commands.append(buildSaveSettingsCommand());
+    return commands;
+}
+
 void ProtocolSi3k::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
 {
     if (data.size() >= 8) {
@@ -411,6 +423,13 @@ uint8_t ProtocolSi3k::getControlFlagsEeprom() const
 uint8_t ProtocolSi3k::getControlFlagsEepromLength() const
 {
     return 0;
+}
+
+bool ProtocolSi3k::hasControlRange(Sensors::ReadingType range) {
+    if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut)
+        return true;
+    else
+        return false;
 }
 
 uint8_t ProtocolSi3k::parseControlFlags(const QByteArray &data) const

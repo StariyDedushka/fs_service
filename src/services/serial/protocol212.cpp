@@ -364,6 +364,28 @@ uint8_t Protocol212::parseControlFlags(const QByteArray &data) const
     return 0;
 }
 
+bool Protocol212::hasControlRange(Sensors::ReadingType range) {
+    if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut
+        || range == Sensors::HumidityIn || Sensors::HumidityOut)
+        return true;
+    else
+        return false;
+}
+
+QByteArray Protocol212::buildWriteControlSettingsCommand(
+    const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
+{
+    QByteArray commands;
+    int shift = 0;
+    for (const auto &[type, range] : ranges) {
+        commands.append(buildControlRangeCommands(range.first, range.second, shift++));
+    }
+    commands.append(buildSaveSettingsCommand());
+    return commands;
+}
+
+
+
 QByteArray Protocol212::buildSetControlFlagsCommand(uint8_t flags) const
 {
     Q_UNUSED(flags);

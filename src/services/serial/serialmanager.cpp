@@ -221,31 +221,41 @@ void SerialManager::writeDateTime()
     sendCommands(commands);
 }
 
+// serialmanager.cpp:
 void SerialManager::writeControlRange()
 {
     if (!m_protocol) return;
-    QByteArray commands;
 
-    if (m_protocol->supportsControlFlags()) {
-        uint8_t flags = m_storage->getControlFlags();
-        commands = m_protocol->buildSetControlFlagsCommand(flags);
-        Logger::logInfo(QString("Writing control flags: 0x%1").arg(flags, 2, 16, QChar('0')));
-    }
-    else if (m_protocol->supportsControlRanges()) {
-        for(int i = 0; i < m_protocol->getControlRangeEepromLength() / 2; ++i) {
-            Sensors::ReadingType type = static_cast<Sensors::ReadingType>(i);
+    // Собираем диапазоны из хранилища
+    std::map<Sensors::ReadingType, std::pair<int, int>> ranges;
+
+    QList<Sensors::ReadingType> types = {
+        Sensors::TemperatureIn,
+        Sensors::TemperatureOut,
+        Sensors::HumidityIn,
+        Sensors::HumidityOut
+    };
+
+    for (const auto &type : types) {
+        if (m_protocol->hasControlRange(type)) {
             int lower = m_storage->getControlRangeLower(type);
             int upper = m_storage->getControlRangeUpper(type);
-            commands.append(m_protocol->buildControlRangeCommands(lower, upper, i));
-            Logger::logInfo("Writing range value to device: " + QString::number(lower) + "-" + QString::number(upper));
+            if (lower != 0 || upper != 0) {
+                ranges[type] = {lower, upper};
+            }
         }
-        Logger::logInfo(QString("Writing control ranges for device"));
-        commands.append(m_protocol->buildSaveSettingsCommand());
-        sendCommands(commands);
-
-} else {
-        Logger::logWarning("Protocol doesn't support any control settings");
     }
+
+    if (ranges.empty()) {
+        Logger::logWarning("No control ranges to write");
+        return;
+    }
+
+    // Вызываем единый метод, протокол сам решит как обработать
+    QByteArray commands = m_protocol->buildWriteControlSettingsCommand(ranges);
+    sendCommands(commands);
+
+    Logger::logInfo("Control settings written successfully");
 }
 
 void SerialManager::writeAcceptableViolationTime()
@@ -332,78 +342,89 @@ void SerialManager::readControlRanges()
         }
         buf.append(response);
     }
-
-    if (m_protocol->type() == "si3k") {
-        // SI3K: один диапазон температуры
-        auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-
-        m_storage->setControlRange(Sensors::TemperatureIn, lower, upper);
+    QList<Sensors::ReadingType> types {
+            Sensors::TemperatureIn,
+            Sensors::TemperatureOut,
+            Sensors::HumidityIn,
+            Sensors::HumidityOut
+    };
+    uint8_t counter = 0;
+    for(const auto type : types) {
+        if(m_protocol->hasControlRange(type)) {
+            auto [lower, upper] = m_protocol->parseControlRange(type, buf);
+            m_storage->setControlRange(type, lower, upper);
+            m_storage->setControlStatus(true);
+            if(lower == 0 && upper == 0)
+                counter++;
+            emit controlRangeReadFinished(type, lower, upper);
+        }
+    }
+    // if all ranges are zero, control ranges are not active in the device
+    if(counter == types.size())
+        m_storage->setControlStatus(false);
+    else
         m_storage->setControlStatus(true);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, lower, upper);
 
-        Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
-    }
-    else if (m_protocol->type() == "102") {
-        // 102: парсим флаги отдельно для температуры и влажности
-
-        // Диапазон температуры
-        auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-        m_storage->setControlRange(Sensors::TemperatureIn, tempLower, tempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, tempLower, tempUpper);
-
-        // Диапазон влажности
-        auto [humidLower, humidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut,buf);
-        m_storage->setControlRange(Sensors::HumidityIn, humidLower, humidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityIn, humidLower, humidUpper);
-        if(tempLower == 0
-            && tempUpper == 0
-            && humidLower == 0
-            && humidUpper == 0)
-            m_storage->setControlStatus(false);
-        else
-            m_storage->setControlStatus(true);
-
-        Logger::logInfo(QString("102 control ranges - Temp: %1..%2, Humidity: %3..%4")
-                            .arg(tempLower).arg(tempUpper)
-                            .arg(humidLower).arg(humidUpper));
-    }
-    else if (m_protocol->type() == "212") {
-        // 212: 4 диапазона (внутренняя/внешняя температура, внутренняя/внешняя влажность)
-
-        auto [inTempLower, inTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-        m_storage->setControlRange(Sensors::TemperatureIn, inTempLower, inTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, inTempLower, inTempUpper);
-
-        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
-        m_storage->setControlRange(Sensors::TemperatureOut, outTempLower, outTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureOut, outTempLower, outTempUpper);
-
-        auto [inHumidLower, inHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityIn, buf);
-        m_storage->setControlRange(Sensors::HumidityIn, inHumidLower, inHumidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityIn, inHumidLower, inHumidUpper);
-
-        auto [outHumidLower, outHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut, buf);
-        m_storage->setControlRange(Sensors::HumidityOut, outHumidLower, outHumidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityOut, outHumidLower, outHumidUpper);
-
-        Logger::logInfo(QString("212 control ranges - InTemp: %1..%2, OutTemp: %3..%4, InHum: %5..%6, OutHum: %7..%8")
-                            .arg(inTempLower).arg(inTempUpper)
-                            .arg(outTempLower).arg(outTempUpper)
-                            .arg(inHumidLower).arg(inHumidUpper)
-                            .arg(outHumidLower).arg(outHumidUpper));
-        if(inTempLower == 0
-            && inTempUpper == 0
-            && outTempLower == 0
-            && outTempUpper == 0
-            && inHumidLower == 0
-            && inHumidUpper == 0
-            && outHumidLower == 0
-            && outHumidUpper == 0)
-            m_storage->setControlStatus(false);
-        else
-            m_storage->setControlStatus(true);
-    }
     emit allControlRangesReadFinished();
+
+    // if (m_protocol->type() == "si3k") {
+    //     // SI3K: один диапазон температуры
+    //     auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
+
+    //     m_storage->setControlRange(Sensors::TemperatureIn, lower, upper);
+    //     m_storage->setControlStatus(true);
+    //     emit controlRangeReadFinished(Sensors::TemperatureIn, lower, upper);
+
+    //     Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
+    // }
+    // else if (m_protocol->type() == "102") {
+    //     // 102: парсим флаги отдельно для температуры и влажности
+
+    //     // Диапазон температуры
+    //     auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
+    //     m_storage->setControlRange(Sensors::TemperatureIn, tempLower, tempUpper);
+    //     emit controlRangeReadFinished(Sensors::TemperatureIn, tempLower, tempUpper);
+
+    //     // Диапазон влажности
+    //     auto [humidLower, humidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut, buf);
+    //     m_storage->setControlRange(Sensors::HumidityIn, humidLower, humidUpper);
+    //     emit controlRangeReadFinished(Sensors::HumidityIn, humidLower, humidUpper);
+    //     if(tempLower == 0
+    //         && tempUpper == 0
+    //         && humidLower == 0
+    //         && humidUpper == 0)
+    //         m_storage->setControlStatus(false);
+    //     else
+    //         m_storage->setControlStatus(true);
+
+    //     Logger::logInfo(QString("102 control ranges - Temp: %1..%2, Humidity: %3..%4")
+    //                         .arg(tempLower).arg(tempUpper)
+    //                         .arg(humidLower).arg(humidUpper));
+    // }
+    // else if (m_protocol->type() == "212") {
+    //     // 212: 4 диапазона (внутренняя/внешняя температура, внутренняя/внешняя влажность)
+
+    //     auto [inTempLower, inTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
+    //     m_storage->setControlRange(Sensors::TemperatureIn, inTempLower, inTempUpper);
+    //     emit controlRangeReadFinished(Sensors::TemperatureIn, inTempLower, inTempUpper);
+
+    //     auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
+    //     m_storage->setControlRange(Sensors::TemperatureOut, outTempLower, outTempUpper);
+    //     emit controlRangeReadFinished(Sensors::TemperatureOut, outTempLower, outTempUpper);
+
+    //     auto [inHumidLower, inHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityIn, buf);
+    //     m_storage->setControlRange(Sensors::HumidityIn, inHumidLower, inHumidUpper);
+    //     emit controlRangeReadFinished(Sensors::HumidityIn, inHumidLower, inHumidUpper);
+
+    //     auto [outHumidLower, outHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut, buf);
+    //     m_storage->setControlRange(Sensors::HumidityOut, outHumidLower, outHumidUpper);
+    //     emit controlRangeReadFinished(Sensors::HumidityOut, outHumidLower, outHumidUpper);
+
+    //     Logger::logInfo(QString("212 control ranges - InTemp: %1..%2, OutTemp: %3..%4, InHum: %5..%6, OutHum: %7..%8")
+    //                         .arg(inTempLower).arg(inTempUpper)
+    //                         .arg(outTempLower).arg(outTempUpper)
+    //                         .arg(inHumidLower).arg(inHumidUpper)
+    //                         .arg(outHumidLower).arg(outHumidUpper));
 }
 
 void SerialManager::readControlRange()
@@ -587,7 +608,10 @@ void SerialManager::readSerialNumber()
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));
             return;
         }
-        snBytes.append(response.at(0));
+        if(response.size() <= 1)
+            snBytes.append(response.at(0));
+        else
+            snBytes.append(response);
     }
 
     Logger::logInfo(QString("SN bytes: %1").arg(QString(snBytes.toHex(' '))));

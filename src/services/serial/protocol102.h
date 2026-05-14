@@ -86,6 +86,8 @@ public:
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;
+    QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
+                                                               std::pair<int, int>> &ranges) const override;
 
     // ==================== CONTROL FLAGS ====================
     uint8_t getControlFlagsEeprom() const override;
@@ -110,12 +112,13 @@ public:
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
     QString type() const override { return QStringLiteral("102"); }
+    bool hasControlRange(Sensors::ReadingType range) override;
 
 private:
     void controlSettings(const QByteArray& data, bool* settings);
     void resetSpeed();
     void setHighBaudRate();
-    std::array<bool, 9> createButtonsMaskByte();
+    uint8_t rangesToFlags(const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const;
     uint8_t bcdToByte(uint8_t value);
     uint8_t byteToBcd(uint8_t value);
     // std::array<bool, 9> createButtonsMaskByte();

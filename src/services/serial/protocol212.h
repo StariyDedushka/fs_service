@@ -83,6 +83,8 @@ public:
     uint8_t getControlRangeEepromStart() const override { return 0x44; }
     uint8_t getControlRangeEepromLength() const override { return 8; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
+    QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
+                                                               std::pair<int, int>> &ranges) const override;
 
     // CONTROL FLAGS (заглушка)
     uint8_t getControlFlagsEeprom() const override;
@@ -114,6 +116,7 @@ public:
     // Тип поддержки
     bool supportsControlFlags() const override;
     bool supportsControlRanges() const override;
+    bool hasControlRange(Sensors::ReadingType range) override;
 
 private:
     uint8_t calculateChecksum(uint8_t cmd, uint8_t data1, uint8_t data2) const;

@@ -233,10 +233,8 @@ std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, co
         return {0, 0};
     }
 
-    // Байт 1 содержит флаги контрольных диапазонов (8 флагов = 8 диапазонов)
     uint8_t flags = static_cast<uint8_t>(data[1]);
 
-    // Предопределённые границы
     const uint8_t tempArray[]{0, 2, 8, 15, 25, 30};
     const uint8_t humidArray[]{0, 20, 30, 50, 65, 80};
 
@@ -248,42 +246,40 @@ std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, co
         settings[count] = (flags & it) != 0;
     }
 
-    if (type == Sensors::TemperatureIn || type == Sensors::TemperatureIn) {
-        // Индексы 1-4: диапазоны температуры
+    if (type == Sensors::TemperatureIn) {
         int startTemp = 0;
         int endTemp = 0;
         for (int it = 1; it <= 4; ++it) {
-            if (settings[it] && !startTemp) {
-                startTemp = it;
-            }
             if (settings[it]) {
-                endTemp = it + 1;
+                if (startTemp == 0) {
+                    startTemp = it;
+                }
+                endTemp = it;  // сохраняем последний индекс
             }
         }
 
         int lower = (startTemp > 0) ? tempArray[startTemp] : 0;
-        int upper = (endTemp > 0) ? tempArray[endTemp] : 0;
+        int upper = (endTemp > 0) ? tempArray[endTemp + 1] : 0;  // +1 для верхней границы
 
         qDebug() << "Protocol102::parseControlRange temperature:" << lower << ".." << upper;
         return {lower, upper};
     }
-    else if (type == Sensors::HumidityOut || type == Sensors::HumidityIn) {
-        // Индексы 5-8: диапазоны влажности
+    else if (type == Sensors::HumidityIn || type == Sensors::HumidityOut) {
         int startHumid = 0;
         int endHumid = 0;
         for (int it = 5; it <= 8; ++it) {
-            if (settings[it] && !startHumid) {
-                startHumid = it - 4;
-            }
             if (settings[it]) {
-                endHumid = it - 3;
+                if (startHumid == 0) {
+                    startHumid = it - 4;
+                }
+                endHumid = it - 4;  // сохраняем последний индекс
             }
         }
 
         int lower = (startHumid > 0) ? humidArray[startHumid] : 0;
-        int upper = (endHumid > 0) ? humidArray[endHumid] : 0;
+        int upper = (endHumid > 0) ? humidArray[endHumid + 1] : 0;  // +1 для верхней границы
 
-        qDebug() << "Protocol102::parseControlRange humidityIn:" << lower << ".." << upper;
+        qDebug() << "Protocol102::parseControlRange humidity:" << lower << ".." << upper;
         return {lower, upper};
     }
 
@@ -340,6 +336,71 @@ uint8_t Protocol102::parseControlFlags(const QByteArray &data) const
 QByteArray Protocol102::buildSetControlFlagsCommand(uint8_t flags) const
 {
     return buildWriteEepromCommand(flags, getControlFlagsEeprom());
+}
+
+bool Protocol102::hasControlRange(Sensors::ReadingType range) {
+    if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut)
+        return true;
+    else
+        return false;
+}
+
+QByteArray Protocol102::buildWriteControlSettingsCommand(
+    const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
+{
+    // Конвертируем диапазоны во флаги
+    uint8_t flags = rangesToFlags(ranges);
+
+    // Создаем команду записи флагов
+    QByteArray commands;
+    commands.append(buildSetControlFlagsCommand(flags));
+    commands.append(buildSaveSettingsCommand());
+
+    return commands;
+}
+
+
+uint8_t Protocol102::rangesToFlags(
+    const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
+{
+    // Предопределенные границы как в оригинальном createButtonsMaskByte
+    const uint8_t tempBoundaries[] = {0, 2, 8, 15, 25, 30};
+    const uint8_t humidBoundaries[] = {0, 20, 30, 50, 65, 80};
+
+    uint8_t flags = 0;
+
+    // Обработка температуры (биты 0-3)
+    auto tempIt = ranges.find(Sensors::TemperatureIn);
+    if (tempIt != ranges.end()) {
+        int lower = tempIt->second.first;
+        int upper = tempIt->second.second;
+
+        // Находим пересечение с границами
+        int startBit = -1;
+        for (int i = 0; i < 4; ++i) {
+            if (lower <= tempBoundaries[i] && upper >= tempBoundaries[i + 1]) {
+                if (startBit == -1) startBit = i;
+                flags |= (1 << i);
+            }
+        }
+    }
+
+    // Обработка влажности (биты 4-7)
+    auto humidIt = ranges.find(Sensors::HumidityIn);
+    if (humidIt != ranges.end()) {
+        int lower = humidIt->second.first;
+        int upper = humidIt->second.second;
+
+        for (int i = 0; i < 4; ++i) {
+            if (lower <= humidBoundaries[i] && upper >= humidBoundaries[i + 1]) {
+                flags |= (1 << (i + 4));
+            }
+        }
+    }
+
+    Logger::logInfo(QString("Protocol102: converted ranges to flags 0x%1").arg(flags, 2, 16, QChar('0')));
+
+    return flags;
 }
 
 

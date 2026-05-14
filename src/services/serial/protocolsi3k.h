@@ -86,6 +86,8 @@ public:
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;
+    QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
+                                                               std::pair<int, int>> &ranges) const override;
 
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }
@@ -109,6 +111,7 @@ public:
     void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
 
     QString type() const override { return QStringLiteral("si3k"); }
+    bool hasControlRange(Sensors::ReadingType range) override;
 
 private:
     // std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data);
