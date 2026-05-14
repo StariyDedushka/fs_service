@@ -113,11 +113,10 @@ Item {
                     id: sliderColumn
                     spacing: 20
                     padding: 40
-                    property bool humiditySliderEnabled: true
 
                     TabBar {
                         id: externalSensorBar
-                        // Прямой биндинг к свойству модели устройства
+                        // only the 212 device has external sensor capabilities
                         enabled: DeviceInfo.modelDevice === "212"
 
                         visible: enabled
@@ -138,8 +137,16 @@ Item {
                         SnapSlider {
                             id: sliderTemperature
                             width: 400
-                            threeHandleMode: true
-                            property var device
+                            threeHandleMode: {
+                                var device = DeviceInfo.modelDevice
+                                if(device === "si3k" || device === "102")
+                                    return false
+                                else if(device === "212")
+                                    return true
+                                else return false
+                            }
+
+                            // property var device
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {
@@ -159,14 +166,21 @@ Item {
                     Column {
                         id: humiditySliderColumn
                         spacing: 20
-                        enabled: sliderColumn.humiditySliderEnabled
+                        enabled: DeviceInfo.modelDevice === "si3k" ? false : true
                         visible: enabled
 
                         SnapSlider {
                             id: sliderHumidity
-                            threeHandleMode: true
+                            enabled: DeviceInfo.modelDevice === "si3k" ? false : true
+                            threeHandleMode: {
+                                var device = DeviceInfo.modelDevice
+                                if(device === "102")
+                                    return false
+                                else if(device === "212")
+                                    return true
+                                else return false
+                            }
                             width: 400
-                            property var device
                             checkpoints: [20, 30, 50, 65, 80]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {

@@ -23,10 +23,10 @@ public:
     QByteArray encodeDateTime(const QDateTime &dateTime) const override;
     QDateTime decodeDateTime(const QByteArray &data) const override;
     uint8_t getWriteDateTimeCommand() const override { return 50; }
-    uint8_t getReadDateTimeCommand() const override { return 0x3E; }
+    uint8_t getReadDateTimeCommand() const override { return 52; }
     uint8_t getApplyDateTimeCommand() const override { return 51; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
-    uint8_t getLogTimestampEepromStart() const override { return 8; }
+    uint8_t getLogTimestampEepromStart() const override { return getSerialNumberEepromStart() + 4; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
@@ -60,14 +60,14 @@ public:
     int parseVerificationSize(const QByteArray &data) const override;
 
     // Firmware
-    uint8_t getReadFirmwareCommand() const override { return 7; }
+    uint8_t getReadFirmwareCommand() const override { return getReadEepromCommand(); }
     uint8_t getFirmwareEepromStart() const override { return 107; }
     uint8_t getFirmwareEepromLength() const override { return 3; }
     QString parseFirmwareVersion(const QByteArray &data) const override;
     QByteArray buildReadFirmwareCommand(uint8_t shift) override;
 
     // Serial Number
-    uint8_t getReadSerialNumberCommand() const override { return 0x15; }
+    uint8_t getReadSerialNumberCommand() const override { return getReadEepromCommand(); }
     uint8_t getSerialNumberEepromStart() const override { return 4; }
     uint8_t getSerialNumberEepromLength() const override { return 4; }
     QString parseSerialNumber(const QByteArray &data) const override;
@@ -81,7 +81,7 @@ public:
 
     // Control Range
     QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
-    uint8_t getReadControlRangeCommand() const override { return 7; }
+    uint8_t getReadControlRangeCommand() const override { return getReadEepromCommand(); }
     uint8_t getControlRangeEepromStart() const override { return 0x24; }
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;

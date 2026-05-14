@@ -257,7 +257,7 @@ Item {
                     opacity: 0
 
                     onOpened: {
-                        timeout.start()
+                        // timeout.start()
                         opacity = 1.0
                         y = parent.height / 2 - height / 2
                     }
@@ -305,15 +305,15 @@ Item {
                     Connections {
                         target: SerialDispatcher
                         // handlers are listed in chronological order, descending
-                        function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
-                        function onDateTimeReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("date time read succesful") }
-                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
-                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
-                        function onAllControlRangesReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSerialNumberReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFirmwareVersionReadFinished(){ loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
-                        function onVerificationDateReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("verifications read succesful") }
-                        function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
+                        function onTimezoneReadFinished()       { loadingPopup.counter = 1; console.log("timezone read succesful") }
+                        function onDateTimeReadFinished()		{ loadingPopup.counter = 2; console.log("date time read succesful") }
+                        function onIntervalReadFinished()		{ loadingPopup.counter = 3; console.log("interval read succesful") }
+                        function onStartDelayReadFinished()		{ loadingPopup.counter = 4; console.log("start delay read succesful") }
+                        function onAllControlRangesReadFinished() { loadingPopup.counter = 5; console.log("control range read succesful") }
+                        function onSerialNumberReadFinished()   { loadingPopup.counter = 6; console.log("sn read succesful") }
+                        function onFirmwareVersionReadFinished(){ loadingPopup.counter = 7; console.log("fwversion read succesful") }
+                        function onVerificationDateReadFinished(){ loadingPopup.counter = 8; console.log("verifications read succesful") }
+                        function onLogsReadFinished()           { loadingPopup.counter = 9; console.log("logs read succesful") }
                         function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                     }
 
@@ -329,8 +329,8 @@ Item {
                         case 7: popupText.text = qsTr("Читаем данные инспекций...");    		break
                         case 8:
                             popupText.text = qsTr("Читаем логи...")
-                            timeout.interval = 15000
-                            timeout.start()
+                            // timeout.interval = 15000
+                            // timeout.start()
                             break
                         case 9:
                             popupText.text = qsTr("Чтение завершено!")

@@ -450,22 +450,36 @@ void SerialManager::readVerificationDate()
 {
     if (!m_protocol) return;
 
-    // QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
-    // QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
+    // Читаем количество инспекций
+    QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
+    QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
 
-    // int size = m_protocol->parseVerificationSize(sizeResponse);
-    // if (size <= 0) {
-    //     Logger::logInfo("No verifications data available");
-    //     return;
-    // }
+    int size = m_protocol->parseVerificationSize(sizeResponse);
+    if (size <= 0) {
+        Logger::logInfo("No verifications data available");
+        emit verificationDateReadFinished();
+        return;
+    }
 
+    Logger::logInfo(QString("Verifications count: %1").arg(size));
+
+    // Читаем все инспекции одной командой
     QByteArray cmd = m_protocol->buildReadVerificationCommand();
     QByteArray response = requestData(cmd, 100, 3000);
+
+    if (response.isEmpty()) {
+        Logger::logError("Received verification data is empty");
+        return;
+    }
+
+    // Парсим через протокол
     QDate verificationDate = m_protocol->parseVerificationDate(response);
+
     if(verificationDate.isNull() || !verificationDate.isValid()) {
         Logger::logError("Received verification data is not valid");
         return;
     }
+
     Logger::logInfo("Parsed verification date: " + verificationDate.toString("dd.MM.yyyy"));
     m_storage->setVerificationDate(verificationDate);
     emit verificationDateReadFinished();
@@ -565,18 +579,18 @@ void SerialManager::readSerialNumber()
     Logger::logInfo("Reading serial number...");
 
     QByteArray snBytes;
-    snBytes.resize(m_protocol->getSerialNumberEepromLength());
 
     for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadSerialNumberCommand(i);
-        QByteArray response = requestData(cmd, 100, 2000);
+        QByteArray response = requestData(cmd, 200, 5000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));
             return;
         }
-        // snBytes[m_protocol->getSerialNumberEepromLength() - 1 - i] = response[0];
-        snBytes.append(response);
+        snBytes.append(response.at(0));
     }
+
+    Logger::logInfo(QString("SN bytes: %1").arg(QString(snBytes.toHex(' '))));
 
     QString sn = m_protocol->parseSerialNumber(snBytes);
     m_storage->setSn(sn);
@@ -589,28 +603,38 @@ void SerialManager::readLogs()
     if (!m_protocol) return;
     emit logsReadStarted();
 
+    // Читаем основные данные логов
     QByteArray response = requestData(
         m_protocol->buildReadLogsCommand(), 100, 30000);
-    // including the log start timestamp into the received raw data, parsing it later with the logs
-    // response.append(';');
 
+    if (response.isEmpty()) {
+        Logger::logWarning("Received empty log data");
+        emit logsReadFinished();
+        return;
+    }
+
+    // Добавляем разделитель
+    response.append(';');
+
+    // // Читаем временные метки начала и конца логов
     // const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
-    // for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
-    //     QByteArray r = requestData(
-    //         m_protocol->buildReadLogTimestampCommand(tsBase + i), 70, 2000);
-    //     response.append(r.isEmpty() ? QByteArray(1, 0) : r);
-    // }
+    QByteArray timestampData;
+    for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
+        QByteArray cmd = m_protocol->buildReadLogTimestampCommand(i);
+        QByteArray r = requestData(cmd, 70, 2000);
+        timestampData.append(r.isEmpty() ? QByteArray(1, 0) : r);
+    }
+    response.append(timestampData);
 
+    dumpLogsRaw(response);
 
-    if (!response.isEmpty()) {
-        // dumpLogsRaw(response);
-        QVector<Data::LogPoint> logs =
-            m_protocol->parseLogs(response, m_storage->getMeasureInterval());
-        Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
+    QVector<Data::LogPoint> logs =
+        m_protocol->parseLogs(response, m_storage->getMeasureInterval());
 
-        if (!logs.isEmpty()) {
-            m_storage->setLogData(logs);
-        }
+    Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
+
+    if (!logs.isEmpty()) {
+        m_storage->setLogData(logs);
     }
 
     emit logsReadFinished();
