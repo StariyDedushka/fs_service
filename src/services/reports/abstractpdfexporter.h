@@ -5,7 +5,7 @@
 #include <QtQml/QtQml>
 #include <QPdfWriter>
 #include <QPainter>
-#include "globaldefines.h"
+
 #include "unifiedinfostorage.h"
 
 /**

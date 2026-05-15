@@ -26,7 +26,7 @@ public:
     uint8_t getReadDateTimeCommand() const override { return 0x3E; }
     uint8_t getApplyDateTimeCommand() const override { return 0x00; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
-    uint8_t getLogTimestampEepromStart() const override { return EEPROM_SN_SHIFT; }
+    uint8_t getLogTimestampEepromStart() const override { return 4; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
@@ -106,6 +106,8 @@ public:
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
     uint8_t getStartDelayEeprom() const override { return 0x21; }
+    QByteArray buildReadMeasureIntervalCommand() const override;
+    QByteArray buildReadStartDelayCommand() const override;
 
     // Температура/Влажность
     uint8_t getReadTempHumidCommand() const override { return 0x14; }

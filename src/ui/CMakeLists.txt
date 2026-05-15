@@ -22,6 +22,9 @@ qt_add_qml_module(ui
         qml/CustomRangeSlider.qml
         qml/SnapSlider.qml
         qml/DisplayField.qml
+        QML_FILES qml/SevenSegmentDisplay.qml
+        QML_FILES
+        QML_FILES qml/DisplayScreen.qml
 )
 
 qt_add_resources(ui "sound_resources"

@@ -106,6 +106,15 @@ QByteArray ProtocolSi3k::buildReadLogSizeCommand() const
     return buildCommand(getReadLogSizeCommand(), 0, 0);
 }
 
+
+QByteArray ProtocolSi3k::buildReadMeasureIntervalCommand() const {
+    return buildCommand(getReadEepromCommand(), 0, getMeasureIntervalEeprom());
+}
+
+QByteArray ProtocolSi3k::buildReadStartDelayCommand() const {
+    return buildCommand(getReadEepromCommand(), 0, getStartDelayEeprom());
+}
+
 QVector<Data::LogPoint> ProtocolSi3k::parseLogs(const QByteArray &data, int interval)
 {
     return decodeWithAutoAlign(data, interval, -40, 50);

@@ -105,6 +105,8 @@ public:
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
     uint8_t getStartDelayEeprom() const override { return 0x21; }
+    QByteArray buildReadMeasureIntervalCommand() const override;
+    QByteArray buildReadStartDelayCommand() const override;
 
     // Температура/Влажность
     uint8_t getReadTempHumidCommand() const override { return 0x14; }

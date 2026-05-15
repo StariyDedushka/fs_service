@@ -118,6 +118,13 @@ QByteArray Protocol212::buildReadLogSizeCommand() const
     return buildCommand(getReadLogSizeCommand(), 0, 0);
 }
 
+QByteArray Protocol212::buildReadMeasureIntervalCommand() const {
+    return QByteArray();
+}
+
+QByteArray Protocol212::buildReadStartDelayCommand() const {
+    return QByteArray();
+}
 
 QVector<Data::LogPoint> Protocol212::parseLogs(const QByteArray &data, int interval)
 {

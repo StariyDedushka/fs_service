@@ -9,6 +9,8 @@ Item {
     id: root
     property bool dataReceived: false
     property bool connected: false
+    property string device: DeviceInfo.modelDevice
+
     Connections {
         target: SerialDispatcher
         function onLogsReadFinished() {
@@ -57,6 +59,11 @@ Item {
             color: "#f2f5f7"
             radius: 10
 
+            DisplayScreen {
+                anchors.fill: parent
+
+            }
+
             // Таблица 1
             TableView {
                 id: tableLeft
@@ -65,6 +72,12 @@ Item {
                 opacity: root.dataReceived ? 1 : 0
                 height: 400
                 width: 400
+                enabled: {
+                    if(device === "si3k")
+                        return true
+                    else return false
+                }
+                visible: enabled
                 Behavior on y {
                     NumberAnimation {
                         duration: 450
@@ -116,6 +129,13 @@ Item {
                 opacity: root.dataReceived ? 1 : 0
                 height: 400
                 width: 150
+                enabled: {
+                    if(device === "si3k")
+                        return true
+                    else return false
+                }
+                visible: enabled
+
                 Behavior on y {
                     NumberAnimation {
                         duration: 450

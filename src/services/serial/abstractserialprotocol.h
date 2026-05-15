@@ -6,7 +6,7 @@
 #include <QDateTime>
 #include <QVector>
 #include "data_structures.h"
-#include "globaldefines.h"
+
 
 
 class AbstractSerialProtocol : public QObject
@@ -117,6 +117,8 @@ public:
     virtual bool supportsControlRanges() const = 0;
 
     // Интервал и задержка
+    virtual QByteArray buildReadMeasureIntervalCommand() const = 0;
+    virtual QByteArray buildReadStartDelayCommand() const = 0;
     virtual uint8_t getMeasureIntervalEeprom() const = 0;
     virtual uint8_t getStartDelayEeprom() const = 0;
 
