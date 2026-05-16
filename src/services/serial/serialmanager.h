@@ -62,6 +62,7 @@ public slots:
     void readControlRange();
     void readTimezone();
     void readVerificationDate();
+    void readTempHumid();
     void updateAllData();
 
 private slots:
@@ -76,6 +77,8 @@ private slots:
     void handlePortError(QSerialPort::SerialPortError error);
 
 private:
+    void setHighBaudRate();
+    void resetSpeed();
     /**
      * @brief sendCommands
      * @param commands - concatenated set of command bytes

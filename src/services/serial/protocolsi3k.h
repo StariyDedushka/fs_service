@@ -23,10 +23,10 @@ public:
     QByteArray encodeDateTime(const QDateTime &dateTime) const override;
     QDateTime decodeDateTime(const QByteArray &data) const override;
     uint8_t getWriteDateTimeCommand() const override { return 50; }
-    uint8_t getReadDateTimeCommand() const override { return 0x3E; }
+    uint8_t getReadDateTimeCommand() const override { return 52; }
     uint8_t getApplyDateTimeCommand() const override { return 51; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
-    uint8_t getLogTimestampEepromStart() const override { return 8; }
+    uint8_t getLogTimestampEepromStart() const override { return getSerialNumberEepromStart() + 4; }
     uint8_t getLogTimestampEepromLength() const override { return 8; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
@@ -60,14 +60,14 @@ public:
     int parseVerificationSize(const QByteArray &data) const override;
 
     // Firmware
-    uint8_t getReadFirmwareCommand() const override { return 7; }
+    uint8_t getReadFirmwareCommand() const override { return getReadEepromCommand(); }
     uint8_t getFirmwareEepromStart() const override { return 107; }
     uint8_t getFirmwareEepromLength() const override { return 3; }
     QString parseFirmwareVersion(const QByteArray &data) const override;
     QByteArray buildReadFirmwareCommand(uint8_t shift) override;
 
     // Serial Number
-    uint8_t getReadSerialNumberCommand() const override { return 0x15; }
+    uint8_t getReadSerialNumberCommand() const override { return getReadEepromCommand(); }
     uint8_t getSerialNumberEepromStart() const override { return 4; }
     uint8_t getSerialNumberEepromLength() const override { return 4; }
     QString parseSerialNumber(const QByteArray &data) const override;
@@ -81,11 +81,13 @@ public:
 
     // Control Range
     QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
-    uint8_t getReadControlRangeCommand() const override { return 7; }
+    uint8_t getReadControlRangeCommand() const override { return getReadEepromCommand(); }
     uint8_t getControlRangeEepromStart() const override { return 0x24; }
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;
+    QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
+                                                               std::pair<int, int>> &ranges) const override;
 
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }
@@ -103,15 +105,21 @@ public:
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x3E; }
     uint8_t getStartDelayEeprom() const override { return 0x31; }
+    QByteArray buildReadMeasureIntervalCommand() const override;
+    QByteArray buildReadStartDelayCommand() const override;
 
     // Температура/Влажность
-    uint8_t getReadTempHumidCommand() const override { return 0x14; }
-    void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
+    uint8_t getReadTempHumidCommand() const override { return 0x00; }
+    QByteArray buildGetTempHumidCommand() const override;
+    float parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const override;
 
     QString type() const override { return QStringLiteral("si3k"); }
+    bool hasControlRange(Sensors::ReadingType range) override;
+
+    QByteArray buildSetBaudRateCommand(uint32_t baud) override;
+    bool parseBaudRateResponse(const QByteArray& data) override;
 
 private:
-    // std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data);
     Data::LogPoint decodeRecord(quint8 b0, quint8 b1, int lower, int upper);
     QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset, int measureInterval, int lower, int upper);
     int scoreRecords(const QVector<Data::LogPoint>& v);

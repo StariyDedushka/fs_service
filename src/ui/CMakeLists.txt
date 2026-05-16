@@ -22,6 +22,9 @@ qt_add_qml_module(ui
         qml/CustomRangeSlider.qml
         qml/SnapSlider.qml
         qml/DisplayField.qml
+        QML_FILES qml/SevenSegmentDisplay.qml
+        QML_FILES
+        QML_FILES qml/DisplayScreen.qml
 )
 
 qt_add_resources(ui "sound_resources"
@@ -50,6 +53,13 @@ qt_add_resources(ui "shader_resources"
         shaders/recolor-filter.frag.qsb
 )
 
+qt_add_resources(ui "font_resources"
+    PREFIX "/"
+    FILES
+        ../../resources/fonts/lcd-3.ttf
+        ../../resources/fonts/lcd-4.ttf
+)
+
 set(ICON_FILES
     ../../resources/save.png
     ../../resources/load.png
@@ -71,7 +81,7 @@ target_link_libraries(ui
     uiplugin
         Qt6::WebEngineQuick
         Qt6::WebChannel
-        Qt6::quickmultimedia
+        Qt6::Multimedia
     PRIVATE
         Qt6::Quick
 )

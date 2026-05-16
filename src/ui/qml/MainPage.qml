@@ -3,12 +3,15 @@ import QtQuick.Controls
 import fs_service.ViewModels 1.0
 import fs_service.Services 1.0
 import fs_service.Storage 1.0
+import fs_service.Sensors
 import QtMultimedia
 
 Item {
     id: root
     property bool dataReceived: false
     property bool connected: false
+    property string device: DeviceInfo.modelDevice
+
     Connections {
         target: SerialDispatcher
         function onLogsReadFinished() {
@@ -57,6 +60,14 @@ Item {
             color: "#f2f5f7"
             radius: 10
 
+            DisplayScreen {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                width: 600
+                height: 400
+
+            }
+
             // Таблица 1
             TableView {
                 id: tableLeft
@@ -65,6 +76,12 @@ Item {
                 opacity: root.dataReceived ? 1 : 0
                 height: 400
                 width: 400
+                enabled: {
+                    if(device === "si3k")
+                        return true
+                    else return false
+                }
+                visible: enabled
                 Behavior on y {
                     NumberAnimation {
                         duration: 450
@@ -116,6 +133,13 @@ Item {
                 opacity: root.dataReceived ? 1 : 0
                 height: 400
                 width: 150
+                enabled: {
+                    if(device === "si3k")
+                        return true
+                    else return false
+                }
+                visible: enabled
+
                 Behavior on y {
                     NumberAnimation {
                         duration: 450
@@ -209,7 +233,7 @@ Item {
 
                 BouncyButton {
                     id: btnConnect
-                    text: qsTr("Подключиться")
+                    text: !connectionProgress.running ? qsTr("Подключиться") : ""
                     x: parent.width / 2 - width / 2
                     y: parent.height - height - 30
                     property bool btnState: false
@@ -225,16 +249,26 @@ Item {
                         }
                     }
 
+                    BusyIndicator {
+                        id: connectionProgress
+                        running: false
+                        anchors.centerIn: parent
+                        width: 40; height: 40
+                    }
+
                     onClicked: {
                         SerialDispatcher.searchWithAllProtocols()
+                        connectionProgress.running = true
                     }
                     Connections {
                         target: SerialDispatcher
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
+                            connectionProgress.running = false
                         }
                         function onFailedToConnect() {
                             connectionFailedSound.play()
+                            connectionProgress.running = false
                         }
                     }
                     SoundEffect {
@@ -246,7 +280,7 @@ Item {
 
                 Popup {
                     id: loadingPopup
-                    height: 150
+                    height: 175
                     width: 350
                     modal: true
                     focus: true
@@ -257,7 +291,7 @@ Item {
                     opacity: 0
 
                     onOpened: {
-                        timeout.start()
+                        // timeout.start()
                         opacity = 1.0
                         y = parent.height / 2 - height / 2
                     }
@@ -305,15 +339,15 @@ Item {
                     Connections {
                         target: SerialDispatcher
                         // handlers are listed in chronological order, descending
-                        function onTimezoneReadFinished()       { loadingPopup.counter++; timeout.restart(); console.log("timezone read succesful") }
-                        function onDateTimeReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("date time read succesful") }
-                        function onIntervalReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("interval read succesful") }
-                        function onStartDelayReadFinished()		{ loadingPopup.counter++; timeout.restart(); console.log("start delay read succesful") }
-                        function onAllControlRangesReadFinished() { loadingPopup.counter++; timeout.restart(); console.log("control range read succesful") }
-                        function onSerialNumberReadFinished()   { loadingPopup.counter++; timeout.restart(); console.log("sn read succesful") }
-                        function onFirmwareVersionReadFinished(){ loadingPopup.counter++; timeout.restart(); console.log("fwversion read succesful") }
-                        function onVerificationDateReadFinished()    { loadingPopup.counter++; timeout.restart(); console.log("verifications read succesful") }
-                        function onLogsReadFinished()           { loadingPopup.counter++; console.log("logs read succesful") }
+                        function onTimezoneReadFinished()       { loadingPopup.counter = 1; console.log("timezone read succesful") }
+                        function onDateTimeReadFinished()		{ loadingPopup.counter = 2; console.log("date time read succesful") }
+                        function onIntervalReadFinished()		{ loadingPopup.counter = 3; console.log("interval read succesful") }
+                        function onStartDelayReadFinished()		{ loadingPopup.counter = 4; console.log("start delay read succesful") }
+                        function onAllControlRangesReadFinished() { loadingPopup.counter = 5; console.log("control range read succesful") }
+                        function onSerialNumberReadFinished()   { loadingPopup.counter = 6; console.log("sn read succesful") }
+                        function onFirmwareVersionReadFinished(){ loadingPopup.counter = 7; console.log("fwversion read succesful") }
+                        function onVerificationDateReadFinished(){ loadingPopup.counter = 8; console.log("verifications read succesful") }
+                        function onLogsReadFinished()           { loadingPopup.counter = 9; console.log("logs read succesful") }
                         function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                     }
 
@@ -329,14 +363,15 @@ Item {
                         case 7: popupText.text = qsTr("Читаем данные инспекций...");    		break
                         case 8:
                             popupText.text = qsTr("Читаем логи...")
-                            timeout.interval = 15000
-                            timeout.start()
+                            // timeout.interval = 15000
+                            // timeout.start()
                             break
                         case 9:
                             popupText.text = qsTr("Чтение завершено!")
                             timeout.interval = 2000
                             timeout.start()
                             downloadFinishedSound.play()
+                            busySpin.running = false
                             break
                         }
                         console.log("counter value: " + loadingPopup.counter)
@@ -389,6 +424,11 @@ Item {
                                 font.pixelSize: 18
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Читаем часовой пояс...")
+                            }
+                            BusyIndicator {
+                                id: busySpin
+                                running: true
+                                anchors.horizontalCenter: parent.horizontalCenter
                             }
                         }
                     }

@@ -75,7 +75,7 @@ QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t shift) {
 }
 
 QByteArray ProtocolSi3k::buildControlRangeReadCommand(uint8_t shift) const {
-    return buildCommand(getReadControlRangeCommand(), 4, getControlRangeEepromStart() + shift);
+    return buildCommand(getReadControlRangeCommand(), 0, getControlRangeEepromStart() + shift);
 }
 
 QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t shift) const
@@ -98,12 +98,21 @@ QByteArray ProtocolSi3k::buildReadLogsCommand() const
 }
 
 QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t shift) const  {
-    return buildCommand(getLogTimestampEepromStart(), 0, 0);
+    return buildCommand(getReadEepromCommand(), 0, getLogTimestampEepromStart() + shift);
 }
 
 QByteArray ProtocolSi3k::buildReadLogSizeCommand() const
 {
     return buildCommand(getReadLogSizeCommand(), 0, 0);
+}
+
+
+QByteArray ProtocolSi3k::buildReadMeasureIntervalCommand() const {
+    return buildCommand(getReadEepromCommand(), 0, getMeasureIntervalEeprom());
+}
+
+QByteArray ProtocolSi3k::buildReadStartDelayCommand() const {
+    return buildCommand(getReadEepromCommand(), 0, getStartDelayEeprom());
 }
 
 QVector<Data::LogPoint> ProtocolSi3k::parseLogs(const QByteArray &data, int interval)
@@ -286,15 +295,26 @@ QByteArray ProtocolSi3k::buildWriteVerificationCommand(uint8_t shift) const {
 }
 
 QDate ProtocolSi3k::parseVerificationDate(const QByteArray& data) {
-    Q_UNUSED(data)
-    // QString year = QString::number(bcdToByte(data[28]))
-    //              + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
-    // QString month = QString::number(bcdToByte(data[30]));
-    // QString day = QString::number(bcdToByte(data[31]));
-    // QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
-    // if(!verificationDate.isValid() || verificationDate.isNull())
-    //     return QDate();
-    // return verificationDate;
+    // Данные приходят как массив записей по 5 байт
+    // Берем последнюю инспекцию (самую свежую)
+
+    int totalRecords = data.size() / 5;
+    if (totalRecords == 0) return QDate();
+
+    // Последняя запись - самая свежая
+    int lastRecordStart = (totalRecords - 1) * 5;
+
+    // Байты нужно поменять местами согласно Delphi коду
+    QByteArray record = data.mid(lastRecordStart, 5);
+    std::swap(record[1], record[2]);
+    std::swap(record[3], record[4]);
+
+    // record[0] - какой-то флаг/тип
+    // record[1], record[2] - дата в каком-то формате
+    // record[3], record[4] - ещё данные
+
+    // Нужно посмотреть формат даты в структуре инспекции
+    // Пока возвращаем заглушку
     return QDate();
 }
 
@@ -312,7 +332,7 @@ QString ProtocolSi3k::parseFirmwareVersion(const QByteArray &data) const
 QString ProtocolSi3k::parseSerialNumber(const QByteArray &data) const
 {
     if (data.size() >= 4) {
-        quint32 num = qFromLittleEndian<quint32>(
+        quint32 num = qFromBigEndian<quint32>(
             reinterpret_cast<const uchar*>(data.constData()));
         return QString::number(num);
     }
@@ -366,48 +386,6 @@ std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, c
     return {lower, upper};
 }
 
-// std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
-// {
-//     int lowerLimit = 0;
-//     int upperLimit = 0;
-//     int lower = 0, upper = 0;
-//     constexpr int RANGE_COUNT = 6;
-//     constexpr int BYTES_PER_RANGE = 2;
-
-//     for (int i = 0; i < RANGE_COUNT; i++) {
-//         qint16 value = static_cast<qint16>((static_cast<quint8>(data[i * 2]) << 8) |
-//                                            static_cast<quint8>(data[i * 2 + 1]));
-//         if (i == 1) lowerLimit = value / 10;
-//         if (i == 2) upperLimit = value / 10;
-//     }
-//     // Ожидаем 4 байта: 2 для lower, 2 для upper (big-endian)
-//     if (data.size() >= 4) {
-//         // SI3K хранит данные в big-endian (старший байт первый)
-//         qint16 lowerRaw = static_cast<qint16>(
-//             (static_cast<quint8>(data[0]) << 8) |
-//             static_cast<quint8>(data[1])
-//             );
-//         qint16 upperRaw = static_cast<qint16>(
-//             (static_cast<quint8>(data[2]) << 8) |
-//             static_cast<quint8>(data[3])
-//             );
-
-//         lower = lowerRaw / 10;
-//         upper = upperRaw / 10;
-
-//         Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
-//                             .arg(static_cast<quint8>(data[0]))
-//                             .arg(static_cast<quint8>(data[1]))
-//                             .arg(static_cast<quint8>(data[2]))
-//                             .arg(static_cast<quint8>(data[3]))
-//                             .arg(lowerRaw).arg(upperRaw)
-//                             .arg(lower).arg(upper));
-//     } else {
-//         Logger::logError(QString("parseControlRange: insufficient data size: %1 (expected 4)")
-//                              .arg(data.size()));
-//     }
-//     return { lower, upper };
-// }
 
 QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shift) const
 {
@@ -422,16 +400,30 @@ QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shi
     return commands;
 }
 
-void ProtocolSi3k::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
+QByteArray ProtocolSi3k::buildWriteControlSettingsCommand(
+    const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
 {
-    if (data.size() >= 8) {
-        uint16_t rawTemp = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)) |
-                           static_cast<uint8_t>(data[1]);
-        uint16_t rawHumid = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8)) |
-                            static_cast<uint8_t>(data[5]);
-        temp = rawTemp * 0.1f;
-        humid = rawHumid * 0.1f;
+    QByteArray commands;
+    int shift = 0;
+    for (const auto &[type, range] : ranges) {
+        commands.append(buildControlRangeCommands(range.first, range.second, shift++));
     }
+    commands.append(buildSaveSettingsCommand());
+    return commands;
+}
+
+QByteArray ProtocolSi3k::buildSetBaudRateCommand(uint32_t baud) {
+    return QByteArray();
+}
+
+bool ProtocolSi3k::parseBaudRateResponse(const QByteArray& data) {
+    return false;
+}
+
+float ProtocolSi3k::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
+{
+    Logger::logInfo("Protocol doesn't support live parameter changes");
+    return -1;
 }
 // ==================== CONTROL FLAGS (заглушка) ====================
 uint8_t ProtocolSi3k::getControlFlagsEeprom() const
@@ -442,6 +434,13 @@ uint8_t ProtocolSi3k::getControlFlagsEeprom() const
 uint8_t ProtocolSi3k::getControlFlagsEepromLength() const
 {
     return 0;
+}
+
+bool ProtocolSi3k::hasControlRange(Sensors::ReadingType range) {
+    if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut)
+        return true;
+    else
+        return false;
 }
 
 uint8_t ProtocolSi3k::parseControlFlags(const QByteArray &data) const
@@ -467,4 +466,8 @@ bool ProtocolSi3k::supportsControlFlags() const
 bool ProtocolSi3k::supportsControlRanges() const
 {
     return true;
+}
+
+QByteArray ProtocolSi3k::buildGetTempHumidCommand() const {
+    return QByteArray();
 }

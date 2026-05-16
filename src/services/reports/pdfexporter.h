@@ -13,7 +13,7 @@
 #include <QUrl>
 #include <QString>
 #include "exportdatafrombytes.h"
-#include "globaldefines.h"
+
 #include "unifiedinfostorage.h"
 
 /**

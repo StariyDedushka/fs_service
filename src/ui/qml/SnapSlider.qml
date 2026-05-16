@@ -8,13 +8,65 @@ Item {
     signal rangeChanged(real from, real to)
 
     property int currentIndex: 0
-    property int rightIndex: checkpoints.length > 1 ? checkpoints.length - 1 : 0
+    property int rightIndex: checkpoints.length > 1 ? currentIndex + 1 : 0
     property bool threeHandleMode: false
 
+    property real rangeMin: 0
+    property real rangeMax: 0
     readonly property real from: checkpoints.length > 0 ? checkpoints[currentIndex] : 0
     readonly property real to: checkpoints.length > 1 ? checkpoints[rightIndex] : 0
 
-    readonly property bool isFullRange: currentIndex === 0 && rightIndex === checkpoints.length - 1
+
+    function updateCheckpoints() {
+        if (rangeMax <= rangeMin) return
+
+        // Например, 5 точек от rangeMin до rangeMax
+        let newCheckpoints = []
+        let step = (rangeMax - rangeMin) / 4
+        for (let i = 0; i < 5; i++) {
+            newCheckpoints.push(rangeMin + step * i)
+        }
+        checkpoints = newCheckpoints
+    }
+
+    function setBothHandles(leftValue, rightValue) {
+        if (checkpoints.length === 0) return
+
+        let leftIdx = findClosestIndex(leftValue)
+        let rightIdx = findClosestIndex(rightValue)
+
+        if (leftIdx > rightIdx) {
+            let tmp = leftIdx
+            leftIdx = rightIdx
+            rightIdx = tmp
+        }
+        if (leftIdx === rightIdx) {
+            rightIdx = Math.min(leftIdx + 1, checkpoints.length - 1)
+        }
+
+        currentIndex = leftIdx
+        rightIndex = rightIdx
+        updateRange()
+    }
+
+
+    function findClosestIndex(target) {
+        if (checkpoints.length === 0) return -1
+
+        let closestIdx = 0
+        let smallestDiff = Math.abs(checkpoints[0] - target)
+
+        for (let i = 1; i < checkpoints.length; i++) {
+            let diff = Math.abs(checkpoints[i] - target)
+            if (diff < smallestDiff) {
+                smallestDiff = diff
+                closestIdx = i
+            }
+        }
+        return closestIdx
+    }
+
+    readonly property bool isFullRange: threeHandleMode && currentIndex === 0 && rightIndex === checkpoints.length - 1
 
     height: 22
 
@@ -26,6 +78,13 @@ Item {
     function updateRange() {
         rangeChanged(root.from, root.to)
     }
+
+    // При изменении currentIndex в обычном режиме обновляем rightIndex
+    // onCurrentIndexChanged: {
+    //     if (!threeHandleMode && checkpoints.length > 1) {
+    //         rightIndex = Math.min(currentIndex + 1, checkpoints.length - 1)
+    //     }
+    // }
 
     Rectangle {
         id: track
@@ -61,7 +120,7 @@ Item {
                     if (root.threeHandleMode) {
                         return (index >= root.currentIndex && index <= root.rightIndex) ? "#2a70b9" : "#aaa"
                     } else {
-                        return index <= root.currentIndex + 1 ? "#2a70b9" : "#aaa"
+                        return (index === root.currentIndex || index === root.rightIndex) ? "#2a70b9" : "#aaa"
                     }
                 }
 
@@ -79,7 +138,7 @@ Item {
         }
     }
 
-    // Левая ручка
+    // Левая ручка (только в threeHandleMode)
     Rectangle {
         id: leftHandle
         visible: root.threeHandleMode && root.checkpoints.length > 1
@@ -103,13 +162,11 @@ Item {
             anchors.margins: -10
             drag.target: parent
             drag.axis: Drag.XAxis
-            // Всегда даём минимальную границу 0 (край трека)
-            drag.minimumX: 0 - parent.width / 2
-            // Максимальная граница - позиция перед правой ручкой
-            drag.maximumX: Math.max(
-                root.xForIndex(root.rightIndex - 1) - parent.width / 2,
-                drag.minimumX + 10  // Минимальный зазор для возможности движения
-            )
+
+            onPressed: {
+                drag.minimumX = 0 - parent.width / 2
+                drag.maximumX = root.xForIndex(root.rightIndex) - parent.width / 2 - 20
+            }
 
             onReleased: {
                 var handleCenter = parent.x + parent.width / 2
@@ -129,7 +186,7 @@ Item {
         }
     }
 
-    // Правая ручка
+    // Правая ручка (только в threeHandleMode)
     Rectangle {
         id: rightHandle
         visible: root.threeHandleMode && root.checkpoints.length > 1
@@ -153,13 +210,11 @@ Item {
             anchors.margins: -10
             drag.target: parent
             drag.axis: Drag.XAxis
-            // Минимальная граница - позиция после левой ручки
-            drag.minimumX: Math.min(
-                root.xForIndex(root.currentIndex + 1) - parent.width / 2,
-                drag.maximumX - 10  // Минимальный зазор для возможности движения
-            )
-            // Всегда даём максимальную границу (край трека)
-            drag.maximumX: root.xForIndex(root.checkpoints.length - 1) - parent.width / 2
+
+            onPressed: {
+                drag.minimumX = root.xForIndex(root.currentIndex) - parent.width / 2 + 20
+                drag.maximumX = root.xForIndex(root.checkpoints.length - 1) - parent.width / 2
+            }
 
             onReleased: {
                 var handleCenter = parent.x + parent.width / 2
@@ -179,7 +234,7 @@ Item {
         }
     }
 
-    // Центральная ручка
+    // Центральная ручка (только в threeHandleMode)
     Rectangle {
         id: centerHandle
         visible: root.threeHandleMode && root.checkpoints.length > 1
@@ -226,12 +281,10 @@ Item {
 
             onMouseXChanged: {
                 if (pressed && !root.isFullRange) {
-                    // Ограничиваем позицию, чтобы диапазон не выходил за трек
-                    var newX = parent.x
-                    if (newX < 0 - parent.width / 2) {
+                    if (parent.x < 0 - parent.width / 2) {
                         parent.x = 0 - parent.width / 2
                     }
-                    if (newX + parent.width > track.width + parent.width / 2) {
+                    if (parent.x + parent.width > track.width + parent.width / 2) {
                         parent.x = track.width - parent.width / 2
                     }
                 }
@@ -242,13 +295,11 @@ Item {
                     var centerX = parent.x + parent.width / 2
                     var rangeHalf = rangeWidth / 2
 
-                    // Ограничиваем центр
                     centerX = Math.max(rangeHalf, Math.min(track.width - rangeHalf, centerX))
 
                     var newLeftX = centerX - rangeHalf
                     var newRightX = centerX + rangeHalf
 
-                    // Находим ближайшие индексы
                     var nearestLeft = 0
                     var nearestRight = root.checkpoints.length - 1
                     var minLeftDist = Infinity
@@ -278,11 +329,11 @@ Item {
         }
     }
 
-    // Оригинальная ручка для обычного режима
+    // Оригинальная ручка для обычного режима (диапазон между соседними чекпоинтами)
     Rectangle {
         id: handle
         visible: !root.threeHandleMode
-        width: root.xForIndex(root.currentIndex + 1) - root.xForIndex(root.currentIndex)
+        width: root.xForIndex(root.rightIndex) - root.xForIndex(root.currentIndex)
         height: track.height + 10
         radius: 5
         color: origMouseArea.pressed ? "#2a70b9" : "#4a90d9"
@@ -302,12 +353,16 @@ Item {
             anchors.margins: -10
             drag.target: parent
             drag.axis: Drag.XAxis
-            drag.minimumX: 0
-            drag.maximumX: root.xForIndex(root.checkpoints.length - 1)
+
+            onPressed: {
+                drag.minimumX = 0
+                drag.maximumX = root.xForIndex(root.checkpoints.length - 2)
+            }
 
             onReleased: {
                 var nearest = 0
                 var minDist = Infinity
+                // Ищем только среди допустимых начальных позиций (не включая последний чекпоинт)
                 for (var i = 0; i < root.checkpoints.length - 1; i++) {
                     var dist = Math.abs(parent.x - root.xForIndex(i))
                     if (dist < minDist) {

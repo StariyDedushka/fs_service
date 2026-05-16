@@ -122,7 +122,7 @@ bool SerialManager::identifyDevice()
     if (!m_serialPort->isOpen() || !m_protocol) return false;
 
     QByteArray command = m_protocol->buildCommand(m_protocol->getHandshakeCommand(), 0x00, 0x00);
-    QByteArray response = requestData(command, 200, 3000);
+    QByteArray response = requestData(command, 50, 1000);
 
     if (m_protocol->isValidHandshakeResponse(response)) {
         QString deviceType = m_protocol->parseDeviceType(response);
@@ -221,31 +221,41 @@ void SerialManager::writeDateTime()
     sendCommands(commands);
 }
 
+// serialmanager.cpp:
 void SerialManager::writeControlRange()
 {
     if (!m_protocol) return;
-    QByteArray commands;
 
-    if (m_protocol->supportsControlFlags()) {
-        uint8_t flags = m_storage->getControlFlags();
-        commands = m_protocol->buildSetControlFlagsCommand(flags);
-        Logger::logInfo(QString("Writing control flags: 0x%1").arg(flags, 2, 16, QChar('0')));
-    }
-    else if (m_protocol->supportsControlRanges()) {
-        for(int i = 0; i < m_protocol->getControlRangeEepromLength() / 2; ++i) {
-            Sensors::ReadingType type = static_cast<Sensors::ReadingType>(i);
+    // Собираем диапазоны из хранилища
+    std::map<Sensors::ReadingType, std::pair<int, int>> ranges;
+
+    QList<Sensors::ReadingType> types = {
+        Sensors::TemperatureIn,
+        Sensors::TemperatureOut,
+        Sensors::HumidityIn,
+        Sensors::HumidityOut
+    };
+
+    for (const auto &type : types) {
+        if (m_protocol->hasControlRange(type)) {
             int lower = m_storage->getControlRangeLower(type);
             int upper = m_storage->getControlRangeUpper(type);
-            commands.append(m_protocol->buildControlRangeCommands(lower, upper, i));
-            Logger::logInfo("Writing range value to device: " + QString::number(lower) + "-" + QString::number(upper));
+            if (lower != 0 || upper != 0) {
+                ranges[type] = {lower, upper};
+            }
         }
-        Logger::logInfo(QString("Writing control ranges for device"));
-        commands.append(m_protocol->buildSaveSettingsCommand());
-        sendCommands(commands);
-
-} else {
-        Logger::logWarning("Protocol doesn't support any control settings");
     }
+
+    if (ranges.empty()) {
+        Logger::logWarning("No control ranges to write");
+        return;
+    }
+
+    // Вызываем единый метод, протокол сам решит как обработать
+    QByteArray commands = m_protocol->buildWriteControlSettingsCommand(ranges);
+    sendCommands(commands);
+
+    Logger::logInfo("Control settings written successfully");
 }
 
 void SerialManager::writeAcceptableViolationTime()
@@ -332,77 +342,29 @@ void SerialManager::readControlRanges()
         }
         buf.append(response);
     }
-
-    if (m_protocol->type() == "si3k") {
-        // SI3K: один диапазон температуры
-        auto [lower, upper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-
-        m_storage->setControlRange(Sensors::TemperatureIn, lower, upper);
+    QList<Sensors::ReadingType> types {
+            Sensors::TemperatureIn,
+            Sensors::TemperatureOut,
+            Sensors::HumidityIn,
+            Sensors::HumidityOut
+    };
+    uint8_t counter = 0;
+    for(const auto type : types) {
+        if(m_protocol->hasControlRange(type)) {
+            auto [lower, upper] = m_protocol->parseControlRange(type, buf);
+            m_storage->setControlRange(type, lower, upper);
+            m_storage->setControlStatus(true);
+            if(lower == 0 && upper == 0)
+                counter++;
+            emit controlRangeReadFinished(type, lower, upper);
+        }
+    }
+    // if all ranges are zero, control ranges are not active in the device
+    if(counter == types.size())
+        m_storage->setControlStatus(false);
+    else
         m_storage->setControlStatus(true);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, lower, upper);
 
-        Logger::logInfo(QString("SI3K control range: %1..%2").arg(lower).arg(upper));
-    }
-    else if (m_protocol->type() == "102") {
-        // 102: парсим флаги отдельно для температуры и влажности
-
-        // Диапазон температуры
-        auto [tempLower, tempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-        m_storage->setControlRange(Sensors::TemperatureIn, tempLower, tempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, tempLower, tempUpper);
-
-        // Диапазон влажности
-        auto [humidLower, humidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut,buf);
-        m_storage->setControlRange(Sensors::HumidityIn, humidLower, humidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityIn, humidLower, humidUpper);
-        if(tempLower == 0
-            && tempUpper == 0
-            && humidLower == 0
-            && humidUpper == 0)
-            m_storage->setControlStatus(false);
-        else
-            m_storage->setControlStatus(true);
-
-        Logger::logInfo(QString("102 control ranges - Temp: %1..%2, Humidity: %3..%4")
-                            .arg(tempLower).arg(tempUpper)
-                            .arg(humidLower).arg(humidUpper));
-    }
-    else if (m_protocol->type() == "212") {
-        // 212: 4 диапазона (внутренняя/внешняя температура, внутренняя/внешняя влажность)
-
-        auto [inTempLower, inTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureIn, buf);
-        m_storage->setControlRange(Sensors::TemperatureIn, inTempLower, inTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureIn, inTempLower, inTempUpper);
-
-        auto [outTempLower, outTempUpper] = m_protocol->parseControlRange(Sensors::TemperatureOut, buf);
-        m_storage->setControlRange(Sensors::TemperatureOut, outTempLower, outTempUpper);
-        emit controlRangeReadFinished(Sensors::TemperatureOut, outTempLower, outTempUpper);
-
-        auto [inHumidLower, inHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityIn, buf);
-        m_storage->setControlRange(Sensors::HumidityIn, inHumidLower, inHumidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityIn, inHumidLower, inHumidUpper);
-
-        auto [outHumidLower, outHumidUpper] = m_protocol->parseControlRange(Sensors::HumidityOut, buf);
-        m_storage->setControlRange(Sensors::HumidityOut, outHumidLower, outHumidUpper);
-        emit controlRangeReadFinished(Sensors::HumidityOut, outHumidLower, outHumidUpper);
-
-        Logger::logInfo(QString("212 control ranges - InTemp: %1..%2, OutTemp: %3..%4, InHum: %5..%6, OutHum: %7..%8")
-                            .arg(inTempLower).arg(inTempUpper)
-                            .arg(outTempLower).arg(outTempUpper)
-                            .arg(inHumidLower).arg(inHumidUpper)
-                            .arg(outHumidLower).arg(outHumidUpper));
-        if(inTempLower == 0
-            && inTempUpper == 0
-            && outTempLower == 0
-            && outTempUpper == 0
-            && inHumidLower == 0
-            && inHumidUpper == 0
-            && outHumidLower == 0
-            && outHumidUpper == 0)
-            m_storage->setControlStatus(false);
-        else
-            m_storage->setControlStatus(true);
-    }
     emit allControlRangesReadFinished();
 }
 
@@ -450,22 +412,36 @@ void SerialManager::readVerificationDate()
 {
     if (!m_protocol) return;
 
-    // QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
-    // QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
+    // Читаем количество инспекций
+    QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
+    QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
 
-    // int size = m_protocol->parseVerificationSize(sizeResponse);
-    // if (size <= 0) {
-    //     Logger::logInfo("No verifications data available");
-    //     return;
-    // }
+    int size = m_protocol->parseVerificationSize(sizeResponse);
+    if (size <= 0) {
+        Logger::logInfo("No verifications data available");
+        emit verificationDateReadFinished();
+        return;
+    }
 
+    Logger::logInfo(QString("Verifications count: %1").arg(size));
+
+    // Читаем все инспекции одной командой
     QByteArray cmd = m_protocol->buildReadVerificationCommand();
     QByteArray response = requestData(cmd, 100, 3000);
+
+    if (response.isEmpty()) {
+        Logger::logError("Received verification data is empty");
+        return;
+    }
+
+    // Парсим через протокол
     QDate verificationDate = m_protocol->parseVerificationDate(response);
+
     if(verificationDate.isNull() || !verificationDate.isValid()) {
         Logger::logError("Received verification data is not valid");
         return;
     }
+
     Logger::logInfo("Parsed verification date: " + verificationDate.toString("dd.MM.yyyy"));
     m_storage->setVerificationDate(verificationDate);
     emit verificationDateReadFinished();
@@ -491,14 +467,15 @@ void SerialManager::readMeasureInterval()
 {
     if (!m_protocol) return;
 
-    QByteArray command = m_protocol->buildReadEepromCommand(m_protocol->getMeasureIntervalEeprom());
-    QByteArray response = requestData(command, 100, 2000);
-    if(m_protocol->type() == "212") {
-        m_storage->setMeasureInterval(1);
+    QByteArray command = m_protocol->buildReadMeasureIntervalCommand();
+    if(command.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support measure intervals");
         emit intervalReadFinished();
         return;
     }
+    QByteArray response = requestData(command, 100, 2000);
 
+    m_storage->setMeasureInterval(1);
     if (!response.isEmpty()) {
         int interval = static_cast<uint8_t>(response[0]);
         m_storage->setMeasureInterval(interval);
@@ -510,7 +487,11 @@ void SerialManager::readStartDelay()
 {
     if (!m_protocol) return;
 
-    QByteArray command = m_protocol->buildReadEepromCommand(m_protocol->getStartDelayEeprom());
+    QByteArray command = m_protocol->buildReadStartDelayCommand();
+    if(command.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support start delays");
+        return;
+    }
     QByteArray response = requestData(command, 100, 2000);
 
     if (!response.isEmpty()) {
@@ -565,18 +546,21 @@ void SerialManager::readSerialNumber()
     Logger::logInfo("Reading serial number...");
 
     QByteArray snBytes;
-    snBytes.resize(m_protocol->getSerialNumberEepromLength());
 
     for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadSerialNumberCommand(i);
-        QByteArray response = requestData(cmd, 100, 2000);
+        QByteArray response = requestData(cmd, 200, 5000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));
             return;
         }
-        // snBytes[m_protocol->getSerialNumberEepromLength() - 1 - i] = response[0];
-        snBytes.append(response);
+        if(response.size() <= 1)
+            snBytes.append(response.at(0));
+        else
+            snBytes.append(response);
     }
+
+    Logger::logInfo(QString("SN bytes: %1").arg(QString(snBytes.toHex(' '))));
 
     QString sn = m_protocol->parseSerialNumber(snBytes);
     m_storage->setSn(sn);
@@ -584,36 +568,140 @@ void SerialManager::readSerialNumber()
     Logger::logInfo(QString("Serial number: %1").arg(sn));
 }
 
+void SerialManager::readTempHumid() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildGetTempHumidCommand();
+    QByteArray response = requestData(cmd, 100, 1200);
+    if(!response.isEmpty()) {
+        float tempIn = m_protocol->parseTemperatureHumidity(Sensors::TemperatureIn, response);
+        float tempOut = m_protocol->parseTemperatureHumidity(Sensors::TemperatureOut, response);
+        float humidIn = m_protocol->parseTemperatureHumidity(Sensors::HumidityIn, response);
+        float humidOut = m_protocol->parseTemperatureHumidity(Sensors::HumidityOut, response);
+        if(tempIn != 0)
+            m_storage->setMeasurement(Sensors::TemperatureIn, tempIn);
+        if(tempOut != 0)
+            m_storage->setMeasurement(Sensors::TemperatureOut, tempOut);
+        if(humidIn != 0)
+            m_storage->setMeasurement(Sensors::HumidityIn, humidIn);
+        if(humidOut != 0)
+            m_storage->setMeasurement(Sensors::HumidityOut, humidOut);
+
+    }
+}
+
 void SerialManager::readLogs()
 {
     if (!m_protocol) return;
     emit logsReadStarted();
+    QElapsedTimer timer;
 
+    // the logs can get really big, a higher baud rate is noticeable
+    setHighBaudRate();
+
+    timer.start();
+    // Читаем основные данные логов
     QByteArray response = requestData(
         m_protocol->buildReadLogsCommand(), 100, 30000);
-    // including the log start timestamp into the received raw data, parsing it later with the logs
-    // response.append(';');
 
-    // const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
-    // for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
-    //     QByteArray r = requestData(
-    //         m_protocol->buildReadLogTimestampCommand(tsBase + i), 70, 2000);
-    //     response.append(r.isEmpty() ? QByteArray(1, 0) : r);
-    // }
-
-
-    if (!response.isEmpty()) {
-        // dumpLogsRaw(response);
-        QVector<Data::LogPoint> logs =
-            m_protocol->parseLogs(response, m_storage->getMeasureInterval());
-        Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
-
-        if (!logs.isEmpty()) {
-            m_storage->setLogData(logs);
-        }
+    if (response.isEmpty()) {
+        Logger::logWarning("Received empty log data");
+        emit logsReadFinished();
+        return;
     }
 
+    // Добавляем разделитель
+    response.append(';');
+
+    // // Читаем временные метки начала и конца логов
+    // const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
+    QByteArray timestampData;
+    for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
+        QByteArray cmd = m_protocol->buildReadLogTimestampCommand(i);
+        QByteArray r = requestData(cmd, 70, 2000);
+        timestampData.append(r.isEmpty() ? QByteArray(1, 0) : r);
+    }
+    response.append(timestampData);
+
+    dumpLogsRaw(response);
+
+    QVector<Data::LogPoint> logs =
+        m_protocol->parseLogs(response, m_storage->getMeasureInterval());
+
+    Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
+
+    qint64 elapsed = timer.elapsed();
+    int bytes = logs.size() * 31;
+    float speed_mbps = (bytes * 8.0f) / (elapsed / 1000.0f) / 1000000.0f;
+
+    Logger::logInfo(QString("Block transfer: %1 bytes in %2 ms = %3 Mbps")
+                        .arg(bytes).arg(elapsed).arg(speed_mbps, 0, 'f', 2));
+    if (!logs.isEmpty()) {
+        m_storage->setLogData(logs);
+    }
+    resetSpeed();
+
     emit logsReadFinished();
+}
+
+void SerialManager::resetSpeed() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildSetBaudRateCommand(9600);
+    if(cmd.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support changing the baud rate");
+        return;
+    }
+    QByteArray response = requestData(cmd, 100, 3000);
+    if(response.isEmpty()) {
+        Logger::logWarning("Couldn't reset baud rate: no response");
+        return;
+    }
+    if(m_protocol->parseBaudRateResponse(response)) {
+        Logger::logInfo("Succesfully negotiated a speed reset");
+        m_serialPort->setBaudRate(9600);
+    } else
+        Logger::logWarning("Couldn't reset baud rate to 9600: rejected");
+}
+
+void SerialManager::setHighBaudRate() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildSetBaudRateCommand(115200);
+    if(cmd.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support changing the baud rate");
+        return;
+    }
+
+    // 1. Отправляем команду на 9600
+    QByteArray response = requestData(cmd, 100, 3000);
+    if(response.isEmpty()) {
+        Logger::logWarning("Couldn't negotiate a higher baud rate: no response");
+        return;
+    }
+
+    if(m_protocol->parseBaudRateResponse(response)) {
+        // 2. Меняем скорость на ПК
+        m_serialPort->setBaudRate(115200);
+        Logger::logInfo("Baud rate changed on PC to 115200");
+
+        // 3. ВАЖНО: даём устройству время переключиться
+        QThread::msleep(200);
+
+        // 4. Чистим буферы от возможного мусора
+        m_serialPort->clear(QSerialPort::AllDirections);
+
+        // 5. ВЕРИФИКАЦИЯ: отправляем простую команду (например, идентификацию)
+        QByteArray testCmd = m_protocol->buildReadLogSizeCommand();
+        QByteArray testResponse = requestData(testCmd, 100, 1000);
+
+        if(!testResponse.isEmpty()) {
+            Logger::logInfo("Device confirmed working at 115200 baud rate");
+        } else {
+            Logger::logWarning("Device NOT responding at 115200, reverting to 9600");
+            resetSpeed(); // Откатываемся
+            return;
+        }
+    } else {
+        Logger::logWarning("Couldn't negotiate a higher baud rate: rejected");
+    }
 }
 
 void SerialManager::updateAllData()
@@ -628,6 +716,7 @@ void SerialManager::updateAllData()
     readSerialNumber();
     readFirmwareVersion();
     readVerificationDate();
+    readTempHumid();
     readLogs();
 
     emit readingFinished();
