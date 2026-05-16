@@ -25,8 +25,7 @@ class UnifiedInfoStorage : public QObject
     // Свойства измерений
     Q_PROPERTY(int measureInterval READ getMeasureInterval WRITE setMeasureInterval NOTIFY intervalChanged)
     Q_PROPERTY(int startDelay READ getStartDelay WRITE setStartDelay NOTIFY startDelayChanged)
-    Q_PROPERTY(float temperature READ getTemperature WRITE setTemperature)
-    Q_PROPERTY(float humid READ getHumid WRITE setHumid)
+    // Q_PROPERTY(float measurement READ getMeasurement WRITE setMeasurement)
 
     // Свойства логов
     Q_PROPERTY(QString logStartTime READ getLogStartTimeString NOTIFY logsStartTimeChanged)
@@ -64,15 +63,15 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(bool isInnerSensor READ isInnerSensor)
 
     // Свойства контрольных диапазонов
-    Q_PROPERTY(int innerTempLower READ getInnerTempLower)
-    Q_PROPERTY(int innerTempUpper READ getInnerTempUpper)
-    Q_PROPERTY(int outerTempLower READ getOuterTempLower)
-    Q_PROPERTY(int outerTempUpper READ getOuterTempUpper)
-    Q_PROPERTY(int innerHumidLower READ getInnerHumidLower)
-    Q_PROPERTY(int innerHumidUpper READ getInnerHumidUpper)
-    Q_PROPERTY(int outerHumidLower READ getOuterHumidLower)
-    Q_PROPERTY(int outerHumidUpper READ getOuterHumidUpper)
-    Q_PROPERTY(bool controlStatus READ getControlStatus)
+    // Q_PROPERTY(int innerTempLower READ getInnerTempLower)
+    // Q_PROPERTY(int innerTempUpper READ getInnerTempUpper)
+    // Q_PROPERTY(int outerTempLower READ getOuterTempLower)
+    // Q_PROPERTY(int outerTempUpper READ getOuterTempUpper)
+    // Q_PROPERTY(int innerHumidLower READ getInnerHumidLower)
+    // Q_PROPERTY(int innerHumidUpper READ getInnerHumidUpper)
+    // Q_PROPERTY(int outerHumidLower READ getOuterHumidLower)
+    // Q_PROPERTY(int outerHumidUpper READ getOuterHumidUpper)
+    // Q_PROPERTY(bool controlStatus READ getControlStatus)
 
     // Свойства лог-данных
     Q_PROPERTY(QVector<Data::LogPoint> logData READ getLogData NOTIFY logsDataChanged)
@@ -130,8 +129,8 @@ public:
     QString getResponsible() const { return m_responsible; }
     QString getCompany() const { return m_companyName; }
 
-    float getTemperature() const { return m_temperature; }
-    float getHumid() const { return m_humidityIn; }
+    Q_INVOKABLE float getMeasurement(Sensors::ReadingType type) const;
+    Q_INVOKABLE void setMeasurement(Sensors::ReadingType type, float value);
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
     uint8_t getRangeValue() const { return m_rangeValue; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
@@ -142,21 +141,20 @@ public:
     void setControlFlag(int index, bool value);
     bool isInnerSensor() const { return m_isInnerSensor; }
 
-    int getInnerTempLower() const;
-    int getInnerTempUpper() const;
-    int getOuterTempLower() const;
-    int getOuterTempUpper() const;
-    int getInnerHumidLower() const;
-    int getInnerHumidUpper() const;
-    int getOuterHumidLower() const;
-    int getOuterHumidUpper() const;
+    // int getInnerTempLower() const;
+    // int getInnerTempUpper() const;
+    // int getOuterTempLower() const;
+    // int getOuterTempUpper() const;
+    // int getInnerHumidLower() const;
+    // int getInnerHumidUpper() const;
+    // int getOuterHumidLower() const;
+    // int getOuterHumidUpper() const;
     bool getControlStatus() const { return m_isControlled; }
 
-    std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t> getRangeFor211();
 
     // Setters
-    void setTemperature(float t);
-    void setHumid(float h);
+    void setTemperature(Sensors::ReadingType type, float t);
+    void setHumid(Sensors::ReadingType type, float h);
     void setVerificationDate(const QDate& d);
     void setModelDevice(const QString& deviceModel);
     void setFwVersion(const QString& fw);
@@ -188,10 +186,10 @@ public:
     Q_INVOKABLE void setResponsible(const QString& name);
     Q_INVOKABLE void setCompany(const QString& company);
 
-    void setInnerTempRange(int lower, int upper);
-    void setOuterTempRange(int lower, int upper);
-    void setInnerHumidRange(int lower, int upper);
-    void setOuterHumidRange(int lower, int upper);
+    // void setInnerTempRange(int lower, int upper);
+    // void setOuterTempRange(int lower, int upper);
+    // void setInnerHumidRange(int lower, int upper);
+    // void setOuterHumidRange(int lower, int upper);
 
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data);
@@ -216,6 +214,7 @@ signals:
     void logsTimePeriodChanged();
     void logsStartTimeChanged(const QString& start);
     void logsEndTimeChanged(const QString& end);
+    void measurementChanged();
 
 private:
     void updateFilteredLogs();
@@ -252,8 +251,10 @@ private:
     QByteArray m_deviceInfo;
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
 
-    float m_temperature = 0.0f;
-    float m_humidityIn = 0.0f;
+    // float m_temperatureIn = 0.0f;
+    // float m_temperatureOut = 0.0f;
+    // float m_humidityIn = 0.0f;
+    // float m_humidityOut = 0.0f;
     uint8_t m_volumeLevel = 0;
     uint8_t m_rangeValue = 0;
     uint32_t m_blockSizeValue = 0;
@@ -262,14 +263,10 @@ private:
     bool m_isInnerSensor = true;
     bool m_isControlled = true;
 
-    int8_t m_inTempLower = 0;
-    int8_t m_inTempUpper = 0;
-    int8_t m_outTempLower = 0;
-    int8_t m_outTempUpper = 0;
-    uint8_t m_inHumidLower = 0;
-    uint8_t m_inHumidUpper = 0;
-    uint8_t m_outHumidLower = 0;
-    uint8_t m_outHumidUpper = 0;
+    int8_t m_inTemp= 0;
+    int8_t m_outTemp= 0;
+    uint8_t m_inHumid = 0;
+    uint8_t m_outHumid = 0;
 };
 
 #endif // UNIFIEDINFOSTORAGE_H

@@ -124,13 +124,18 @@ public:
 
     // Температура/Влажность
     virtual uint8_t getReadTempHumidCommand() const = 0;
-    virtual void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const = 0;
+    virtual QByteArray buildGetTempHumidCommand() const = 0;
+    virtual float parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const = 0;
 
     virtual QString type() const = 0;
 
     virtual bool hasControlRange(Sensors::ReadingType range) = 0;
     virtual QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
                                                        std::pair<int, int>> &ranges) const = 0;
+    // utility
+    virtual QByteArray buildSetBaudRateCommand(uint32_t baud) = 0;
+    virtual bool parseBaudRateResponse(const QByteArray& data) = 0;
+
 
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {

@@ -27,7 +27,7 @@ public:
     uint8_t getApplyDateTimeCommand() const override { return 0x00; }
     QByteArray buildSetDateTimeCommands(const QDateTime &dt) const override;
     uint8_t getLogTimestampEepromStart() const override { return 4; }
-    uint8_t getLogTimestampEepromLength() const override { return 8; }
+    uint8_t getLogTimestampEepromLength() const override { return 0; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
     // EEPROM
@@ -111,15 +111,18 @@ public:
 
     // Температура/Влажность
     uint8_t getReadTempHumidCommand() const override { return 0x14; }
-    void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
+    QByteArray buildGetTempHumidCommand() const override;
+    float parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const override;
 
     QString type() const override { return QStringLiteral("102"); }
     bool hasControlRange(Sensors::ReadingType range) override;
+    // utility
+    QByteArray buildSetBaudRateCommand(uint32_t baud) override;
+    bool parseBaudRateResponse(const QByteArray& data) override;
 
 private:
     void controlSettings(const QByteArray& data, bool* settings);
     void resetSpeed();
-    void setHighBaudRate();
     uint8_t rangesToFlags(const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const;
     uint8_t bcdToByte(uint8_t value);
     uint8_t byteToBcd(uint8_t value);

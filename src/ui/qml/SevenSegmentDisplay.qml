@@ -5,7 +5,7 @@ Item {
 
     property string displayChar: "0"
     property color activeColor: "#020202"
-    property color inactiveColor: "#eeeeee"
+    property color inactiveColor: "#dddddd"
     property real size: 1.0
 
     width: 80 * size

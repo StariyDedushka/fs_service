@@ -11,8 +11,60 @@ Item {
     property int rightIndex: checkpoints.length > 1 ? currentIndex + 1 : 0
     property bool threeHandleMode: false
 
+    property real rangeMin: 0
+    property real rangeMax: 0
     readonly property real from: checkpoints.length > 0 ? checkpoints[currentIndex] : 0
     readonly property real to: checkpoints.length > 1 ? checkpoints[rightIndex] : 0
+
+
+    function updateCheckpoints() {
+        if (rangeMax <= rangeMin) return
+
+        // Например, 5 точек от rangeMin до rangeMax
+        let newCheckpoints = []
+        let step = (rangeMax - rangeMin) / 4
+        for (let i = 0; i < 5; i++) {
+            newCheckpoints.push(rangeMin + step * i)
+        }
+        checkpoints = newCheckpoints
+    }
+
+    function setBothHandles(leftValue, rightValue) {
+        if (checkpoints.length === 0) return
+
+        let leftIdx = findClosestIndex(leftValue)
+        let rightIdx = findClosestIndex(rightValue)
+
+        if (leftIdx > rightIdx) {
+            let tmp = leftIdx
+            leftIdx = rightIdx
+            rightIdx = tmp
+        }
+        if (leftIdx === rightIdx) {
+            rightIdx = Math.min(leftIdx + 1, checkpoints.length - 1)
+        }
+
+        currentIndex = leftIdx
+        rightIndex = rightIdx
+        updateRange()
+    }
+
+
+    function findClosestIndex(target) {
+        if (checkpoints.length === 0) return -1
+
+        let closestIdx = 0
+        let smallestDiff = Math.abs(checkpoints[0] - target)
+
+        for (let i = 1; i < checkpoints.length; i++) {
+            let diff = Math.abs(checkpoints[i] - target)
+            if (diff < smallestDiff) {
+                smallestDiff = diff
+                closestIdx = i
+            }
+        }
+        return closestIdx
+    }
 
     readonly property bool isFullRange: threeHandleMode && currentIndex === 0 && rightIndex === checkpoints.length - 1
 
@@ -28,11 +80,11 @@ Item {
     }
 
     // При изменении currentIndex в обычном режиме обновляем rightIndex
-    onCurrentIndexChanged: {
-        if (!threeHandleMode && checkpoints.length > 1) {
-            rightIndex = Math.min(currentIndex + 1, checkpoints.length - 1)
-        }
-    }
+    // onCurrentIndexChanged: {
+    //     if (!threeHandleMode && checkpoints.length > 1) {
+    //         rightIndex = Math.min(currentIndex + 1, checkpoints.length - 1)
+    //     }
+    // }
 
     Rectangle {
         id: track

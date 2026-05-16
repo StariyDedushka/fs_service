@@ -82,7 +82,7 @@ QByteArray Protocol102::buildReadEepromCommand(uint8_t shift) const
 }
 
 QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t shift) const  {
-    return buildCommand(getLogTimestampEepromStart(), 0, shift);
+    return QByteArray();
 }
 
 QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t shift) {
@@ -114,6 +114,10 @@ QByteArray Protocol102::buildReadMeasureIntervalCommand() const {
 
 QByteArray Protocol102::buildReadStartDelayCommand() const {
     return QByteArray();
+}
+
+QByteArray Protocol102::buildGetTempHumidCommand() const {
+    return buildCommand(getReadTempHumidCommand(), 0, 0);
 }
 
 QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int interval)
@@ -306,21 +310,34 @@ QByteArray Protocol102::buildSaveSettingsCommand() const
     return buildCommand(getSaveSettingsCommand(), 0x00, 0x00);
 }
 
-void Protocol102::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
+float Protocol102::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
+    float result = 0;
     if (data.size() >= 8) {
-        uint16_t rawTemp = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)) |
-                           static_cast<uint8_t>(data[1]);
-        uint16_t rawHumid = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8)) |
-                            static_cast<uint8_t>(data[5]);
-        temp = rawTemp * 0.1f;
-        humid = rawHumid * 0.1f;
+        switch(type) {
+        case Sensors::TemperatureIn:
+            result = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8));
+            break;
+        case Sensors::TemperatureOut:
+                result = (static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8));
+            break;
+        case Sensors::HumidityIn:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8))
+                           | static_cast<uint8_t>(data[5]);
+        break;
+        case Sensors::HumidityOut:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8))
+                           | static_cast<uint8_t>(data[7]);
+        break;
+        case Sensors::Flags:
+        break;
     }
+    }
+    return result;
+
 }
 
-// std::array<bool, 9> Protocol102::createButtonsMaskByte() {
 
-// }
 // ==================== CONTROL FLAGS ====================
 uint8_t Protocol102::getControlFlagsEeprom() const
 {
@@ -365,6 +382,22 @@ QByteArray Protocol102::buildWriteControlSettingsCommand(
     commands.append(buildSaveSettingsCommand());
 
     return commands;
+}
+
+QByteArray Protocol102::buildSetBaudRateCommand(uint32_t baud) {
+    if(baud < 9600 || baud > 115200)
+        return QByteArray();
+    int q = baud / 100;
+    uint8_t arg1 = static_cast<uint8_t>(q / 100);
+    uint8_t arg2 = static_cast<uint8_t>(q % 100);
+    return buildCommand(230, arg1, arg2);
+}
+
+bool Protocol102::parseBaudRateResponse(const QByteArray& data) {
+    if(data.contains(static_cast<char>(230)))
+        return true;
+    return false;
+    return false;
 }
 
 

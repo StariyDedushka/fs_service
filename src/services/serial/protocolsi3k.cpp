@@ -412,16 +412,18 @@ QByteArray ProtocolSi3k::buildWriteControlSettingsCommand(
     return commands;
 }
 
-void ProtocolSi3k::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
+QByteArray ProtocolSi3k::buildSetBaudRateCommand(uint32_t baud) {
+    return QByteArray();
+}
+
+bool ProtocolSi3k::parseBaudRateResponse(const QByteArray& data) {
+    return false;
+}
+
+float ProtocolSi3k::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
-    if (data.size() >= 8) {
-        uint16_t rawTemp = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)) |
-                           static_cast<uint8_t>(data[1]);
-        uint16_t rawHumid = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8)) |
-                            static_cast<uint8_t>(data[5]);
-        temp = rawTemp * 0.1f;
-        humid = rawHumid * 0.1f;
-    }
+    Logger::logInfo("Protocol doesn't support live parameter changes");
+    return -1;
 }
 // ==================== CONTROL FLAGS (заглушка) ====================
 uint8_t ProtocolSi3k::getControlFlagsEeprom() const
@@ -464,4 +466,8 @@ bool ProtocolSi3k::supportsControlFlags() const
 bool ProtocolSi3k::supportsControlRanges() const
 {
     return true;
+}
+
+QByteArray ProtocolSi3k::buildGetTempHumidCommand() const {
+    return QByteArray();
 }

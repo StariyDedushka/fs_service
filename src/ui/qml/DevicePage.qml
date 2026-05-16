@@ -63,6 +63,8 @@ Item {
                     }                }
                 DisplayField {
                     id: delayDisplay
+                    enabled: DeviceInfo.modelDevice === "si3k"
+                    visible: enabled
                     labelText: qsTr("Задержка, мин.")
                     labelWidth: 160
                     height: 40
@@ -71,6 +73,8 @@ Item {
                 }
                 DisplayField {
                     id: intervalDisplay
+                    enabled: DeviceInfo.modelDevice === "si3k"
+                    visible: enabled
                     labelText: qsTr("Интервал, мин.")
                     labelWidth: 160
                     height: 40
@@ -99,12 +103,16 @@ Item {
                 }
                 LabeledField {
                     id: intervalField
+                    enabled: DeviceInfo.modelDevice === "si3k"
+                    visible: enabled
                     labelText: qsTr("Интервал измерения, мин.")
                     fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
                     labelWidth: delayField.labelWidth
                 }
                 LabeledField {
                     id: delayField
+                    enabled: DeviceInfo.modelDevice === "si3k"
+                    visible: enabled
                     labelWidth: 200
                     labelText: qsTr("Задержка, мин.")
                     fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
@@ -124,10 +132,43 @@ Item {
                         CustomTabButton {
                             id: externalSensorOff
                             btnTextContent: qsTr("Внутренний")
+                            onClicked: {
+                                // Границы для отображения
+                                sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureIn)
+                                sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
+                                // Левая ручка — мин. граница, правая — макс. граница
+                                sliderTemperature.setBothHandles(
+                                    DeviceInfo.getControlRangeLower(Sensors.TemperatureIn),
+                                    DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
+                                )
+
+                                sliderHumidity.rangeMin = DeviceInfo.getControlRangeLower(Sensors.HumidityIn)
+                                sliderHumidity.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.HumidityIn)
+                                sliderHumidity.setBothHandles(
+                                    DeviceInfo.getControlRangeLower(Sensors.HumidityIn),
+                                    DeviceInfo.getControlRangeUpper(Sensors.HumidityIn)
+                                )
+                            }
                         }
+
                         CustomTabButton {
                             id: externalSensorOn
                             btnTextContent: qsTr("Внешний")
+                            onClicked: {
+                                sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureOut)
+                                sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureOut)
+                                sliderTemperature.setBothHandles(
+                                    DeviceInfo.getControlRangeLower(Sensors.TemperatureOut),
+                                    DeviceInfo.getControlRangeUpper(Sensors.TemperatureOut)
+                                )
+
+                                sliderHumidity.rangeMin = DeviceInfo.getControlRangeLower(Sensors.HumidityOut)
+                                sliderHumidity.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.HumidityOut)
+                                sliderHumidity.setBothHandles(
+                                    DeviceInfo.getControlRangeLower(Sensors.HumidityOut),
+                                    DeviceInfo.getControlRangeUpper(Sensors.HumidityOut)
+                                )
+                            }
                         }
                     }
 
@@ -139,14 +180,11 @@ Item {
                             width: 400
                             threeHandleMode: {
                                 var device = DeviceInfo.modelDevice
-                                if(device === "si3k" || device === "102")
-                                    return false
-                                else if(device === "212")
+                                if(device === "212")
                                     return true
                                 else return false
                             }
 
-                            // property var device
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {

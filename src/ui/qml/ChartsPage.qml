@@ -168,15 +168,9 @@ Item {
             anchors.margins: 20
             spacing: 20
 
-            LabeledCheckbox {
-                id: check1
-                labelText: qsTr("checkbox 1")
-                labelWidth: 50
-            }
-
             BouncyButton {
                 id: generateTableBtn
-                text: qsTr("Сгенерировать таблицу")
+                text: qsTr("Сгенерировать отчёт")
                 width: 200
                 onClicked: {
                     TableExportDispatcher.exporter.generateTable()

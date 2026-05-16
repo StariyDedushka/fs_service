@@ -92,7 +92,7 @@ QByteArray Protocol212::buildReadEepromCommand(uint8_t shift) const
 }
 
 QByteArray Protocol212::buildReadLogTimestampCommand(uint8_t shift) const  {
-    return buildCommand(getLogTimestampEepromStart(), 0, 0);
+    return QByteArray();
 }
 
 QByteArray Protocol212::buildReadFirmwareCommand(uint8_t shift) {
@@ -408,6 +408,21 @@ QByteArray Protocol212::buildControlRangeCommands(int lower, int upper, int shif
     return commands;
 }
 
+QByteArray Protocol212::buildSetBaudRateCommand(uint32_t baud) {
+    if(baud < 9600 || baud > 115200)
+        return QByteArray();
+    int q = baud / 100;
+    uint8_t arg1 = static_cast<uint8_t>(q / 100);
+    uint8_t arg2 = static_cast<uint8_t>(q % 100);
+    return buildCommand(230, arg1, arg2);
+}
+
+bool Protocol212::parseBaudRateResponse(const QByteArray& data) {
+    if(data.contains(static_cast<char>(230)))
+        return true;
+    return false;
+}
+
 
 QByteArray Protocol212::buildSaveSettingsCommand() const
 {
@@ -443,14 +458,35 @@ bool Protocol212::supportsControlRanges() const
     return true;
 }
 
-void Protocol212::parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const
+float Protocol212::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
+    float result = 0;
     if (data.size() >= 8) {
-        uint16_t rawTemp = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)) |
-                           static_cast<uint8_t>(data[1]);
-        uint16_t rawHumid = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8)) |
-                            static_cast<uint8_t>(data[5]);
-        temp = rawTemp * 0.1f;
-        humid = rawHumid * 0.1f;
+        switch(type) {
+        case Sensors::TemperatureIn:
+            result = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8))
+                       | static_cast<uint8_t>(data[1]);
+            break;
+        case Sensors::TemperatureOut:
+            result = (static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8))
+                       | static_cast<uint8_t>(data[3]);
+            break;
+        case Sensors::HumidityIn:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8))
+                           | static_cast<uint8_t>(data[5]);
+        break;
+        case Sensors::HumidityOut:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8))
+                           | static_cast<uint8_t>(data[7]);
+        break;
+        case Sensors::Flags:
+        break;
     }
+    }
+    return result *= 0.1;
+
+}
+
+QByteArray Protocol212::buildGetTempHumidCommand() const {
+    return buildCommand(getReadTempHumidCommand(), 0, 0);
 }

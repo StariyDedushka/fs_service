@@ -122,7 +122,7 @@ bool SerialManager::identifyDevice()
     if (!m_serialPort->isOpen() || !m_protocol) return false;
 
     QByteArray command = m_protocol->buildCommand(m_protocol->getHandshakeCommand(), 0x00, 0x00);
-    QByteArray response = requestData(command, 200, 3000);
+    QByteArray response = requestData(command, 50, 1000);
 
     if (m_protocol->isValidHandshakeResponse(response)) {
         QString deviceType = m_protocol->parseDeviceType(response);
@@ -468,6 +468,11 @@ void SerialManager::readMeasureInterval()
     if (!m_protocol) return;
 
     QByteArray command = m_protocol->buildReadMeasureIntervalCommand();
+    if(command.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support measure intervals");
+        emit intervalReadFinished();
+        return;
+    }
     QByteArray response = requestData(command, 100, 2000);
 
     m_storage->setMeasureInterval(1);
@@ -483,6 +488,10 @@ void SerialManager::readStartDelay()
     if (!m_protocol) return;
 
     QByteArray command = m_protocol->buildReadStartDelayCommand();
+    if(command.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support start delays");
+        return;
+    }
     QByteArray response = requestData(command, 100, 2000);
 
     if (!response.isEmpty()) {
@@ -559,11 +568,37 @@ void SerialManager::readSerialNumber()
     Logger::logInfo(QString("Serial number: %1").arg(sn));
 }
 
+void SerialManager::readTempHumid() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildGetTempHumidCommand();
+    QByteArray response = requestData(cmd, 100, 1200);
+    if(!response.isEmpty()) {
+        float tempIn = m_protocol->parseTemperatureHumidity(Sensors::TemperatureIn, response);
+        float tempOut = m_protocol->parseTemperatureHumidity(Sensors::TemperatureOut, response);
+        float humidIn = m_protocol->parseTemperatureHumidity(Sensors::HumidityIn, response);
+        float humidOut = m_protocol->parseTemperatureHumidity(Sensors::HumidityOut, response);
+        if(tempIn != 0)
+            m_storage->setMeasurement(Sensors::TemperatureIn, tempIn);
+        if(tempOut != 0)
+            m_storage->setMeasurement(Sensors::TemperatureOut, tempOut);
+        if(humidIn != 0)
+            m_storage->setMeasurement(Sensors::HumidityIn, humidIn);
+        if(humidOut != 0)
+            m_storage->setMeasurement(Sensors::HumidityOut, humidOut);
+
+    }
+}
+
 void SerialManager::readLogs()
 {
     if (!m_protocol) return;
     emit logsReadStarted();
+    QElapsedTimer timer;
 
+    // the logs can get really big, a higher baud rate is noticeable
+    setHighBaudRate();
+
+    timer.start();
     // Читаем основные данные логов
     QByteArray response = requestData(
         m_protocol->buildReadLogsCommand(), 100, 30000);
@@ -594,11 +629,79 @@ void SerialManager::readLogs()
 
     Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
 
+    qint64 elapsed = timer.elapsed();
+    int bytes = logs.size() * 31;
+    float speed_mbps = (bytes * 8.0f) / (elapsed / 1000.0f) / 1000000.0f;
+
+    Logger::logInfo(QString("Block transfer: %1 bytes in %2 ms = %3 Mbps")
+                        .arg(bytes).arg(elapsed).arg(speed_mbps, 0, 'f', 2));
     if (!logs.isEmpty()) {
         m_storage->setLogData(logs);
     }
+    resetSpeed();
 
     emit logsReadFinished();
+}
+
+void SerialManager::resetSpeed() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildSetBaudRateCommand(9600);
+    if(cmd.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support changing the baud rate");
+        return;
+    }
+    QByteArray response = requestData(cmd, 100, 3000);
+    if(response.isEmpty()) {
+        Logger::logWarning("Couldn't reset baud rate: no response");
+        return;
+    }
+    if(m_protocol->parseBaudRateResponse(response)) {
+        Logger::logInfo("Succesfully negotiated a speed reset");
+        m_serialPort->setBaudRate(9600);
+    } else
+        Logger::logWarning("Couldn't reset baud rate to 9600: rejected");
+}
+
+void SerialManager::setHighBaudRate() {
+    if(!m_protocol) return;
+    QByteArray cmd = m_protocol->buildSetBaudRateCommand(115200);
+    if(cmd.isEmpty()) {
+        Logger::logInfo("Protocol doesn't support changing the baud rate");
+        return;
+    }
+
+    // 1. Отправляем команду на 9600
+    QByteArray response = requestData(cmd, 100, 3000);
+    if(response.isEmpty()) {
+        Logger::logWarning("Couldn't negotiate a higher baud rate: no response");
+        return;
+    }
+
+    if(m_protocol->parseBaudRateResponse(response)) {
+        // 2. Меняем скорость на ПК
+        m_serialPort->setBaudRate(115200);
+        Logger::logInfo("Baud rate changed on PC to 115200");
+
+        // 3. ВАЖНО: даём устройству время переключиться
+        QThread::msleep(200);
+
+        // 4. Чистим буферы от возможного мусора
+        m_serialPort->clear(QSerialPort::AllDirections);
+
+        // 5. ВЕРИФИКАЦИЯ: отправляем простую команду (например, идентификацию)
+        QByteArray testCmd = m_protocol->buildReadLogSizeCommand();
+        QByteArray testResponse = requestData(testCmd, 100, 1000);
+
+        if(!testResponse.isEmpty()) {
+            Logger::logInfo("Device confirmed working at 115200 baud rate");
+        } else {
+            Logger::logWarning("Device NOT responding at 115200, reverting to 9600");
+            resetSpeed(); // Откатываемся
+            return;
+        }
+    } else {
+        Logger::logWarning("Couldn't negotiate a higher baud rate: rejected");
+    }
 }
 
 void SerialManager::updateAllData()
@@ -613,6 +716,7 @@ void SerialManager::updateAllData()
     readSerialNumber();
     readFirmwareVersion();
     readVerificationDate();
+    readTempHumid();
     readLogs();
 
     emit readingFinished();

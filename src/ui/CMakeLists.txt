@@ -53,6 +53,13 @@ qt_add_resources(ui "shader_resources"
         shaders/recolor-filter.frag.qsb
 )
 
+qt_add_resources(ui "font_resources"
+    PREFIX "/"
+    FILES
+        ../../resources/fonts/lcd-3.ttf
+        ../../resources/fonts/lcd-4.ttf
+)
+
 set(ICON_FILES
     ../../resources/save.png
     ../../resources/load.png

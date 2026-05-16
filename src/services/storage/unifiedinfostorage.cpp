@@ -4,11 +4,15 @@
 UnifiedInfoStorage::UnifiedInfoStorage()
     : m_processor(std::make_unique<LogProcessor>())
 {
+    m_dateTime.setDate(QDate(2015, 1 ,1));
+    m_dateTime.setTime(QTime(30, 30, 2));
 }
 
 UnifiedInfoStorage::UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor)
     : m_processor(std::move(processor))
 {
+    m_dateTime.setDate(QDate(2015, 1 ,1));
+    m_dateTime.setTime(QTime(30, 30, 2));
 }
 
 void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<LogProcessor> processor)
@@ -274,26 +278,7 @@ QString UnifiedInfoStorage::getNormTimeString() {
         .arg(minutesString);
 }
 
-std::tuple<int8_t, int8_t, uint8_t, uint8_t, int8_t, int8_t, uint8_t, uint8_t>
-UnifiedInfoStorage::getRangeFor211()
-{
-    return std::make_tuple(
-        m_inTempLower, m_inTempUpper,
-        m_inHumidLower, m_inHumidUpper,
-        m_outTempLower, m_outTempUpper,
-        m_outHumidLower, m_outHumidUpper
-        );
-}
 
-void UnifiedInfoStorage::setTemperature(float t)
-{
-    m_temperature = t;
-}
-
-void UnifiedInfoStorage::setHumid(float h)
-{
-    m_humidityIn = h;
-}
 
 void UnifiedInfoStorage::setVerificationDate(const QDate& d)
 {
@@ -513,69 +498,52 @@ void UnifiedInfoStorage::setControlFlag(int index, bool value)
 
 
 // ==================== CONTROL RANGES 8 (212) ====================
-void UnifiedInfoStorage::setInnerTempRange(int lower, int upper)
-{
-    m_inTempLower = lower;
-    m_inTempUpper = upper;
+
+// int UnifiedInfoStorage::getInnerHumidUpper() const
+// {
+//     return m_inHumidUpper;
+// }
+
+// int UnifiedInfoStorage::getInnerHumidUpper() const
+// {
+//     return m_inHumidUpper;
+// }
+
+void UnifiedInfoStorage::setMeasurement(Sensors::ReadingType type, float value) {
+    switch(type) {
+    case Sensors::TemperatureIn:
+        m_inTemp = value;
+        break;
+    case Sensors::TemperatureOut:
+        m_outTemp = value;
+        break;
+    case Sensors::HumidityIn:
+        m_inHumid = value;
+        break;
+    case Sensors::HumidityOut:
+        m_outHumid = value;
+        break;
+    case Sensors::Flags:
+        break;
+    }
+    emit measurementChanged();
 }
 
-int UnifiedInfoStorage::getInnerTempLower() const
-{
-    return m_inTempLower;
+float UnifiedInfoStorage::getMeasurement(Sensors::ReadingType type) const {
+    switch(type) {
+    case Sensors::TemperatureIn:
+        return m_inTemp;
+    case Sensors::TemperatureOut:
+        return m_outTemp;
+    case Sensors::HumidityIn:
+        return m_inHumid;
+    case Sensors::HumidityOut:
+        return m_outHumid;
+    case Sensors::Flags:
+        break;
+    }
 }
 
-int UnifiedInfoStorage::getInnerTempUpper() const
-{
-    return m_inTempUpper;
-}
-
-void UnifiedInfoStorage::setOuterTempRange(int lower, int upper)
-{
-    m_outTempLower = lower;
-    m_outTempUpper = upper;
-}
-
-int UnifiedInfoStorage::getOuterTempLower() const
-{
-    return m_outTempLower;
-}
-
-int UnifiedInfoStorage::getOuterTempUpper() const
-{
-    return m_outTempUpper;
-}
-
-void UnifiedInfoStorage::setInnerHumidRange(int lower, int upper)
-{
-    m_inHumidLower = lower;
-    m_inHumidUpper = upper;
-}
-
-int UnifiedInfoStorage::getInnerHumidLower() const
-{
-    return m_inHumidLower;
-}
-
-int UnifiedInfoStorage::getInnerHumidUpper() const
-{
-    return m_inHumidUpper;
-}
-
-void UnifiedInfoStorage::setOuterHumidRange(int lower, int upper)
-{
-    m_outHumidLower = lower;
-    m_outHumidUpper = upper;
-}
-
-int UnifiedInfoStorage::getOuterHumidLower() const
-{
-    return m_outHumidLower;
-}
-
-int UnifiedInfoStorage::getOuterHumidUpper() const
-{
-    return m_outHumidUpper;
-}
 
 void UnifiedInfoStorage::setSensorType211(bool isInner)
 {

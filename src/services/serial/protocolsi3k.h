@@ -109,14 +109,17 @@ public:
     QByteArray buildReadStartDelayCommand() const override;
 
     // Температура/Влажность
-    uint8_t getReadTempHumidCommand() const override { return 0x14; }
-    void parseTemperatureHumidity(const QByteArray &data, float &temp, float &humid) const override;
+    uint8_t getReadTempHumidCommand() const override { return 0x00; }
+    QByteArray buildGetTempHumidCommand() const override;
+    float parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const override;
 
     QString type() const override { return QStringLiteral("si3k"); }
     bool hasControlRange(Sensors::ReadingType range) override;
 
+    QByteArray buildSetBaudRateCommand(uint32_t baud) override;
+    bool parseBaudRateResponse(const QByteArray& data) override;
+
 private:
-    // std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data);
     Data::LogPoint decodeRecord(quint8 b0, quint8 b1, int lower, int upper);
     QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset, int measureInterval, int lower, int upper);
     int scoreRecords(const QVector<Data::LogPoint>& v);

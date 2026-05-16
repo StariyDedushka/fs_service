@@ -3,6 +3,7 @@ import QtQuick.Controls
 import fs_service.ViewModels 1.0
 import fs_service.Services 1.0
 import fs_service.Storage 1.0
+import fs_service.Sensors
 import QtMultimedia
 
 Item {
@@ -60,7 +61,10 @@ Item {
             radius: 10
 
             DisplayScreen {
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.top: parent.top
+                width: 600
+                height: 400
 
             }
 
@@ -229,7 +233,7 @@ Item {
 
                 BouncyButton {
                     id: btnConnect
-                    text: qsTr("Подключиться")
+                    text: !connectionProgress.running ? qsTr("Подключиться") : ""
                     x: parent.width / 2 - width / 2
                     y: parent.height - height - 30
                     property bool btnState: false
@@ -245,16 +249,26 @@ Item {
                         }
                     }
 
+                    BusyIndicator {
+                        id: connectionProgress
+                        running: false
+                        anchors.centerIn: parent
+                        width: 40; height: 40
+                    }
+
                     onClicked: {
                         SerialDispatcher.searchWithAllProtocols()
+                        connectionProgress.running = true
                     }
                     Connections {
                         target: SerialDispatcher
                         function onDeviceFound(id) {
                             btnConnect.btnState = true
+                            connectionProgress.running = false
                         }
                         function onFailedToConnect() {
                             connectionFailedSound.play()
+                            connectionProgress.running = false
                         }
                     }
                     SoundEffect {
