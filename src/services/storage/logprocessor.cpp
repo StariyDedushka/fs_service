@@ -110,7 +110,7 @@ float LogProcessor::calculateMinHumidity(const QVector<Data::LogPoint>& data) co
     float min = data.first().humidityIn;
     for(auto& point : data) {
         if(point.humidityIn < min)
-            min= point.tempCIn;
+            min = point.humidityIn;
     }
     return min;
 }
@@ -118,8 +118,8 @@ float LogProcessor::calculateMinHumidity(const QVector<Data::LogPoint>& data) co
 float LogProcessor::calculateMaxHumidity(const QVector<Data::LogPoint>& data) const {
     float max = data.first().humidityIn;
     for(auto& point : data) {
-        if(point.humidityIn < max)
-            max = point.tempCIn;
+        if(point.humidityIn > max)
+            max = point.humidityIn;
     }
     return max;
 }

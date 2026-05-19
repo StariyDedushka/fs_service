@@ -5,12 +5,33 @@ SerialManager::SerialManager(UnifiedInfoStorage *storage, QObject *parent)
     : m_serialPort(nullptr)
     , m_storage(storage)
 {
+    connect(this, &SerialManager::deviceFound, this, &SerialManager::setupPollTimer);
 }
 
 SerialManager::~SerialManager()
 {
     closeSerialPort();
     delete m_serialPort;
+    delete m_pollTimer;
+}
+
+void SerialManager::setupPollTimer(const QString& name) {
+    Q_UNUSED(name)
+    m_pollTimer = new QTimer();
+    m_pollTimer->setInterval(30 * 1000);
+    connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
+    connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
+    connect(this, &SerialManager::deviceDisconnected, this, &SerialManager::stopPollTimer);
+    m_pollTimer->start();
+}
+
+void SerialManager::stopPollTimer(const QString& name) {
+    Q_UNUSED(name)
+    if(!m_pollTimer) return;
+    m_pollTimer->stop();
+    disconnect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
+    disconnect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
+    delete m_pollTimer;
 }
 
 void SerialManager::dumpLogsRaw(const QByteArray& raw) {

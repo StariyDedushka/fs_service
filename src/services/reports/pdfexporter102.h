@@ -26,8 +26,9 @@ signals:
     void pdfCreated();
 
 private:
+    void openPDF() const override;
     UnifiedInfoStorage *m_storage;
-    QString m_filePath = "report";
+    QString m_filePath = "report_102.pdf";
 
 };
 

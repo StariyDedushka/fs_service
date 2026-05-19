@@ -60,11 +60,30 @@ Item {
             color: "#f2f5f7"
             radius: 10
 
+            Rectangle {
+                id: screenOutline
+                width: display.width + 100; height: display.height + 45
+                anchors.centerIn: display
+                color: "#FFFFFF"
+                border.color: "#909090"
+                border.width: 2
+                radius: 15
+                visible: display.visible
+            }
+
             DisplayScreen {
+                id: display
                 anchors.left: parent.left
                 anchors.top: parent.top
+                anchors.margins: 65
                 width: 600
                 height: 400
+                enabled: {
+                    if(DeviceInfo.modelDevice === "102" || DeviceInfo.modelDevice === "212")
+                        return true
+                    return false
+                }
+                visible: enabled
 
             }
 

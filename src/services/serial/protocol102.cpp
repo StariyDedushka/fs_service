@@ -313,25 +313,25 @@ QByteArray Protocol102::buildSaveSettingsCommand() const
 float Protocol102::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
     float result = 0;
-    if (data.size() >= 8) {
-        switch(type) {
-        case Sensors::TemperatureIn:
-            result = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8));
-            break;
-        case Sensors::TemperatureOut:
-                result = (static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8));
-            break;
-        case Sensors::HumidityIn:
-        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8))
-                           | static_cast<uint8_t>(data[5]);
+    if (data.size() < 8)
+        return 0;
+    switch(type) {
+    case Sensors::TemperatureIn:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8));
         break;
-        case Sensors::HumidityOut:
-        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8))
-                           | static_cast<uint8_t>(data[7]);
+    case Sensors::TemperatureOut:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8));
         break;
-        case Sensors::Flags:
+    case Sensors::HumidityIn:
+    result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8))
+               | static_cast<uint8_t>(data[5]);
         break;
-    }
+    case Sensors::HumidityOut:
+    result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8))
+               | static_cast<uint8_t>(data[7]);
+        break;
+    case Sensors::Flags:
+        break;
     }
     return result;
 

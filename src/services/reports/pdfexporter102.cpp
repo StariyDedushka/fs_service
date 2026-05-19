@@ -42,7 +42,9 @@ void PdfExporter102::createPdf()
     painter.drawText(bodyRect, Qt::AlignLeft | Qt::TextWordWrap, bodyText);
 
 
+    openPDF();
     painter.end();
+    emit generated();
 }
 
 QString PdfExporter102::createHeader() {
@@ -52,4 +54,16 @@ QString PdfExporter102::createHeader() {
                    "%5\n";
 
     return text;
+}
+
+void PdfExporter102::openPDF() const {
+    QUrl fileUrl = QUrl::fromLocalFile(m_filePath);
+    QFileInfo fileInfo(m_filePath);
+    if(!fileInfo.exists()) {
+        Logger::logError("Couldn't find PDF file to open");
+        return;
+    }
+    bool success = QDesktopServices::openUrl(fileUrl);
+    if(!success)
+        Logger::logError("Couldn't open the 212 PDF file's URL");
 }
