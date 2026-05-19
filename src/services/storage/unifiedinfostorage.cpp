@@ -102,6 +102,22 @@ float UnifiedInfoStorage::getAverageWeightedHumidity() {
     return m_processor->calculateWeightedAverageHumidity(m_logs);
 }
 
+bool UnifiedInfoStorage::checkForViolation() const {
+    auto rangeTempIn = m_currentRanges[Sensors::TemperatureIn];
+    auto rangeTempOut = m_currentRanges[Sensors::TemperatureOut];
+    auto rangeHumidIn = m_currentRanges[Sensors::HumidityIn];
+    auto rangeHumidOut = m_currentRanges[Sensors::HumidityOut];
+    if(m_inTemp < rangeTempIn.first || m_inTemp > rangeTempIn.second)
+        return true;
+    if(m_outTemp < rangeTempOut.first || m_outTemp > rangeTempOut.second)
+        return true;
+    if(m_inHumid < rangeHumidIn.first || m_inHumid > rangeHumidIn.second)
+        return true;
+    if(m_outHumid < rangeHumidOut.first || m_outHumid > rangeHumidOut.second)
+        return true;
+    return false;
+}
+
 
 QString UnifiedInfoStorage::getDaysSuffix(int days) {
     if(days >= 20 || days <= 10) {
@@ -542,12 +558,14 @@ float UnifiedInfoStorage::getMeasurement(Sensors::ReadingType type) const {
     case Sensors::Flags:
         break;
     }
+    return 0.0;
 }
 
 
 void UnifiedInfoStorage::setSensorType211(bool isInner)
 {
     m_isInnerSensor = isInner;
+    emit sensorChanged();
 }
 
 void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)

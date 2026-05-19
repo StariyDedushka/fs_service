@@ -25,8 +25,9 @@ public slots:
 signals:
     void pdfCreated();
 private:
+    void openPDF() const override;
     UnifiedInfoStorage *m_storage;
-    QString m_filePath = "report.pdf";
+    QString m_filePath = "report_si3k.pdf";
 
 };
 

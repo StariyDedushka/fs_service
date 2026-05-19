@@ -75,6 +75,8 @@ private slots:
     void readSerialNumber();
     void handleReadyRead();
     void handlePortError(QSerialPort::SerialPortError error);
+    void setupPollTimer(const QString& name);
+    void stopPollTimer(const QString& name);
 
 private:
     void setHighBaudRate();
@@ -120,6 +122,8 @@ private:
     bool m_waitingForResponse = false;
     bool m_responseReady = false;
 
+    // polls the device for live temperature and humidity data updates
+    QTimer *m_pollTimer = nullptr;
     QTimer m_interPacketTimer;
     QTimer m_globalTimeoutTimer;
     QMutex m_mutex;

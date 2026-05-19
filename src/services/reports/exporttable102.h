@@ -23,7 +23,7 @@ public slots:
 
 private:
     bool createFile() override;
-    QString m_defaultPath = "si3k_table.xlsx";
+    QString m_defaultPath = "table_102.xlsx";
     UnifiedInfoStorage *m_storage;
     QXlsx::Document m_xlsx;
 };

@@ -132,6 +132,7 @@ void PdfExporterSi3k::createPdf()
 
 
     painter.end();
+    openPDF();
     emit generated();
 }
 
@@ -142,4 +143,16 @@ QString PdfExporterSi3k::createHeader() {
         .arg(m_storage->getLocation())
         .arg(m_storage->getResponsible())
         .arg(m_storage->getSn());
+}
+
+void PdfExporterSi3k::openPDF() const {
+    QUrl fileUrl = QUrl::fromLocalFile(m_filePath);
+    QFileInfo fileInfo(m_filePath);
+    if(!fileInfo.exists()) {
+        Logger::logError("Couldn't find PDF file to open");
+        return;
+    }
+    bool success = QDesktopServices::openUrl(fileUrl);
+    if(!success)
+        Logger::logError("Couldn't open the 212 PDF file's URL");
 }

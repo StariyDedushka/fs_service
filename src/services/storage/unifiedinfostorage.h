@@ -60,7 +60,7 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(uint8_t rangeValue READ getRangeValue WRITE setRangeValue)
     Q_PROPERTY(uint32_t blockSizeValue READ getBlockSizeValue WRITE setBlockSizeValue)
     Q_PROPERTY(QByteArray dataBlock READ getDataBlock WRITE setDataBlock)
-    Q_PROPERTY(bool isInnerSensor READ isInnerSensor)
+    Q_PROPERTY(bool isInnerSensor READ isInnerSensor NOTIFY sensorChanged)
 
     // Свойства контрольных диапазонов
     // Q_PROPERTY(int innerTempLower READ getInnerTempLower)
@@ -81,14 +81,12 @@ public:
     explicit UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor);
     ~UnifiedInfoStorage() = default;
 
-    // Управление процессором логов (Bridge)
     void setLogProcessor(std::unique_ptr<LogProcessor> processor);
     LogProcessor* logProcessor() const { return m_processor.get(); }
 
     // Getters
     uint getTimezone() const { return m_timezoneShift; }
 
-    // Эти методы остаются Q_INVOKABLE для совместимости с C++ кодом
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
 
@@ -101,6 +99,8 @@ public:
     int getMeasureInterval() const { return m_measureInterval; }
     int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
+    // methods for real time checks
+    Q_INVOKABLE bool checkForViolation() const;
 
     QString getLogStartTimeString();
     QString getLogEndTimeString();
@@ -131,6 +131,8 @@ public:
 
     Q_INVOKABLE float getMeasurement(Sensors::ReadingType type) const;
     Q_INVOKABLE void setMeasurement(Sensors::ReadingType type, float value);
+
+
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
     uint8_t getRangeValue() const { return m_rangeValue; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
@@ -215,6 +217,7 @@ signals:
     void logsStartTimeChanged(const QString& start);
     void logsEndTimeChanged(const QString& end);
     void measurementChanged();
+    void sensorChanged();
 
 private:
     void updateFilteredLogs();
@@ -263,8 +266,8 @@ private:
     bool m_isInnerSensor = true;
     bool m_isControlled = true;
 
-    int8_t m_inTemp= 0;
-    int8_t m_outTemp= 0;
+    float m_inTemp= 0;
+    float m_outTemp= 0;
     uint8_t m_inHumid = 0;
     uint8_t m_outHumid = 0;
 };

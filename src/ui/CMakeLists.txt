@@ -25,6 +25,9 @@ qt_add_qml_module(ui
         QML_FILES qml/SevenSegmentDisplay.qml
         QML_FILES
         QML_FILES qml/DisplayScreen.qml
+        QML_FILES qml/LcdLabel.qml
+        QML_FILES qml/LcdSign1.qml
+        QML_FILES qml/LcdSign2.qml
 )
 
 qt_add_resources(ui "sound_resources"
@@ -56,8 +59,7 @@ qt_add_resources(ui "shader_resources"
 qt_add_resources(ui "font_resources"
     PREFIX "/"
     FILES
-        ../../resources/fonts/lcd-3.ttf
-        ../../resources/fonts/lcd-4.ttf
+        ../../resources/fonts/lcd.ttf
 )
 
 set(ICON_FILES
@@ -67,6 +69,7 @@ set(ICON_FILES
     ../../resources/journal.png
     ../../resources/menu-burger.png
 )
+
 
 qt_add_resources(ui "icon_resources"
     PREFIX "/"

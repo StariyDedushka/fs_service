@@ -5,8 +5,11 @@
 #include <QtQml/QtQml>
 #include <QPdfWriter>
 #include <QPainter>
+#include <QDesktopServices>
+#include <QUrl>
 
 #include "unifiedinfostorage.h"
+#include "logging.h"
 
 /**
 * @brief The PdfExporter class
@@ -25,10 +28,12 @@ public slots:
     virtual void createPdf() = 0;
     virtual QString createHeader() = 0;
 
-
 signals:
     void generated();
     void generationError();
+
+private:
+    virtual void openPDF() const = 0;
 
 };
 

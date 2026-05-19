@@ -109,8 +109,6 @@ void PdfExporter212::createPdf()
             QString("%1..%2")
                 .arg(QString::number(m_storage->getControlRangeLower(Sensors::HumidityIn)) + "%")
                 .arg(QString::number(m_storage->getControlRangeUpper(Sensors::HumidityIn)) + "%"));
-    drawRow("Периодичность измерения:", QString::number(m_storage->getMeasureInterval()) + " минут");
-    drawRow("Задержка запуска регистрации:", QString::number(m_storage->getStartDelay()) + " минут");
     drawRow("Время начала регистрации:", m_storage->getLogStartTimeString());
     drawRow("Время конца регистрации:", m_storage->getLogEndTimeString());
     drawRow("Суммарная длительность регистрации:", m_storage->getLogDurationString());
@@ -143,6 +141,7 @@ void PdfExporter212::createPdf()
     currentY += 20;
 
 
+    openPDF();
     painter.end();
     emit generated();
 }
@@ -154,4 +153,16 @@ QString PdfExporter212::createHeader() {
         .arg(m_storage->getLocation())
         .arg(m_storage->getResponsible())
         .arg(m_storage->getSn());
+}
+
+void PdfExporter212::openPDF() const {
+    QUrl fileUrl = QUrl::fromLocalFile(m_filePath);
+    QFileInfo fileInfo(m_filePath);
+    if(!fileInfo.exists()) {
+        Logger::logError("Couldn't find PDF file to open");
+        return;
+    }
+    bool success = QDesktopServices::openUrl(fileUrl);
+    if(!success)
+        Logger::logError("Couldn't open the 212 PDF file's URL");
 }
