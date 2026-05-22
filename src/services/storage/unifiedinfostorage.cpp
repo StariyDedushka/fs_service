@@ -298,7 +298,9 @@ QString UnifiedInfoStorage::getNormTimeString() {
 
 void UnifiedInfoStorage::setVerificationDate(const QDate& d)
 {
+    Logger::logInfo(QString("Set verification date in storage: ") + d.toString("dd.MM.yyyy"));
     m_verificationDate = d;
+    emit verificationDateChanged();
 }
 
 void UnifiedInfoStorage::setModelDevice(const QString& deviceModel)
@@ -344,29 +346,55 @@ void UnifiedInfoStorage::setControlRange(Sensors::ReadingType type, int min, int
 void UnifiedInfoStorage::setDateTime(const QDateTime& dt)
 {
     m_dateTime = dt;
+    Logger::logInfo(QString("Date/time set in the storage component: " + dt.toString("dd.MM.yyyy hh:mm")));
     emit dateTimeChanged();
 }
 
-void UnifiedInfoStorage::setDateTime(const QString& dt)
+void UnifiedInfoStorage::setDateTimeFromString(const QString& dt)
 {
+    Logger::logInfo(QString("setDateTimeFromString called with: %1").arg(dt));
+
     QDate resultDate;
     QTime resultTime;
+
+    // Парсим строку в формате "DD/MM/YYYY HH:MM"
     QStringList dateTimeList = dt.split(" ");
 
     if (dateTimeList.size() >= 2) {
         QStringList date = dateTimeList[0].split("/");
         if (date.size() >= 3) {
-            resultDate.setDate(date[0].toUInt(), date[1].toUInt(), date[2].toUInt());
+            resultDate.setDate(date[2].toInt(), date[1].toInt(), date[0].toInt());
         }
 
         QStringList time = dateTimeList[1].split(":");
         if (time.size() >= 2) {
-            resultTime.setHMS(time[0].toUInt(), time[1].toUInt(), 0);
+            resultTime.setHMS(time[0].toInt(), time[1].toInt(), 0);
         }
 
-        m_dateTime.setDate(resultDate);
-        m_dateTime.setTime(resultTime);
-        emit dateTimeChanged();
+        if (resultDate.isValid() && resultTime.isValid()) {
+            m_dateTime.setDate(resultDate);
+            m_dateTime.setTime(resultTime);
+            Logger::logInfo(QString("Date/time set from string: %1").arg(m_dateTime.toString("dd.MM.yyyy hh:mm")));
+            emit dateTimeChanged();
+        } else {
+            Logger::logWarning(QString("Invalid date/time parsed from string: %1").arg(dt));
+        }
+    } else {
+        Logger::logWarning(QString("Invalid date/time format: %1").arg(dt));
+    }
+}
+
+void UnifiedInfoStorage::setVerificationDateFromString(const QString& date)
+{
+
+    Logger::logInfo(QString("setVerificationDateFromString called with: %1").arg(date));
+
+    if(date.isEmpty()) return;
+    QStringList dateParts = date.split("/");
+    if(dateParts.size() >= 3)
+        m_verificationDate.setDate(dateParts[2].toInt(), dateParts[1].toInt(), dateParts[0].toInt());
+    if(!m_verificationDate.isValid()) {
+        Logger::logWarning("Parsed from string verification date is incorrect");
     }
 }
 

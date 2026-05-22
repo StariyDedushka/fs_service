@@ -20,6 +20,7 @@
 #include "pdfexporter102.h"
 #include "pdfexporter212.h"
 #include "pdfexporterdispatcher.h"
+#include "sdreader.h"
 
 class Logger;
 class TableModelIntervals;
@@ -30,6 +31,7 @@ class ExporterSignalProxy;
 class Protocol102;
 class Protocol212;
 class ProtocolSi3k;
+
 
 class ApplicationContext : public QObject {
     Q_OBJECT
@@ -90,6 +92,7 @@ private:
     void initSerialManager();
 
     std::unique_ptr<UnifiedInfoStorage> m_unifiedStorage;
+    std::unique_ptr<SDReader> m_sdReader;
 
     // Диспетчеры
     std::unique_ptr<SerialProtocolDispatcher> m_serialDispatcher;
@@ -112,7 +115,6 @@ private:
     std::unique_ptr<DataBridge> m_dataBridge;
 
     // Конфигурация и вспомогательные компоненты
-    // std::unique_ptr<ApplicationConfiguration> m_config;
     std::unique_ptr<Logger> m_logger;
     std::unique_ptr<DaemonCore> m_daemon;
 

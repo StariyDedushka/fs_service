@@ -13,41 +13,43 @@ Item {
 
     Column {
         id: infoColumn
-        anchors.left: parent.left
+        anchors.right: separator.left
         anchors.top: parent.top
         anchors.topMargin: 8
-        anchors.leftMargin: 60
-        width: parent.width / 2; height: parent.height
+        anchors.rightMargin: 10
+        width: parent.width - separator.x; height: parent.height
         spacing: 10
 
         // Temperature string with a full and decimal positions separated
         Row {
             spacing: 0
-            anchors.bottomMargin: 5
+            height: 140
 
             LcdLabel {
                 id: temperatureDisplay
                 text: formatNumber(Math.floor(DeviceInfo.getMeasurement(Sensors.TemperatureIn)))
-                hAlignment: Text.AlignRight
-                fontSize: 120
+                fontSize: 160
                 backlightColor: background.color
             }
 
-            Column {
-                anchors.top: parent.top
-                anchors.bottom: temperatureDisplay.bottom
+            Item {
+                width: celsiusSign.width
                 height: temperatureDisplay.height
-                LcdLabel {
+
+                Label {
                     id: celsiusSign
                     text: "°C"
-                    fontSize: 35
-                    hAlignment: Text.AlignRight
-                    backlight: false
+                    font.pixelSize: 45
+                    x: 0
+                    y: 0
                 }
+
                 LcdLabel {
                     id: temperatureDisplayDecimal
-                    fontSize: 65
+                    fontSize: 70
                     backlightColor: background.color
+                    x: -20
+                    y: celsiusSign.height + 10
                     text: {
                         var value = DeviceInfo.getMeasurement(Sensors.TemperatureIn)
                         var decimal = Math.round((value - Math.floor(value)) * 10)
@@ -57,23 +59,28 @@ Item {
             }
         }
 
-        Row {
-        LcdLabel {
-            id : humidityDisplay
-            text: formatNumber(DeviceInfo.getMeasurement(Sensors.HumidityIn))
-            fontSize: 120
-            hAlignment: Text.AlignRight
-            backlightColor: background.color
-        }
-        LcdLabel {
-            id : humidityDisplayPercent
-            text: "%"
-            anchors.bottom: humidityDisplay.bottom
-            fontSize: 50
-            backlight: false
+        Item {
+            id: humiditySector
+            width: humidityDisplay.width
+            height: 150
+            LcdLabel {
+                id : humidityDisplay
+                text: formatNumber(DeviceInfo.getMeasurement(Sensors.HumidityIn))
+                fontSize: 160
+                hAlignment: Text.AlignRight
+                backlightColor: background.color
+            }
+            Label {
+                id : humidityDisplayPercent
+                text: "%"
+                x: humidityDisplay.width + 10
+                y: 50
+
+                font.pixelSize: 60
+            }
         }
 
-        }
+
         Column {
             spacing: 5
             LcdSign1 {
@@ -101,7 +108,8 @@ Item {
     Rectangle {
         id: separator
         anchors.margins: 5
-        anchors.left: infoColumn.right
+        // anchors.left: infoColumn.right
+        x: parent.width / 1.9
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         height: parent.height; width: 3
@@ -111,22 +119,43 @@ Item {
     Column {
         id: timeColumn
         anchors.margins: 10
-        anchors.left: separator.right
+        anchors.right: root.right
         anchors.top: root.top
-        spacing: 15
+        spacing: 10
         property date currentDateTime: DeviceInfo.dateTime
 
-        LcdLabel {
-            id : timeDisplay
-            text: Qt.formatDateTime(timeColumn.currentDateTime, "HH:mm")
-            fontSize: 60
-            backlightColor: background.color
+        Row {
+            height: 70
+            spacing: 3
+            LcdLabel {
+                id : timeDisplayHours
+                anchors.verticalCenter: parent.verticalCenter
+                text: Qt.formatDateTime(timeColumn.currentDateTime, "HH")
+                fontSize: 70
+                backlightColor: background.color
+            }
+            Label {
+                id: colonSeparator
+                y: parent.y - 20
+                text: ":"
+                font.pixelSize: 70
+            }
+
+            LcdLabel {
+                id : timeDisplayMinutes
+                text: Qt.formatDateTime(timeColumn.currentDateTime, "mm")
+                anchors.verticalCenter: parent.verticalCenter
+                fontSize: 70
+                backlightColor: background.color
+            }
+
         }
+
 
         LcdLabel {
             id : dateDisplay
             text: Qt.formatDateTime(timeColumn.currentDateTime, "dd.MM.yyyy")
-            fontSize: 30
+            fontSize: 35
             backlightColor: background.color
         }
         Rectangle {
@@ -212,43 +241,43 @@ Item {
         Column {
             id: statusColumn
             spacing: 5
-            anchors.top: controlColumn.bottom
+            anchors.bottom: root.bottom
             anchors.right: root.right
-            anchors.topMargin: 30
-            anchors.rightMargin: 5
-        LcdSign2 {
-            id: alarmSign
-            width: 200; height: 25
-            anchors.horizontalCenter: parent.horizontalCenter
-            fontSize: 16
-            backlightColor: background.color
-            contents: qsTr("ТРЕВОГА")
-            active: false
-        }
-        Rectangle {
-            id: spacer2
-            width: alarmSign.width + 10; height: 3
-            color: Qt.darker(background.color, 1.08)
-        }
+            anchors.rightMargin: 15
+            anchors.bottomMargin: 15
+            LcdSign2 {
+                id: alarmSign
+                width: 200; height: 25
+                anchors.horizontalCenter: parent.horizontalCenter
+                fontSize: 16
+                backlightColor: background.color
+                contents: qsTr("ТРЕВОГА")
+                active: false
+            }
+            Rectangle {
+                id: spacer2
+                width: alarmSign.width + 10; height: 3
+                color: Qt.darker(background.color, 1.08)
+            }
 
-        LcdSign2 {
-            id: memorySign
-            width: 160; height: 25
-            anchors.horizontalCenter: parent.horizontalCenter
-            fontSize: 16
-            backlightColor: background.color
-            contents: qsTr("ПАМЯТЬ")
-            active: false
-        }
-        LcdSign2 {
-            id: verificationSign
-            width: 160; height: 25
-            anchors.horizontalCenter: parent.horizontalCenter
-            fontSize: 16
-            backlightColor: background.color
-            contents: qsTr("ПОВЕРКА")
-            active: false
-        }
+            LcdSign2 {
+                id: memorySign
+                width: 160; height: 25
+                anchors.horizontalCenter: parent.horizontalCenter
+                fontSize: 16
+                backlightColor: background.color
+                contents: qsTr("ПАМЯТЬ")
+                active: false
+            }
+            LcdSign2 {
+                id: verificationSign
+                width: 160; height: 25
+                anchors.horizontalCenter: parent.horizontalCenter
+                fontSize: 16
+                backlightColor: background.color
+                contents: qsTr("ПОВЕРКА")
+                active: false
+            }
         }
 
 

@@ -76,7 +76,7 @@ Item {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.margins: 65
-                width: 600
+                width: 550
                 height: 400
                 enabled: {
                     if(DeviceInfo.modelDevice === "102" || DeviceInfo.modelDevice === "212")
@@ -84,7 +84,6 @@ Item {
                     return false
                 }
                 visible: enabled
-
             }
 
             // Таблица 1
@@ -219,6 +218,30 @@ Item {
                         easing.type: Easing.InOutQuad
                     }
                 }
+
+                // BouncyButton {
+                //     id: btnLoadSd
+                //     text: btnState ? qsTr("Загрузка...") : qsTr("Загрузить с SD")
+                //     width: 150
+                //     height: 50
+                //     property bool btnState: false
+
+                //     onClicked: {
+                //         if (!btnState) {
+                //             root.dataReceived = false
+                //             btnState = true
+                //             // loadingPopup.open()
+                //             SDReader.readLogs()
+                //     }
+                // }
+                //     Connections {
+                //         target: SDReader
+                //         function onReadingFinished() {
+                //             root.dataReceived = true
+                //         }
+                //     }
+
+                // }
 
                 BouncyButton {
                     id: btnLoad

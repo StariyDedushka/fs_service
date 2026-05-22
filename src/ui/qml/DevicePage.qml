@@ -12,18 +12,22 @@ Item {
         anchors.centerIn: parent
         anchors.margins: 40
         spacing: 30
+
         Rectangle {
             id: displayArea
             color: "#C5E8FF"
-            implicitHeight: root.height - 60; implicitWidth: 480
+            implicitHeight: root.height - 60
+            implicitWidth: 480
             z: -1
             radius: 15
+
             Column {
                 id: leftSide
                 spacing: 20
-                width: parent.width
-                anchors.fill: parent
-                anchors.margins: 30
+                width: parent.width - 60
+                x: 30
+                y: 30  // Прижимаем к верху, а не центрируем
+
                 Text {
                     id: headerDisplay
                     text: qsTr("Прочитанные параметры")
@@ -39,6 +43,7 @@ Item {
                     width: 250
                     labelWidth: 160
                 }
+
                 DisplayField {
                     id: fwDisplay
                     labelText: "Версия прошивки"
@@ -47,6 +52,7 @@ Item {
                     labelWidth: 160
                     contentsText: DeviceInfo.fwVersion
                 }
+
                 DisplayField {
                     id: timeDisplay
                     labelText: qsTr("Время")
@@ -60,7 +66,9 @@ Item {
                         var offset = DeviceInfo.timezoneShift
                         var sign = offset >= 0 ? "+" : ""
                         return `${datePart} ${timePart} UTC${sign}${offset}`
-                    }                }
+                    }
+                }
+
                 DisplayField {
                     id: delayDisplay
                     enabled: DeviceInfo.modelDevice === "si3k"
@@ -71,6 +79,7 @@ Item {
                     width: 250
                     contentsText: DeviceInfo.startDelay.toString()
                 }
+
                 DisplayField {
                     id: intervalDisplay
                     enabled: DeviceInfo.modelDevice === "si3k"
@@ -81,62 +90,108 @@ Item {
                     width: 250
                     contentsText: DeviceInfo.measureInterval.toString()
                 }
+
+                Row {
+                    spacing: 15
+                    Label {
+                        text: qsTr("Дата поверки")
+                        width: 160
+                        height: 40
+                        font.pixelSize: 16
+                    }
+                    DateInput {
+                        id: verificationDateInput
+                        storageObject: DeviceInfo
+                        height: 40
+
+                        onDateStringChanged: function(formattedString) {
+                            console.log("Verification DateTime string changed:", formattedString)
+                            DeviceInfo.setVerificationDateFromString(formattedString)
+                        }
+                        Connections {
+                            target: DeviceInfo
+                            function onVerificationDateChanged() {
+                                verificationDateInput.setDate(DeviceInfo.verificationDate)
+                            }
+                        }
+                    }
+                }
             }
         }
+
         Rectangle {
             id: settingsArea
             color: "#C5E8FF"
-            implicitHeight: root.height - 60; implicitWidth: 500
+            implicitHeight: root.height - 60
+            implicitWidth: 500
             z: -1
             radius: 15
-            Column {
-                id: controlsCol
-                spacing: 20
-                width: 450
-                anchors.margins: 30
+
+            Flickable {
+                id: settingsFlickable
                 anchors.fill: parent
-                Text {
-                    id: settingsHeader
-                    text: qsTr("Настройки")
-                    color: "#777777"
-                    font.pixelSize: 16
-                }
-                LabeledField {
-                    id: intervalField
-                    enabled: DeviceInfo.modelDevice === "si3k"
-                    visible: enabled
-                    labelText: qsTr("Интервал измерения, мин.")
-                    fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
-                    labelWidth: delayField.labelWidth
-                }
-                LabeledField {
-                    id: delayField
-                    enabled: DeviceInfo.modelDevice === "si3k"
-                    visible: enabled
-                    labelWidth: 200
-                    labelText: qsTr("Задержка, мин.")
-                    fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
-                }
+                anchors.margins: 10
+                contentWidth: settingsColumn.width
+                contentHeight: settingsColumn.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
                 Column {
-                    id: sliderColumn
+                    id: settingsColumn
                     spacing: 20
-                    padding: 40
+                    width: parent.width - 20
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    padding: 20
+
+                    Text {
+                        id: settingsHeader
+                        text: qsTr("Настройки")
+                        color: "#777777"
+                        font.pixelSize: 16
+                    }
+
+                    LabeledField {
+                        id: intervalField
+                        enabled: DeviceInfo.modelDevice === "si3k"
+                        visible: enabled
+                        labelText: qsTr("Интервал измерения, мин.")
+                        fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
+                        labelWidth: delayField.labelWidth
+                        width: parent.width
+                    }
+
+                    LabeledField {
+                        id: delayField
+                        enabled: DeviceInfo.modelDevice === "si3k"
+                        visible: enabled
+                        labelWidth: 200
+                        labelText: qsTr("Задержка, мин.")
+                        fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,3}$/ }
+                        width: parent.width
+                    }
+
+
+                    Label {
+                        id: sliderColLabel
+                        text: qsTr("Контрольные интервалы")
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        font.pointSize: 18
+                    }
 
                     TabBar {
                         id: externalSensorBar
-                        // only the 212 device has external sensor capabilities
                         enabled: DeviceInfo.modelDevice === "212"
-
+                        anchors.horizontalCenter: parent.horizontalCenter
                         visible: enabled
                         height: 40
+
                         CustomTabButton {
                             id: externalSensorOff
                             btnTextContent: qsTr("Внутренний")
+                            height: 40
                             onClicked: {
-                                // Границы для отображения
                                 sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureIn)
                                 sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
-                                // Левая ручка — мин. граница, правая — макс. граница
                                 sliderTemperature.setBothHandles(
                                     DeviceInfo.getControlRangeLower(Sensors.TemperatureIn),
                                     DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
@@ -154,6 +209,7 @@ Item {
                         CustomTabButton {
                             id: externalSensorOn
                             btnTextContent: qsTr("Внешний")
+                            height: 40
                             onClicked: {
                                 sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureOut)
                                 sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureOut)
@@ -175,9 +231,12 @@ Item {
                     Column {
                         id: temperatureSliderColumn
                         spacing: 20
+                        width: parent.width
+
                         SnapSlider {
                             id: sliderTemperature
                             width: 400
+                            anchors.horizontalCenter: parent.horizontalCenter
                             threeHandleMode: {
                                 var device = DeviceInfo.modelDevice
                                 if(device === "212")
@@ -194,18 +253,21 @@ Item {
                                 }
                             }
                         }
+
                         Text {
                             id: labelTemperatureSlider
                             font.pixelSize: 18
-                            anchors.horizontalCenter: sliderTemperature.horizontalCenter
+                            anchors.horizontalCenter: parent.horizontalCenter
                             text: `${sliderTemperature.from} - ${sliderTemperature.to}`
                         }
                     }
+
                     Column {
                         id: humiditySliderColumn
                         spacing: 20
                         enabled: DeviceInfo.modelDevice === "si3k" ? false : true
                         visible: enabled
+                        width: parent.width
 
                         SnapSlider {
                             id: sliderHumidity
@@ -219,6 +281,7 @@ Item {
                                 else return false
                             }
                             width: 400
+                            anchors.horizontalCenter: parent.horizontalCenter
                             checkpoints: [20, 30, 50, 65, 80]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {
@@ -228,25 +291,81 @@ Item {
                                 }
                             }
                         }
+
                         Text {
                             id: labelHumiditySlider
                             font.pixelSize: 18
-                            anchors.horizontalCenter: sliderHumidity.horizontalCenter
+                            anchors.horizontalCenter: parent.horizontalCenter
                             text: `${sliderHumidity.from} - ${sliderHumidity.to}`
                         }
                     }
 
-                    BouncyButton {
-                        id: sendChanges
-                        width: 150
-                        text: qsTr("Записать настройки")
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        onClicked: {
-                            DeviceInfo.setDateTimeNow()
-                            // Используем свойства для установки значений
-                            DeviceInfo.measureInterval = parseInt(intervalField.contents)
-                            DeviceInfo.startDelay = parseInt(delayField.contents)
-                            SerialDispatcher.manager.writeAllSettings();
+                    Rectangle {
+                        id: spacer
+                        width: parent.width
+                        height: 2
+                        color: "#BBBBBB"
+                    }
+                    // Нижний ряд с датой/временем и кнопкой отправки
+                    Row {
+                        id: bottomRow
+                        width: parent.width
+                        spacing: 20
+
+                        // Левая часть - дата и время
+                        Column {
+                            id: dateTimeColumn
+                            spacing: 10
+                            width: parent.width * 0.55
+
+                            Label {
+                                text: qsTr("Дата и время")
+                                font.pointSize: 14
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+
+                            DateTimeInput {
+                                id: dateTimeInput
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                storageObject: DeviceInfo
+
+                                onDateTimeStringChanged: function(formattedString) {
+                                    console.log("DateTime string changed:", formattedString)
+                                    DeviceInfo.setDateTimeFromString(formattedString)
+                                }
+                            }
+
+                            BouncyButton {
+                                id: setDtNowBtn
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 200
+                                height: 50
+                                text: qsTr("Установить дату\nи время компьютера")
+                                onClicked: {
+                                    DeviceInfo.setDateTimeNow()
+                                    dateTimeInput.setDate(DeviceInfo.dateTime)
+                                }
+                            }
+                        }
+
+                        // Правая часть - кнопка отправки
+                        Column {
+                            id: sendButtonColumn
+                            width: parent.width * 0.45
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            BouncyButton {
+                                id: sendChanges
+                                width: 140
+                                height: 60
+                                text: qsTr("Записать настройки")
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                onClicked: {
+                                    DeviceInfo.measureInterval = parseInt(intervalField.contents)
+                                    DeviceInfo.startDelay = parseInt(delayField.contents)
+                                    SerialDispatcher.manager.writeAllSettings();
+                                }
+                            }
                         }
                     }
                 }

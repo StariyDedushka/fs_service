@@ -18,7 +18,7 @@ SerialManager::~SerialManager()
 void SerialManager::setupPollTimer(const QString& name) {
     Q_UNUSED(name)
     m_pollTimer = new QTimer();
-    m_pollTimer->setInterval(30 * 1000);
+    m_pollTimer->setInterval(15 * 1000);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
     connect(this, &SerialManager::deviceDisconnected, this, &SerialManager::stopPollTimer);
@@ -35,16 +35,22 @@ void SerialManager::stopPollTimer(const QString& name) {
 }
 
 void SerialManager::dumpLogsRaw(const QByteArray& raw) {
-    Logger::logInfo("=== RAW LOG BYTES ===");
-    QString hex;
-    for (int i = 0; i < qMin(100, raw.size()); ++i) {
-        hex += QString("%1 ").arg((quint8)raw[i], 2, 16, QChar('0'));
-        if ((i + 1) % 16 == 0) {
-            Logger::logInfo(hex);
-            hex.clear();
-        }
+    QFile file("logs_dump.bin");
+    if(!file.open(QIODevice::WriteOnly)) {
+        Logger::logWarning("Couldn't open the file for the raw log dump");
+        return;
     }
-    if (!hex.isEmpty()) Logger::logInfo(hex);
+    file.write(raw);
+    file.close();
+    // QString hex;
+    // for (int i = 0; i < qMin(1200, raw.size()); ++i) {
+    //     hex += QString("%1 ").arg((quint8)raw[i], 2, 16, QChar('0'));
+    //     if ((i + 1) % 16 == 0) {
+    //         Logger::logInfo(hex);
+    //         hex.clear();
+    //     }
+    // }
+    // if (!hex.isEmpty()) Logger::logInfo(hex);
 }
 
 void SerialManager::setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol)
@@ -622,7 +628,7 @@ void SerialManager::readLogs()
     timer.start();
     // Читаем основные данные логов
     QByteArray response = requestData(
-        m_protocol->buildReadLogsCommand(), 100, 30000);
+        m_protocol->buildReadLogsCommand(), 100, 20000);
 
     if (response.isEmpty()) {
         Logger::logWarning("Received empty log data");
@@ -633,8 +639,8 @@ void SerialManager::readLogs()
     // Добавляем разделитель
     response.append(';');
 
-    // // Читаем временные метки начала и конца логов
-    // const uint8_t tsBase = m_protocol->getLogTimestampEepromStart();
+    // Reading timestamps for log start/end
+    // if the protocol specifies a zero timestamp sector length we continue
     QByteArray timestampData;
     for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadLogTimestampCommand(i);
@@ -651,7 +657,7 @@ void SerialManager::readLogs()
     Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
 
     qint64 elapsed = timer.elapsed();
-    int bytes = logs.size() * 31;
+    int bytes = logs.size() * 31; // 31 bytes is the size of the Data::LogPoint struct
     float speed_mbps = (bytes * 8.0f) / (elapsed / 1000.0f) / 1000000.0f;
 
     Logger::logInfo(QString("Block transfer: %1 bytes in %2 ms = %3 Mbps")

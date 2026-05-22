@@ -19,7 +19,7 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(QString fwVersion READ getFwVersion NOTIFY fwVersionChanged)
     Q_PROPERTY(QString sn READ getSn NOTIFY snChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(QDate verificationDate READ getVerificationDate WRITE setVerificationDate)
+    Q_PROPERTY(QDate verificationDate READ getVerificationDate /*WRITE setVerificationDate*/ NOTIFY verificationDateChanged)
     Q_PROPERTY(QByteArray deviceInfo READ getDeviceInfo WRITE setDeviceInfo)
 
     // Свойства измерений
@@ -176,7 +176,8 @@ public:
     Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setDateTime(const QDateTime& dt);
-    Q_INVOKABLE void setDateTime(const QString& dt);
+    Q_INVOKABLE void setDateTimeFromString(const QString& dt);
+    Q_INVOKABLE void setVerificationDateFromString(const QString& date);
     Q_INVOKABLE void setDate(const QString& date);
     Q_INVOKABLE void setTime(const QString& time);
     Q_INVOKABLE void setDateTimeNow();
@@ -212,6 +213,7 @@ signals:
     void intervalChanged();
     void startDelayChanged();
     void fwVersionChanged();
+    void verificationDateChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
     void logsTimePeriodChanged();
     void logsStartTimeChanged(const QString& start);
