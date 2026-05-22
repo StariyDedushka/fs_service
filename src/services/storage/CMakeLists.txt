@@ -3,6 +3,8 @@ add_library(storage STATIC
     unifiedinfostorage.cpp
     logprocessor.cpp
     logprocessor.h
+    sdreader.cpp
+    sdreader.h
 )
 
 target_include_directories(storage

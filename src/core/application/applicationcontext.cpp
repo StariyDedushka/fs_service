@@ -19,6 +19,7 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
 {
     m_logger = std::make_unique<Logger>();
     m_unifiedStorage = std::make_unique<UnifiedInfoStorage>();
+    m_sdReader = std::make_unique<SDReader>(m_unifiedStorage.get());
     m_exportDispatcher = std::make_unique<ExportDispatcher>();
     m_pdfExportDispatcher = std::make_unique<PdfExporterDispatcher>();
     m_exporterProxy = std::make_unique<ExporterSignalProxy>();
@@ -182,6 +183,7 @@ void ApplicationContext::initializeQmlTypes()
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "PdfExportDispatcher", m_pdfExportDispatcher.get());
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SDReader", m_sdReader.get());
     qmlRegisterUncreatableMetaObject(
         Sensors::staticMetaObject,   // namespace meta-object
         "fs_service.Sensors",        // URI to import in QML

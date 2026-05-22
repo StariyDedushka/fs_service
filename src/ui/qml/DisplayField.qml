@@ -26,7 +26,7 @@ Item {
             height: root.height
             width: root.width
             border.color: "#999999"
-            radius: 15
+            radius: 8
             Text {
                 id: contents
                 anchors.centerIn: parent

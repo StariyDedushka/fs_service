@@ -15,7 +15,7 @@ Item {
 
     FontLoader {
         id: fontLoader
-        source: "qrc:/resources/fonts/lcd.ttf"
+        source: "qrc:/resources/fonts/Segment7-4Gml.otf"
     }
     property var formatNumber: function (value) {
 
@@ -49,7 +49,7 @@ Item {
         }
         font.family: fontLoader.name
         font.weight: fontLoader.font.weight
-        font.pointSize: root.fontSize
+        font.pixelSize: root.fontSize
         horizontalAlignment: displayedText.horizontalAlignment
         color: Qt.darker(root.backlightColor, 1.08)
     }
@@ -62,7 +62,7 @@ Item {
         text: root.text
         font.family: fontLoader.name
         font.weight: fontLoader.font.weight
-        font.pointSize: root.fontSize
+        font.pixelSize: root.fontSize
         font.bold: true
         horizontalAlignment: hAlignment
         color: "#000000"

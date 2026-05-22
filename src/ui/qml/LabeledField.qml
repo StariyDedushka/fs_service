@@ -22,7 +22,7 @@ Row {
         id: fieldRect
         width: editField.maximumLength * (editField.font.pixelSize / 1.5)
         height: 40
-        radius: 10
+        radius: 8
         color: "white"
         border.color: "#999999"
         border.width: 1
