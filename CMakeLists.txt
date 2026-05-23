@@ -19,6 +19,29 @@ add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 add_subdirectory(src/ui)
 
+include(FetchContent)
+
+FetchContent_Declare(
+  spdlog
+  GIT_REPOSITORY https://github.com/gabime/spdlog.git
+  GIT_TAG        v1.15.0
+)
+
+FetchContent_MakeAvailable(spdlog)
+
+FetchContent_Declare(
+    QXlsx
+    GIT_REPOSITORY https://github.com/QtExcel/QXlsx.git
+    GIT_TAG        v1.5.0
+)
+
+# Отключаем сборку примеров и тестов, если они есть, чтобы ускорить сборку
+set(QXLSX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(QXLSX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(QXlsx)
+
+
 # Создаем исполняемый файл
 qt_add_executable(${PROJECT_NAME}
     src/core/main.cpp
