@@ -32,6 +32,9 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_pdfExporter102 = std::make_unique<PdfExporter102>(m_unifiedStorage.get());
     m_pdfExporter212 = std::make_unique<PdfExporter212>(m_unifiedStorage.get());
 
+    m_tableIntervals = std::make_unique<TableModelIntervals>(m_unifiedStorage.get(), this);
+    m_tableViolations = std::make_unique<TableModelViolations>(m_unifiedStorage.get(), this);
+
     initSerialManager();  // ← async call
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
     // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
@@ -156,6 +159,8 @@ void ApplicationContext::initConnections()
                 m_exportDispatcher->setActiveExporter(type);
                 m_pdfExportDispatcher->setActiveExporter(type);
             });
+    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetChanged,
+            m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
 }
 
@@ -166,6 +171,8 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
     if (!m_daemonMode) {
         engine.rootContext()->setContextProperty("cppWebChannel", &m_webChannel);
         engine.rootContext()->setContextProperty("appContext", &context);
+        engine.rootContext()->setContextProperty("tableIntervals", m_tableIntervals.get());
+        engine.rootContext()->setContextProperty("tableViolations", m_tableViolations.get());
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         engine.loadFromModule("fs_service.UI", "Main");
     }
@@ -173,9 +180,6 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 
 void ApplicationContext::initializeQmlTypes()
 {
-    // Register types for QML
-    qmlRegisterType<TableModelIntervals>("fs_service.ViewModels", 1, 0, "TableModelIntervals");
-    qmlRegisterType<TableModelViolations>("fs_service.ViewModels", 1, 0, "TableModelViolations");
 
     // Singletons for QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());

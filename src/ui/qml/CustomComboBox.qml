@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 ComboBox {
-    id: selectDb
+    id: root
     height: rectHeight
     width: rectWidth
 
@@ -11,35 +11,36 @@ ComboBox {
     property int rectHeight: 40
     property bool isDown: down
     model: dataModel
+    signal selectedItemChanged(var index)
 
 
     onCurrentTextChanged: {
         if (currentText !== "")
-            appContext.dbManager.connectToDb(currentText)
+            selectedItemChanged(root.currentIndex)
     }
     background: Rectangle {
         id: comboRect
         color: "#FFFFFF"
-        implicitWidth: selectDb.rectWidth
-        implicitHeight: selectDb.rectHeight
+        implicitWidth: root.rectWidth
+        implicitHeight: root.rectHeight
 
         topLeftRadius: 15
         topRightRadius: 15
-        bottomLeftRadius: selectDb.popup.visible ? 0 : 15
-        bottomRightRadius: selectDb.popup.visible ? 0 : 15
+        bottomLeftRadius: root.popup.visible ? 0 : 15
+        bottomRightRadius: root.popup.visible ? 0 : 15
     }
 
     contentItem: Text {
         leftPadding: 15
-        rightPadding: selectDb.indicator.width + selectDb.spacing
+        rightPadding: root.indicator.width + root.spacing
 
-        text: selectDb.displayText
+        text: root.displayText
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
 
     delegate: ItemDelegate {
-        width: selectDb.width
+        width: root.width
 
         contentItem: Text {
             text: modelData
@@ -48,14 +49,14 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: selectDb.highlightedIndex === index ? "#F0F0F0" : "#FFFFFF"
+            color: root.highlightedIndex === index ? "#F0F0F0" : "#FFFFFF"
 
             // Закругляем только последний элемент снизу
-            radius: index === selectDb.model.length - 1 ? 15 : 0
+            radius: index === root.model.length - 1 ? 15 : 0
 
             // Применяем радиус только к нижним углам
             Rectangle {
-                visible: index === selectDb.model.length - 1
+                visible: index === root.model.length - 1
                 anchors.fill: parent
                 color: parent.color
                 radius: 15
@@ -73,16 +74,16 @@ ComboBox {
     }
 
     popup: Popup {
-        y: selectDb.height
-        width: selectDb.width
+        y: root.height
+        width: root.width
         implicitHeight: contentItem.implicitHeight
         padding: 0
 
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight
-            model: selectDb.popup.visible ? selectDb.delegateModel : null
-            currentIndex: selectDb.highlightedIndex
+            model: root.popup.visible ? root.delegateModel : null
+            currentIndex: root.highlightedIndex
             spacing: 0  // Убираем отступы между элементами
         }
 

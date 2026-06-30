@@ -456,6 +456,19 @@ QByteArray ProtocolSi3k::buildSetControlFlagsCommand(uint8_t flags) const
     return QByteArray();
 }
 
+QByteArray ProtocolSi3k::buildReadStateCommand() const {
+    return buildReadEepromCommand(2);
+}
+
+QByteArray ProtocolSi3k::buildReadPreStateCommand() const {
+    return buildReadEepromCommand(22);
+}
+
+uint8_t ProtocolSi3k::parseDeviceState(const QByteArray& data) {
+    if (data.isEmpty()) return 0;
+    uint8_t rawByte = static_cast<uint8_t>(data.at(0));
+    return (rawByte & 0xF0) >> 4;
+}
 
 // ==================== ТИП ПОДДЕРЖКИ ====================
 bool ProtocolSi3k::supportsControlFlags() const

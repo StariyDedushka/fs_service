@@ -92,6 +92,10 @@ function initWebChannel() {
     });
 }
 
+function getInspectionPoint() {
+
+}
+
 function updateCanvasSize() {
     const canvas = document.getElementById('myChart');
     if (!canvas) return;
@@ -180,7 +184,23 @@ function createChart(data, ranges, valRanges) {
                 fill: false,
                 order: 0,
                 yAxisID: 'y'
-            }
+            },
+           {
+               label: 'Инспекция',
+               data: [
+               { x: 1, y: 0 },  // первая точка
+               { x: 1, y: 40 }   // вторая точка на той же вертикали
+               ],
+               borderColor: 'rgba(255, 99, 132, 0.8)',
+               borderWidth: 2,
+               borderDash: [6, 4],
+               backgroundColor: 'transparent',
+               pointRadius: 5,         // увеличьте, чтобы точки были видны
+               fill: false,
+               order: 0,
+               yAxisID: 'y',
+               showLine: false         // чтобы не было линии между точками
+           }
         ];
 
         // Добавляем влажность только если есть ненулевые данные

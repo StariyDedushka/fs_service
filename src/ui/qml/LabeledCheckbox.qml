@@ -10,13 +10,14 @@ Row {
     signal checked()
     spacing: 15
 
+    CheckBox {
+        id: checkbox
+        onCheckedChanged: root.checked()
+    }
+
     Label {
         id: label
         text: "example"
         anchors.verticalCenter: parent.verticalCenter
-    }
-    CheckBox {
-        id: checkbox
-        onCheckedChanged: root.checked()
     }
 }

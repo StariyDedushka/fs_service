@@ -45,6 +45,15 @@ public:
     virtual uint8_t getLogTimestampEepromLength() const = 0;
     virtual QByteArray buildReadLogTimestampCommand(uint8_t address) const = 0;
 
+
+    // Состояние устройства
+    virtual uint8_t getStateCommand() const = 0;
+    virtual uint8_t getPreStateCommand() const = 0;
+    virtual QByteArray buildReadStateCommand() const = 0;
+    virtual QByteArray buildReadPreStateCommand() const = 0;
+    virtual uint8_t parseDeviceState(const QByteArray& data) = 0;
+
+
     // EEPROM
     virtual uint8_t getReadEepromCommand() const = 0;
     virtual uint8_t getWriteEepromCommand() const = 0;

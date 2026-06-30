@@ -10,6 +10,7 @@ class ExportTable212: public AbstractExportTable
 
 public:
     ExportTable212(UnifiedInfoStorage *storage);
+    // void toPDF() override;
 
 
 public slots:

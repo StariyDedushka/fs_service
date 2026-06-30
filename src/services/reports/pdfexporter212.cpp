@@ -8,13 +8,13 @@ PdfExporter212::PdfExporter212(UnifiedInfoStorage *storage)
 
 void PdfExporter212::createPdf()
 {
-    QPdfWriter writer(m_filePath);
+    QPdfWriter m_writer(m_filePath);
     constexpr int dpi = 300;
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(20, 15, 15, 15), QPageLayout::Millimeter);
-    writer.setResolution(dpi);
+    m_writer.setPageSize(QPageSize(QPageSize::A4));
+    m_writer.setPageMargins(QMarginsF(20, 15, 15, 15), QPageLayout::Millimeter);
+    m_writer.setResolution(dpi);
 
-    QPainter painter(&writer);
+    QPainter painter(&m_writer);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
@@ -48,7 +48,7 @@ void PdfExporter212::createPdf()
         qDebug() << "Original image size:" << image.size();
 
         // Рассчитываем доступную ширину для изображения (с учетом полей)
-        int availableWidth = writer.width() - 20;
+        int availableWidth = m_writer.width() - 20;
         qDebug() << "Available width:" << availableWidth;
 
         // Если изображение шире доступного места, масштабируем, но с сохранением качества
@@ -67,7 +67,7 @@ void PdfExporter212::createPdf()
 
         // Проверяем, помещается ли изображение на странице
         if (currentY + finalImage.height() > painter.viewport().height() - 50) {
-            writer.newPage();
+            m_writer.newPage();
             currentY = 30;
         }
 
@@ -85,7 +85,7 @@ void PdfExporter212::createPdf()
 
     auto drawRow = [&](const QString& name, const QString& value) {
         if (currentY > painter.viewport().height() - 50) {
-            writer.newPage();
+            m_writer.newPage();
             currentY = 30;
         }
 

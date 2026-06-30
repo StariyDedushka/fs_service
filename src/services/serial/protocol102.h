@@ -30,6 +30,13 @@ public:
     uint8_t getLogTimestampEepromLength() const override { return 0; }
     QByteArray buildReadLogTimestampCommand(uint8_t shift) const override;
 
+    // Состояние устройства
+    uint8_t getStateCommand() const override { return 0x00; }
+    uint8_t getPreStateCommand() const override { return 0x00; }
+    QByteArray buildReadStateCommand() const override;
+    QByteArray buildReadPreStateCommand() const override;
+    uint8_t parseDeviceState(const QByteArray& data) override;
+
     // EEPROM
     uint8_t getReadEepromCommand() const override { return 0x07; }
     uint8_t getWriteEepromCommand() const override { return 0x08; }

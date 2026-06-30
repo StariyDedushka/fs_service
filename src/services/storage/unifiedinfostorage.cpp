@@ -161,7 +161,7 @@ QString UnifiedInfoStorage::getMinutesSuffix(int minutes) {
 
 QString UnifiedInfoStorage::getViolationTimeString() {
     long minutes = m_processor->calculateViolationTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     QString daysString;
     QString hoursString;
@@ -184,7 +184,7 @@ QString UnifiedInfoStorage::getViolationTimeString() {
 
 QString UnifiedInfoStorage::getUnderHumidTimeString() {
     long minutes = m_processor->calculateUnderHumidTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     QString daysString;
     QString hoursString;
@@ -207,7 +207,7 @@ QString UnifiedInfoStorage::getUnderHumidTimeString() {
 
 QString UnifiedInfoStorage::getOverHumidTimeString() {
     long minutes = m_processor->calculateOverHumidTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     QString daysString;
     QString hoursString;
@@ -230,7 +230,7 @@ QString UnifiedInfoStorage::getOverHumidTimeString() {
 
 QString UnifiedInfoStorage::getOvercoolingTimeString() {
     long minutes = m_processor->calculateOvercoolTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     QString daysString;
     QString hoursString;
@@ -252,7 +252,7 @@ QString UnifiedInfoStorage::getOvercoolingTimeString() {
 
 QString UnifiedInfoStorage::getOverheatingTimeString() {
     long minutes = m_processor->calculateOverheatTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     minutes %= 60;
 
@@ -274,7 +274,7 @@ QString UnifiedInfoStorage::getOverheatingTimeString() {
 
 QString UnifiedInfoStorage::getNormTimeString() {
     long minutes = m_processor->calculateNormTime(m_logs, m_measureInterval);
-    long hours = minutes / 60;
+    long hours = (minutes / 60) % 24;
     long days = minutes / (24 * 60);
     QString daysString;
     QString hoursString;
@@ -320,6 +320,8 @@ void UnifiedInfoStorage::setSn(const QString& sn)
     m_serialNumber = sn;
     emit snChanged();
 }
+
+
 
 void UnifiedInfoStorage::setControlRangeLower(Sensors::ReadingType type, int limit)
 {
@@ -457,6 +459,13 @@ void UnifiedInfoStorage::setLogDataRange(double from, double to)
     updateFilteredLogs();
 }
 
+void UnifiedInfoStorage::setPreset(int index) {
+    m_currentPreset = index;
+    Logger::logInfo("Current table preset changed in storage: num. "
+                    + QString::number(index));
+    emit presetChanged(index);
+}
+
 void UnifiedInfoStorage::setLocation(const QString& place)
 {
     m_location = place;
@@ -483,6 +492,10 @@ void UnifiedInfoStorage::setDeviceInfo(const QByteArray& info)
     m_deviceInfo = info;
 }
 
+void UnifiedInfoStorage::setDeviceState(Device::DeviceState state) {
+    m_deviceState = state;
+}
+
 void UnifiedInfoStorage::setVolumeLevel(uint8_t level)
 {
     m_volumeLevel = level;
@@ -491,11 +504,6 @@ void UnifiedInfoStorage::setVolumeLevel(uint8_t level)
 void UnifiedInfoStorage::setBlockSizeValue(uint32_t size)
 {
     m_blockSizeValue = size;
-}
-
-void UnifiedInfoStorage::setDataBlock(const QByteArray& db)
-{
-    m_dataBlock = db;
 }
 
 void UnifiedInfoStorage::setRangeValue(uint8_t range)
@@ -540,6 +548,33 @@ void UnifiedInfoStorage::setControlFlag(int index, bool value)
     }
 }
 
+int UnifiedInfoStorage::getIntervalViolationTime(int index, int row) const {
+    int minutes = 0;
+    int maxMinutes = 0;
+    for(int i = 0; i < m_logs.size(); i++) {
+        bool overcool = m_logs.at(i).tempCIn < m_presets.at(index).at(row).min;
+        bool overheat = m_logs.at(i).tempCIn > m_presets.at(index).at(row).max;
+        if(!overcool || !overheat)
+            minutes = 0;
+        else {
+            minutes += m_measureInterval;
+            if(minutes > maxMinutes)
+                maxMinutes = minutes;
+        }
+    }
+    return maxMinutes;
+}
+
+int UnifiedInfoStorage::getIntervalViolationTimeTotal(int index, int row) const {
+    int minutes = 0;
+    for(int i = 0; i < m_logs.size(); i++) {
+        bool overcool = m_logs.at(i).tempCIn < m_presets.at(index).at(row).min;
+        bool overheat = m_logs.at(i).tempCIn > m_presets.at(index).at(row).max;
+        if(overcool || overheat)
+            minutes += m_measureInterval;
+    }
+    return minutes;
+}
 
 // ==================== CONTROL RANGES 8 (212) ====================
 

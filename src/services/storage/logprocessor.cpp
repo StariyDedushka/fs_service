@@ -55,6 +55,18 @@ void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, fl
     }
 }
 
+bool LogProcessor::setInspectionPoint(QVector<Data::LogPoint>& data, QDate inspectionDate) {
+    for(auto& point : data) {
+        QDateTime pointTime = QDateTime::fromSecsSinceEpoch(point.timestamp);
+        if(pointTime.date() >= inspectionDate
+            && pointTime.date() <= inspectionDate.addDays(1)) {
+                point.isInspectionPoint = true;
+                return true;
+        }
+    }
+    return false;
+}
+
 // keeps the amount of displayed on-screen points to a fixed sample size to eliminate lag
 void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSize)
 {
@@ -62,7 +74,7 @@ void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSiz
 
     int decimationRate = qRound(static_cast<double>(data.size()) / targetSize);
     for (int i = data.size() - 1; i >= 0; i--) {
-        if (i % decimationRate != 0)
+        if (i % decimationRate != 0 && !data.at(i).isInspectionPoint)
             data.remove(i);
     }
 }
@@ -86,18 +98,28 @@ float LogProcessor::calculateMaxTemperature(const QVector<Data::LogPoint>& data)
 
 float LogProcessor::calculateAverageTemperature(const QVector<Data::LogPoint>& data) const {
     float average = 0;
-    float sum = 0;
-    for(auto& point : data)
+    double sum = 0;
+    // Проверка внутри цикла:
+    for(auto& point : data) {
+        if (qIsNaN(point.tempCIn) || qIsInf(point.tempCIn)) {
+            qDebug() << "Invalid temperature value at index:" << &point - &data[0];
+            continue;
+        }
         sum += point.tempCIn;
+    }
     average = sum / data.size();
     return average;
 }
 
 float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const {
-    float weight = 0;
-    float counter = 0;
-    float result = 0;
+    double weight = 0;
+    double counter = 0;
+    double result = 0;
     for(auto& point : data) {
+        if (qIsNaN(point.tempCIn) || qIsInf(point.tempCIn)) {
+            qDebug() << "Invalid temperature value at index:" << &point - &data[0];
+            continue;
+        }
         weight = point.amount * point.tempCIn;
         counter += point.amount;
         result += weight;
@@ -144,6 +166,16 @@ float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoin
     }
     return result / counter;
 
+}
+
+
+int LogProcessor::calculateIntervalViolationTime(const QVector<Data::LogPoint>& data, double min, double max, int timeStep) const {
+    int minutes = 0;
+    for(auto& point : data) {
+        if(point.tempCIn < min || point.tempCIn > max)
+            minutes += timeStep;
+    }
+    return minutes;
 }
 
 long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {

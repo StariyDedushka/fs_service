@@ -490,3 +490,17 @@ float Protocol212::parseTemperatureHumidity(Sensors::ReadingType type, const QBy
 QByteArray Protocol212::buildGetTempHumidCommand() const {
     return buildCommand(getReadTempHumidCommand(), 0, 0);
 }
+
+
+
+QByteArray Protocol212::buildReadStateCommand() const {
+    return QByteArray();
+}
+
+QByteArray Protocol212::buildReadPreStateCommand() const {
+    return QByteArray();
+}
+
+uint8_t Protocol212::parseDeviceState(const QByteArray& data) {
+    return 10;
+}

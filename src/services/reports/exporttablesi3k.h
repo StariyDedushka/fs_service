@@ -10,6 +10,7 @@ class ExportTableSi3k: public AbstractExportTable
 
 public:
     ExportTableSi3k(UnifiedInfoStorage *storage);
+    // void toPDF() override;
 
 
 public slots:

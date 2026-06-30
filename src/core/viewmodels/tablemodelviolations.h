@@ -4,6 +4,7 @@
 #include <QAbstractTableModel>
 #include <QVector>
 #include <QHash>
+#include "unifiedinfostorage.h"
 
 class TableModelViolations : public QAbstractTableModel
 {
@@ -14,7 +15,7 @@ public:
     /**
      * @brief Enum for roles that Qt/QML uses for access to data
      * @details CountedRole is used for the counted validated errors to be accessed
-     * TotalRole is used for access to total error count
+     * TotalRole is used for access to total acceptableTime count
      * DisplayRole is used to display in TableView
      */
     enum CustomRoles {
@@ -24,7 +25,7 @@ public:
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelViolations(QObject *parent = nullptr);
+    explicit TableModelViolations(UnifiedInfoStorage *storage = nullptr, QObject *parent = nullptr);
 
     /**
      * @brief fill out the table header
@@ -58,8 +59,8 @@ public:
 
     /**
      * @brief add row of data
-     * @param data validated error count
-     * @param total data error count
+     * @param data validated acceptableTime count
+     * @param total data acceptableTime count
      */
     Q_INVOKABLE void addItem(const QString &counted, const QString &total);
     /**
@@ -87,11 +88,11 @@ signals:
     void countChanged();
 
 private:
-    struct RowData {
+    struct RowDisplay {
         QString counted;
         QString total;
     };
 
-
-    QVector<RowData> m_data;
+    UnifiedInfoStorage *m_storage = nullptr;
+    QVector<RowDisplay> m_data;
 };

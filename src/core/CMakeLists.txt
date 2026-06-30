@@ -15,6 +15,8 @@ add_library(core STATIC
     viewmodels/tablemodelviolations.cpp
     viewmodels/tablemodelviolations.h
 
+    viewmodels/presets.h
+
     main.cpp
     ini.h
 )

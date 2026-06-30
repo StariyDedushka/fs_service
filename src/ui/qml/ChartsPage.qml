@@ -161,6 +161,7 @@ Item {
         border.color: "#a1baa7"
         radius: 15
 
+
         Column {
             id: controlCol
             anchors.left: parent.left
@@ -169,13 +170,11 @@ Item {
             spacing: 20
 
             BouncyButton {
-                id: generateTableBtn
-                text: qsTr("Сгенерировать отчёт")
+                id: openSettingsBtn
+                text: qsTr("Сгенерировать")
                 width: 200
                 onClicked: {
-                    TableExportDispatcher.exporter.generateTable()
-                    PdfExportDispatcher.exporter.createPdf()
-                    popup.open()
+                    settingsPopup.open()
                 }
             }
 
@@ -310,5 +309,46 @@ Item {
                 text: qsTr("Отчёт и таблица сформированы!")
             }
         }
+    }
+
+
+Popup {
+    id: settingsPopup
+    width: 350; height: 250
+    anchors.centerIn: root
+    Rectangle {
+    id: settingsPopupRect
+    anchors.fill: parent
+    Column {
+        id: col
+        anchors.left: parent.left
+        anchors.top: parent.top
+        width: 200; height: 50 * 2
+        anchors.margins: 10
+        LabeledCheckbox {
+        id: setInspectionsOn
+        labelText: qsTr("Включить инспекции в отчёт")
+        }
+        LabeledCheckbox {
+        id: setTableOn
+        labelText: qsTr("Включить таблицу в отчёт")
+        }
+        }
+    }
+    BouncyButton {
+    id: generateReportBtn
+    text: qsTr("Сгенерировать")
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    anchors.margins: 10
+    width: 150
+    onClicked: {
+            popup.open()
+        settingsPopup.close()
+            TableExportDispatcher.exporter.generateTable()
+            PdfExportDispatcher.exporter.createPdf()
+        }
+
+    }
     }
 }

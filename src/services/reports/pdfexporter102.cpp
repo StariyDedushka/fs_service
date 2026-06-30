@@ -8,12 +8,12 @@ PdfExporter102::PdfExporter102(UnifiedInfoStorage *storage)
 
 void PdfExporter102::createPdf()
 {
-    QPdfWriter writer(m_filePath);
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
-    writer.setResolution(96); // DPI
+    QPdfWriter m_writer(m_filePath);
+    m_writer.setPageSize(QPageSize(QPageSize::A4));
+    m_writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
+    m_writer.setResolution(96); // DPI
 
-    QPainter painter(&writer);
+    QPainter painter(&m_writer);
 
     const int pageWidth = painter.viewport().width();
 

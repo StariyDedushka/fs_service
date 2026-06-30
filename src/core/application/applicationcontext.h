@@ -21,6 +21,8 @@
 #include "pdfexporter212.h"
 #include "pdfexporterdispatcher.h"
 #include "sdreader.h"
+#include "viewmodels/tablemodelintervals.h"
+#include "viewmodels/tablemodelviolations.h"
 
 class Logger;
 class TableModelIntervals;
@@ -113,6 +115,10 @@ private:
     // Прокси для QML
     std::unique_ptr<ExporterSignalProxy> m_exporterProxy;
     std::unique_ptr<DataBridge> m_dataBridge;
+
+    // Таблицы
+    std::unique_ptr<TableModelIntervals> m_tableIntervals;
+    std::unique_ptr<TableModelViolations> m_tableViolations;
 
     // Конфигурация и вспомогательные компоненты
     std::unique_ptr<Logger> m_logger;

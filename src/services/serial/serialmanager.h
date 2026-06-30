@@ -63,6 +63,7 @@ public slots:
     void readTimezone();
     void readVerificationDate();
     void readTempHumid();
+    void readDeviceState();
     void updateAllData();
 
 private slots:
@@ -129,6 +130,7 @@ private:
     QMutex m_mutex;
 
 signals:
+    void readingStarted();
     void readingFinished();
     void serialNumberReadFinished(const QString &sn);
     void firmwareVersionReadFinished(const QString &version);

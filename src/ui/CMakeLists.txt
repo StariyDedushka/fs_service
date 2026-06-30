@@ -22,12 +22,14 @@ qt_add_qml_module(ui
         qml/CustomRangeSlider.qml
         qml/SnapSlider.qml
         qml/DisplayField.qml
-        QML_FILES qml/SevenSegmentDisplay.qml
-        QML_FILES
-        QML_FILES qml/DisplayScreen.qml
-        QML_FILES qml/LcdLabel.qml
-        QML_FILES qml/LcdSign1.qml
-        QML_FILES qml/LcdSign2.qml
+        qml/SevenSegmentDisplay.qml
+
+        qml/TableIntervals.qml
+        qml/TableViolations.qml
+        qml/DisplayScreen.qml
+        qml/LcdLabel.qml
+        qml/LcdSign1.qml
+        qml/LcdSign2.qml
         qml/DateTimeInput.qml
         qml/DateInput.qml
 )

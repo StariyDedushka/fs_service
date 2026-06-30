@@ -13,6 +13,8 @@ DataBridge::DataBridge(QObject *parent)
     };
 }
 
+
+
 QVariantMap DataBridge::buildChartData(const QVector<Data::LogPoint>& data)
 {
     QVariantList labels;

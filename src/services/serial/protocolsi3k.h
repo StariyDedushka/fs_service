@@ -45,7 +45,13 @@ public:
     uint32_t parseLogSize(const QByteArray &data) const override;
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
-    // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
+    // Состояние устройства
+    uint8_t getStateCommand() const override { return 0xF0; }
+    uint8_t getPreStateCommand() const override { return 0x00; }
+    QByteArray buildReadStateCommand() const override;
+    QByteArray buildReadPreStateCommand() const override;
+    uint8_t parseDeviceState(const QByteArray& data) override;
+
 
     // Инспекции
     uint8_t getVerificationEepromStart() const override { return 0x00; }

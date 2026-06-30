@@ -23,7 +23,9 @@ class AbstractPdfExporter : public QObject
     Q_OBJECT
     QML_UNCREATABLE("Interface for pdf creators")
 
-
+// public:
+//     virtual void attachTablePage() = 0;
+//     virtual void attachInspectionsPage() = 0;
 public slots:
     virtual void createPdf() = 0;
     virtual QString createHeader() = 0;

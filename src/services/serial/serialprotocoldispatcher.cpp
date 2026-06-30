@@ -175,4 +175,10 @@ void SerialProtocolDispatcher::connectManagerSignals()
     connect(m_manager, &SerialManager::allControlRangesReadFinished,
             this, &SerialProtocolDispatcher::allControlRangesReadFinished,
             Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::readingFinished,
+            this, &SerialProtocolDispatcher::readingFinished,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::readingStarted,
+            this, &SerialProtocolDispatcher::readingStarted,
+            Qt::QueuedConnection);
 }

@@ -81,14 +81,14 @@ void PdfExporter::createPdf(const QString &fileName) {
     }
   fileN += ".pdf";
   // Create a QPdfWriter
-  QPdfWriter writer(fileN);
+  QPdfWriter m_writer(fileN);
 
   // Optional: Set some parameters for the PDF (e.g., resolution, page size)
-  writer.setResolution(300);
-  writer.setPageSize(QPageSize(QPageSize::A4));
+  m_writer.setResolution(300);
+  m_writer.setPageSize(QPageSize(QPageSize::A4));
 
   // Print the QTextDocument to the PDF
-  document.print(&writer);
+  document.print(&m_writer);
   emit PdfExporterCreateDone();
   QUrl fileUrl = QUrl::fromLocalFile(fileN);
   QDesktopServices::openUrl(fileUrl);

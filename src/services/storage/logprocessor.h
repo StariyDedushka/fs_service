@@ -15,6 +15,7 @@ public:
      * @param final desired data point amount
      */
     void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 200);
+    bool setInspectionPoint(QVector<Data::LogPoint>& data, QDate inspectionDate);
 
     float calculateMinTemperature(const QVector<Data::LogPoint>& data) const;
     float calculateMaxTemperature(const QVector<Data::LogPoint>& data) const;
@@ -38,6 +39,8 @@ public:
     long calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+
+    int calculateIntervalViolationTime(const QVector<Data::LogPoint>& data, double min, double max, int timeStep) const;
 
     /**
      * @brief scores the data points by comparing their data fields to a selected normal range

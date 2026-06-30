@@ -7,6 +7,7 @@
 #include <QtQml/QtQml>
 #include "logprocessor.h"
 #include "data_structures.h"
+#include "../core/viewmodels/presets.h"
 
 class UnifiedInfoStorage : public QObject
 {
@@ -21,6 +22,8 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
     Q_PROPERTY(QDate verificationDate READ getVerificationDate /*WRITE setVerificationDate*/ NOTIFY verificationDateChanged)
     Q_PROPERTY(QByteArray deviceInfo READ getDeviceInfo WRITE setDeviceInfo)
+    Q_PROPERTY(Device::DeviceState deviceState READ getDeviceState NOTIFY deviceStateChanged)
+    Q_PROPERTY(uint8_t preset READ getPreset WRITE setPreset NOTIFY presetChanged)
 
     // Свойства измерений
     Q_PROPERTY(int measureInterval READ getMeasureInterval WRITE setMeasureInterval NOTIFY intervalChanged)
@@ -59,19 +62,7 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(uint8_t volumeLevel READ getVolumeLevel WRITE setVolumeLevel)
     Q_PROPERTY(uint8_t rangeValue READ getRangeValue WRITE setRangeValue)
     Q_PROPERTY(uint32_t blockSizeValue READ getBlockSizeValue WRITE setBlockSizeValue)
-    Q_PROPERTY(QByteArray dataBlock READ getDataBlock WRITE setDataBlock)
     Q_PROPERTY(bool isInnerSensor READ isInnerSensor NOTIFY sensorChanged)
-
-    // Свойства контрольных диапазонов
-    // Q_PROPERTY(int innerTempLower READ getInnerTempLower)
-    // Q_PROPERTY(int innerTempUpper READ getInnerTempUpper)
-    // Q_PROPERTY(int outerTempLower READ getOuterTempLower)
-    // Q_PROPERTY(int outerTempUpper READ getOuterTempUpper)
-    // Q_PROPERTY(int innerHumidLower READ getInnerHumidLower)
-    // Q_PROPERTY(int innerHumidUpper READ getInnerHumidUpper)
-    // Q_PROPERTY(int outerHumidLower READ getOuterHumidLower)
-    // Q_PROPERTY(int outerHumidUpper READ getOuterHumidUpper)
-    // Q_PROPERTY(bool controlStatus READ getControlStatus)
 
     // Свойства лог-данных
     Q_PROPERTY(QVector<Data::LogPoint> logData READ getLogData NOTIFY logsDataChanged)
@@ -96,6 +87,7 @@ public:
     QString getSn() const { return m_serialNumber; }
     QDateTime getDateTime() const { return m_dateTime; }
     QByteArray getDeviceInfo() const { return m_deviceInfo; }
+    Device::DeviceState getDeviceState() const { return m_deviceState; }
     int getMeasureInterval() const { return m_measureInterval; }
     int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
@@ -125,6 +117,9 @@ public:
     QString getUnderHumidTimeString();
     QString getOverHumidTimeString();
 
+    int getIntervalViolationTime(int index, int row) const;
+    int getIntervalViolationTimeTotal(int index, int row) const;
+
     QString getLocation() const { return m_location; }
     QString getResponsible() const { return m_responsible; }
     QString getCompany() const { return m_companyName; }
@@ -135,22 +130,14 @@ public:
 
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
     uint8_t getRangeValue() const { return m_rangeValue; }
+    uint8_t getPreset() { return m_currentPreset; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
-    QByteArray getDataBlock() const { return m_dataBlock; }
     std::array<bool, 9> getControlSettings() { return m_controlSettings; }
     uint8_t getControlFlags() const;
     bool getControlFlag(int index) const;
     void setControlFlag(int index, bool value);
     bool isInnerSensor() const { return m_isInnerSensor; }
 
-    // int getInnerTempLower() const;
-    // int getInnerTempUpper() const;
-    // int getOuterTempLower() const;
-    // int getOuterTempUpper() const;
-    // int getInnerHumidLower() const;
-    // int getInnerHumidUpper() const;
-    // int getOuterHumidLower() const;
-    // int getOuterHumidUpper() const;
     bool getControlStatus() const { return m_isControlled; }
 
 
@@ -166,11 +153,11 @@ public:
     void setDeviceInfo(const QByteArray& info);
     void setVolumeLevel(uint8_t level);
     void setBlockSizeValue(uint32_t size);
-    void setDataBlock(const QByteArray& db);
     void setRangeValue(uint8_t range);
     void setControlSettings(std::array<bool, 9> array);
     void setControlStatus(bool status);
     void setSensorType211(bool isInner);
+    void setDeviceState(Device::DeviceState state);
 
     // Методы для QML
     Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
@@ -188,6 +175,7 @@ public:
     Q_INVOKABLE void setLocation(const QString& place);
     Q_INVOKABLE void setResponsible(const QString& name);
     Q_INVOKABLE void setCompany(const QString& company);
+    Q_INVOKABLE void setPreset(int index);
 
     // void setInnerTempRange(int lower, int upper);
     // void setOuterTempRange(int lower, int upper);
@@ -220,6 +208,8 @@ signals:
     void logsEndTimeChanged(const QString& end);
     void measurementChanged();
     void sensorChanged();
+    void deviceStateChanged();
+    void presetChanged(int index);
 
 private:
     void updateFilteredLogs();
@@ -240,6 +230,8 @@ private:
     uint8_t m_controlFlags = 0;
     bool m_useInnerSensor = true;
 
+    int totalIntervalViolationTime = 0;
+
     int m_temperatureControlLower = 0;
     int m_temperatureControlUpper = 0;
 
@@ -255,6 +247,9 @@ private:
     QDateTime m_dateTime;
     QByteArray m_deviceInfo;
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
+    int m_currentPreset = 0;
+    const QVector<QVector<Data::RowData>> m_presets = TablePresets::m_allPresets;
+    Device::DeviceState m_deviceState = Device::Sleeping;
 
     // float m_temperatureIn = 0.0f;
     // float m_temperatureOut = 0.0f;
@@ -263,7 +258,6 @@ private:
     uint8_t m_volumeLevel = 0;
     uint8_t m_rangeValue = 0;
     uint32_t m_blockSizeValue = 0;
-    QByteArray m_dataBlock;
     std::array<bool, 9> m_controlSettings = { false };
     bool m_isInnerSensor = true;
     bool m_isControlled = true;

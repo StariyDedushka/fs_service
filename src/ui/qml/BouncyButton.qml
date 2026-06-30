@@ -5,7 +5,7 @@ import QtMultimedia
 Button {
     id: root
 
-    property bool btnState: false
+    property int btnState: 0
     readonly property url clickSoundSource: "qrc:/resources/sounds/click1.wav"
     property real soundVolume: 0.7
 

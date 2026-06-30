@@ -80,6 +80,8 @@ signals:
     void connected();
 
     // Прокси-сигналы от менеджера
+    void readingStarted();
+    void readingFinished();
     void dateTimeReadFinished();
     void controlRangeReadFinished(Sensors::ReadingType type, int min, int max);
     void serialNumberReadFinished(const QString &serialNumber);

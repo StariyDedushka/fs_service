@@ -26,7 +26,7 @@ Item {
                 spacing: 20
                 width: parent.width - 60
                 x: 30
-                y: 30  // Прижимаем к верху, а не центрируем
+                y: 30  // Прижимаем к верху
 
                 Text {
                     id: headerDisplay
@@ -139,7 +139,7 @@ Item {
                 Column {
                     id: settingsColumn
                     spacing: 20
-                    width: parent.width - 20
+                    width: settingsArea.width - 20
                     anchors.horizontalCenter: parent.horizontalCenter
                     padding: 20
 
@@ -232,6 +232,30 @@ Item {
                         id: temperatureSliderColumn
                         spacing: 20
                         width: parent.width
+                        enabled: DeviceInfo.modelDevice === "102" ? true : false
+                        visible: enabled
+                        CustomComboBox {
+                            id: tempCombo
+                            width: 250
+                            height: 30
+                            dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
+                            onSelectedItemChanged: {
+                                switch(tempCombo.currentIndex) {
+                                case 0:
+                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 2, 8)
+                                    break
+                                case 1:
+                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 8, 15)
+                                    break
+                                case 2:
+                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 15, 25)
+                                    break
+                                case 3:
+                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 25, 30)
+                                    break
+                                }
+                            }
+                        }
 
                         SnapSlider {
                             id: sliderTemperature

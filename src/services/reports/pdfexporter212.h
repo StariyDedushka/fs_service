@@ -17,6 +17,8 @@ class PdfExporter212 : public AbstractPdfExporter
 
 public:
     explicit PdfExporter212(UnifiedInfoStorage *storage);
+    // void attachTablePage() override;
+    // void attachInspectionsPage() override;
 
 public slots:
     void createPdf() override;

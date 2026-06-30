@@ -1,19 +1,20 @@
 #include "pdfexportersi3k.h"
 
 PdfExporterSi3k::PdfExporterSi3k(UnifiedInfoStorage *storage)
-    : m_storage(storage) {
+    : AbstractPdfExporter()
+    , m_writer(m_filePath)
+    , m_storage(storage) {
 
 }
 
 void PdfExporterSi3k::createPdf()
 {
-    QPdfWriter writer(m_filePath);
     constexpr int dpi = 300;
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(20, 15, 15, 15), QPageLayout::Millimeter);
-    writer.setResolution(dpi);
+    m_writer.setPageSize(QPageSize(QPageSize::A4));
+    m_writer.setPageMargins(QMarginsF(20, 15, 15, 15), QPageLayout::Millimeter);
+    m_writer.setResolution(dpi);
 
-    QPainter painter(&writer);
+    QPainter painter(&m_writer);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
@@ -47,7 +48,7 @@ void PdfExporterSi3k::createPdf()
         qDebug() << "Original image size:" << image.size();
 
         // Рассчитываем доступную ширину для изображения (с учетом полей)
-        int availableWidth = writer.width() - 40;
+        int availableWidth = m_writer.width() - 40;
         qDebug() << "Available width:" << availableWidth;
 
         // Если изображение шире доступного места, масштабируем, но с сохранением качества
@@ -66,7 +67,7 @@ void PdfExporterSi3k::createPdf()
 
         // Проверяем, помещается ли изображение на странице
         if (currentY + finalImage.height() > painter.viewport().height() - 50) {
-            writer.newPage();
+            m_writer.newPage();
             currentY = 30;
         }
 
@@ -84,7 +85,7 @@ void PdfExporterSi3k::createPdf()
 
     auto drawRow = [&](const QString& name, const QString& value) {
         if (currentY > painter.viewport().height() - 50) {
-            writer.newPage();
+            m_writer.newPage();
             currentY = 30;
         }
 
@@ -131,10 +132,23 @@ void PdfExporterSi3k::createPdf()
     currentY += 20;
 
 
+
     painter.end();
     openPDF();
     emit generated();
 }
+
+// void PdfExporterSi3k::attachTablePage() {
+    // QDir currentPath = m_filePath;
+    // QFileInfoList info = currentPath.entryInfoList();
+    // QFileInfo fileInfo = info.at(info.indexOf("si3k_table.xlsx"));
+    // QFile file(fileInfo.absoluteFilePath());
+
+    // if(!file.open(QFile::ReadOnly))
+    //     return;
+
+    // m_writer.addFileAttachment(fileInfo.absoluteFilePath(), file.readAll());
+// }
 
 QString PdfExporterSi3k::createHeader() {
     return QString("Устройство: %1\nОрганизация: %2\nМесторасположение изделия: %3\nОтветственное лицо: %4\nСерийный номер: %5\nПодпись: ______________")

@@ -475,3 +475,16 @@ uint8_t Protocol102::byteToBcd(uint8_t value)
     }
     return static_cast<uint8_t>(static_cast<uint8_t>(bcdhigh << 4) | value);
 }
+
+
+QByteArray Protocol102::buildReadStateCommand() const {
+    return QByteArray();
+}
+
+QByteArray Protocol102::buildReadPreStateCommand() const {
+    return QByteArray();
+}
+
+uint8_t Protocol102::parseDeviceState(const QByteArray& data) {
+    return 10;
+}

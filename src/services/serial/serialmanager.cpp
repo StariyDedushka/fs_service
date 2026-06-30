@@ -138,6 +138,7 @@ void SerialManager::manualPortConnect()
 void SerialManager::closeSerialPort()
 {
     if (m_serialPort->isOpen()) {
+        resetSpeed();
         m_serialPort->clear(QSerialPort::AllDirections);
         m_serialPort->close();
         emit deviceDisconnected(m_protocol ? m_protocol->type() : QString());
@@ -670,6 +671,11 @@ void SerialManager::readLogs()
     emit logsReadFinished();
 }
 
+void SerialManager::readDeviceState() {
+    QByteArray data = requestData(m_protocol->buildReadStateCommand());
+
+}
+
 void SerialManager::resetSpeed() {
     if(!m_protocol) return;
     QByteArray cmd = m_protocol->buildSetBaudRateCommand(9600);
@@ -735,6 +741,7 @@ void SerialManager::updateAllData()
 {
     if (!m_serialPort->isOpen()) return;
 
+    emit readingStarted();
     readTimezone();
     readDateTimeFromDevice();
     readMeasureInterval();

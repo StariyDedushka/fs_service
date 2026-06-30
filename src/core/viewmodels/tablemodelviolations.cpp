@@ -2,22 +2,18 @@
 #include "tablemodelviolations.h"
 #include <QDebug>
 
-TableModelViolations::TableModelViolations(QObject *parent)
+TableModelViolations::TableModelViolations(UnifiedInfoStorage *storage, QObject *parent)
     : QAbstractTableModel(parent)
+    , m_storage(storage)
 {
     createHeader();
-    for(int i = 0; i < 10; i++) {
-        RowData data;
-        data.counted = QString::number(i * 5);
-        data.total = QString::number(i * 6 % 20);
-        m_data.append(data);
-    }
+
 
     qDebug() << "[TableModelViolations] Создан, строк:" << m_data.size();
 }
 
 void TableModelViolations::createHeader() {
-    RowData header;
+    RowDisplay header;
     header.counted = "Зачтено";
     header.total = "Всего";
     m_data.append(header);
@@ -47,7 +43,7 @@ QVariant TableModelViolations::data(const QModelIndex &index, int role) const
         return QVariant();
     }
 
-    const RowData &row = m_data.at(index.row());
+    const RowDisplay &row = m_data.at(index.row());
 
     // Обрабатываем разные роли
     if (role == Qt::DisplayRole) {
@@ -82,7 +78,7 @@ void TableModelViolations::addItem(const QString &counted, const QString &total)
     // Начинаем вставку строки
     beginInsertRows(QModelIndex(), m_data.size(), m_data.size());
 
-    RowData newRow;
+    RowDisplay newRow;
     newRow.counted = counted;
     newRow.total = total;
     m_data.append(newRow);
@@ -131,15 +127,15 @@ QVariant TableModelViolations::get(int row, const QString &roleName) const
         return QVariant();
     }
 
-    const RowData &rowData = m_data.at(row);
+    const RowDisplay &RowDisplay = m_data.at(row);
 
     if (roleName == "counted" || roleName == "countedRole") {
-        return rowData.counted;
+        return RowDisplay.counted;
     } else if (roleName == "total" || roleName == "totalRole") {
-        return rowData.total;
+        return RowDisplay.total;
     } else if (roleName == "display") {
         // Для первой колонки
-        return rowData.counted;
+        return RowDisplay.counted;
     }
 
     qWarning() << "[TableModelViolations] Неизвестная роль:" << roleName;
