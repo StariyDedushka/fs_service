@@ -1,120 +1,234 @@
 #pragma once
 #include "data_structures.h"
 
-    namespace TablePresets {
+namespace TablePresets {
 
-    // 1. От -20°C до -18°C
-    const inline QVector<Data::RowData> m_data_1 = {
-        { 1, -40.0, -25.0, 0, Data::RatingType::Sum },
-        { 2, -25.0, -20.0, 0, Data::RatingType::Sum },
-        { 0, -20.0, -18.0, 0, Data::RatingType::None },      // НОРМА
-        { 3, -18.0, 10.0, 1, Data::RatingType::Sum },
-        { 4, 10.0, 30.0, 1, Data::RatingType::Sum },
-        { 5, 30.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 2. От -18°C до -5°C
-    const inline QVector<Data::RowData> m_data_2 = {
-        { 1, -40.0, -25.0, 1, Data::RatingType::Sum },
-        { 2, -25.0, -18.0, 1, Data::RatingType::Sum },
-        { 0, -18.0, -5.0, 0, Data::RatingType::None },       // НОРМА
-        { 3, -5.0, 10.0, 1, Data::RatingType::Sum },
-        { 4, 10.0, 30.0, 1, Data::RatingType::Sum },
-        { 5, 30.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 3. От 2°C до 8°C
-    const inline QVector<Data::RowData> m_data_3 = {
-        { 1, -40.0, -0.5, 60, Data::RatingType::Single },
-        { 2, -0.5, 2.0, 0, Data::RatingType::Sum },
-        { 0, 2.0, 8.0, 0, Data::RatingType::None },          // НОРМА
-        { 3, 8.0, 20.0, 2880, Data::RatingType::Sum },
-        { 4, 20.0, 30.0, 1200, Data::RatingType::Sum },
-        { 5, 30.0, 45.0, 600, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 60, Data::RatingType::Single }
-    };
-
-    // 4. От 2°C до 15°C
-    const inline QVector<Data::RowData> m_data_4 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 2.0, 1, Data::RatingType::Sum },
-        { 0, 2.0, 15.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 15.0, 20.0, 1, Data::RatingType::Sum },
-        { 4, 20.0, 30.0, 1, Data::RatingType::Sum },
-        { 5, 30.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 5. От 2°C до 25°C
-    const inline QVector<Data::RowData> m_data_5 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 2.0, 1, Data::RatingType::Sum },
-        { 0, 2.0, 25.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 25.0, 30.0, 1, Data::RatingType::Sum },
-        { 4, 30.0, 35.0, 1, Data::RatingType::Sum },
-        { 5, 35.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 6. От 2°C до 30°C
-    const inline QVector<Data::RowData> m_data_6 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 2.0, 1, Data::RatingType::Sum },
-        { 0, 2.0, 30.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 30.0, 35.0, 1, Data::RatingType::Sum },
-        { 4, 35.0, 40.0, 1, Data::RatingType::Sum },
-        { 5, 40.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 7. От 8°C до 15°C
-    const inline QVector<Data::RowData> m_data_7 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 8.0, 1, Data::RatingType::Sum },
-        { 0, 8.0, 15.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 15.0, 30.0, 1, Data::RatingType::Sum },
-        { 4, 30.0, 35.0, 1, Data::RatingType::Sum },
-        { 5, 35.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 8. От 8°C до 25°C
-    const inline QVector<Data::RowData> m_data_8 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 8.0, 1, Data::RatingType::Sum },
-        { 0, 8.0, 25.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 25.0, 30.0, 1, Data::RatingType::Sum },
-        { 4, 30.0, 35.0, 1, Data::RatingType::Sum },
-        { 5, 35.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 9. От 15°C до 25°C
-    const inline QVector<Data::RowData> m_data_9 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 15.0, 1, Data::RatingType::Sum },
-        { 0, 15.0, 25.0, 0, Data::RatingType::None },        // НОРМА
-        { 3, 25.0, 30.0, 1, Data::RatingType::Sum },
-        { 4, 30.0, 35.0, 1, Data::RatingType::Sum },
-        { 5, 35.0, 45.0, 1, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 1, Data::RatingType::Sum }
-    };
-
-    // 10. Ниже 2°C
-    const inline QVector<Data::RowData> m_data_10 = {
-        { 1, -40.0, -0.5, 1, Data::RatingType::Sum },
-        { 2, -0.5, 2.0, 1, Data::RatingType::Sum },
-        { 0, 2.0, 10.0, 0, Data::RatingType::None },         // НОРМА
-        { 3, 10.0, 20.0, 0, Data::RatingType::Sum },
-        { 4, 20.0, 30.0, 0, Data::RatingType::Sum },
-        { 5, 30.0, 45.0, 0, Data::RatingType::Sum },
-        { 6, 45.0, 70.0, 0, Data::RatingType::Sum }
-    };
-
-    const inline QVector<QVector<Data::RowData>> m_allPresets {
-        m_data_1, m_data_2, m_data_3, m_data_4, m_data_5,
-        m_data_6, m_data_7, m_data_8, m_data_9, m_data_10
-    };
+// Вспомогательная функция для создания записи "только температура" (граница диапазона)
+inline TableIntervals::RangeTableEntry makeTempBoundary(double temp) {
+    TableIntervals::RangeTableEntry entry;
+    entry.index = 404;
+    entry.temperature = temp;
+    entry.allowedDuration = 404;
+    entry.isCumulative = false;
+    entry.displayTemperatureOnly = true;
+    return entry;
 }
+
+// Вспомогательная функция для создания записи "только данные" (интервал)
+inline TableIntervals::RangeTableEntry makeDataEntry(int index, int duration, bool cumulative) {
+    TableIntervals::RangeTableEntry entry;
+    entry.index = index;
+    entry.temperature = 404;
+    entry.allowedDuration = duration;
+    entry.isCumulative = cumulative;
+    entry.displayTemperatureOnly = false;
+    return entry;
+}
+
+// Вспомогательная функция для создания записи "НОРМА"
+inline TableIntervals::RangeTableEntry makeNormEntry() {
+    TableIntervals::RangeTableEntry entry;
+    entry.index = 0;
+    entry.temperature = 404;
+    entry.allowedDuration = 0;
+    entry.isCumulative = false;
+    entry.isNorm = true;
+    return entry;
+}
+
+// 1. норма ниже -18°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_1 = {
+    makeTempBoundary(-40.0),  // Только температура (граница)
+    makeDataEntry(1, 0, true),// Только данные
+    makeTempBoundary(-25.0),  // Только температура (граница)
+    makeDataEntry(2, 0, true),// Только данные
+    makeTempBoundary(-20.0),  // Только температура (граница)
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(-18.0),  // Только температура (граница)
+    makeDataEntry(3, 1, true),// Только данные
+    makeTempBoundary(10.0),   // Только температура (граница)
+    makeDataEntry(4, 1, true),// Только данные
+    makeTempBoundary(30.0),   // Только температура (граница)
+    makeDataEntry(5, 1, true),// Только данные
+    makeTempBoundary(45.0),   // Только температура (граница)
+    makeDataEntry(6, 1, true),// Только данные
+    makeTempBoundary(70.0)    // Только температура (последняя граница)
+};
+
+// 2. норма от -5°C до -18°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_2 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-25.0),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(-18.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(-5.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(10.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 3. норма от 2°C до 8°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_3 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 60, false),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 0, true),
+    makeTempBoundary(2.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(8.0),
+    makeDataEntry(3, 2880, true),
+    makeTempBoundary(20.0),
+    makeDataEntry(4, 1200, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(5, 600, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 60, false),
+    makeTempBoundary(70.0)
+};
+
+// 4. норма от 2°C до 15°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_4 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(2.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(15.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(20.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 5. норма от 2°C до 25°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_5 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(2.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(25.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(35.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 6. норма от 2°C до 30°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_6 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(2.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(30.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(35.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(40.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 7. норма от 8°C до 15°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_7 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(8.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(15.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(35.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 8. норма от 8°C до 25°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_8 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(8.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(25.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(35.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 9. норма от 15°C до 25°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_9 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(15.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(25.0),
+    makeDataEntry(3, 1, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(4, 1, true),
+    makeTempBoundary(35.0),
+    makeDataEntry(5, 1, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 1, true),
+    makeTempBoundary(70.0)
+};
+
+// 10. норма выше 2°C
+const inline QVector<TableIntervals::RangeTableEntry> m_data_10 = {
+    makeTempBoundary(-40.0),
+    makeDataEntry(1, 1, true),
+    makeTempBoundary(-0.5),
+    makeDataEntry(2, 1, true),
+    makeTempBoundary(2.0),
+    makeNormEntry(),          // НОРМА
+    makeTempBoundary(10.0),
+    makeDataEntry(3, 0, true),
+    makeTempBoundary(20.0),
+    makeDataEntry(4, 0, true),
+    makeTempBoundary(30.0),
+    makeDataEntry(5, 0, true),
+    makeTempBoundary(45.0),
+    makeDataEntry(6, 0, true),
+    makeTempBoundary(70.0)
+};
+
+const inline QVector<QVector<TableIntervals::RangeTableEntry>> m_allPresets {
+    m_data_1, m_data_2, m_data_3, m_data_4, m_data_5,
+    m_data_6, m_data_7, m_data_8, m_data_9, m_data_10
+};
+
+} // namespace TablePresets

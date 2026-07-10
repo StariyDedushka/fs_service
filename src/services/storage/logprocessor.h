@@ -40,7 +40,8 @@ public:
     long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
 
-    int calculateIntervalViolationTime(const QVector<Data::LogPoint>& data, double min, double max, int timeStep) const;
+
+    int calculateIntervalViolationTime(const QVector<TableIntervals::RangeTableEntry>& data, double min, double max, int timeStep) const;
 
     /**
      * @brief scores the data points by comparing their data fields to a selected normal range

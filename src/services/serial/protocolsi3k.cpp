@@ -1,3 +1,4 @@
+// protocols/si3k/protocolsi3k.cpp
 #include "protocolsi3k.h"
 #include "serialmanager.h"
 #include <QtEndian>
@@ -70,11 +71,18 @@ QByteArray ProtocolSi3k::buildSetDateTimeCommands(const QDateTime &dt) const
     return commands;
 }
 
-QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t shift) {
+QByteArray ProtocolSi3k::buildReadSerialNumberCommand(uint8_t shift)
+{
     return buildCommand(getReadSerialNumberCommand(), 0, getSerialNumberEepromStart() + shift);
 }
 
-QByteArray ProtocolSi3k::buildControlRangeReadCommand(uint8_t shift) const {
+QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t shift) const
+{
+    return buildCommand(getReadEepromCommand(), 0, getLogTimestampEepromStart() + shift);
+}
+
+QByteArray ProtocolSi3k::buildControlRangeReadCommand(uint8_t shift) const
+{
     return buildCommand(getReadControlRangeCommand(), 0, getControlRangeEepromStart() + shift);
 }
 
@@ -83,7 +91,8 @@ QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t shift) const
     return buildCommand(getReadEepromCommand(), 0, shift);
 }
 
-QByteArray ProtocolSi3k::buildReadFirmwareCommand(uint8_t shift) {
+QByteArray ProtocolSi3k::buildReadFirmwareCommand(uint8_t shift)
+{
     return buildCommand(getReadFirmwareCommand(), 0, getFirmwareEepromStart() + shift);
 }
 
@@ -97,21 +106,18 @@ QByteArray ProtocolSi3k::buildReadLogsCommand() const
     return buildCommand(getReadLogsCommand(), 0, 0);
 }
 
-QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t shift) const  {
-    return buildCommand(getReadEepromCommand(), 0, getLogTimestampEepromStart() + shift);
-}
-
 QByteArray ProtocolSi3k::buildReadLogSizeCommand() const
 {
     return buildCommand(getReadLogSizeCommand(), 0, 0);
 }
 
-
-QByteArray ProtocolSi3k::buildReadMeasureIntervalCommand() const {
+QByteArray ProtocolSi3k::buildReadMeasureIntervalCommand() const
+{
     return buildCommand(getReadEepromCommand(), 0, getMeasureIntervalEeprom());
 }
 
-QByteArray ProtocolSi3k::buildReadStartDelayCommand() const {
+QByteArray ProtocolSi3k::buildReadStartDelayCommand() const
+{
     return buildCommand(getReadEepromCommand(), 0, getStartDelayEeprom());
 }
 
@@ -131,7 +137,6 @@ uint32_t ProtocolSi3k::parseLogSize(const QByteArray &data) const
     return 0;
 }
 
-
 Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int upper)
 {
     quint16 raw = quint16(b0) | (quint16(b1) << 8);
@@ -139,10 +144,9 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
     bool interpolated = (raw >> 11) & 0x01;
     quint16 tbits = (raw & 0x07FF);
 
-    // Расширение знака для 11-битного числа
     qint16 tempDeci;
     if (tbits & 0x400) {
-        tempDeci = qint16(tbits | 0xF800);  // Расширяем знак
+        tempDeci = qint16(tbits | 0xF800);
     } else {
         tempDeci = qint16(tbits);
     }
@@ -153,7 +157,6 @@ Data::LogPoint ProtocolSi3k::decodeRecord(quint8 b0, quint8 b1, int lower, int u
         tempCIn = tempCIn - 204.8f;
     }
 
-    // Проверка на специальное значение -100.0°C (индикатор ошибки)
     if (tempDeci == -1000) {
         Data::LogPoint p;
         p.tempCIn = std::numeric_limits<float>::quiet_NaN();
@@ -223,7 +226,7 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     }
 
     QByteArray logs = raw.left(sepIdx);
-    QByteArray dateTime = raw.mid(sepIdx + 1, 8); // ровно 8 байт
+    QByteArray dateTime = raw.mid(sepIdx + 1, 8);
 
     auto [startDt, endDt] = parseLogStartEndTime(dateTime);
     if (!startDt.isValid() || !endDt.isValid()) return out;
@@ -265,14 +268,6 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeWithAutoAlign(const QByteArray& raw,
     return (s1 > s0) ? r1 : r0;
 }
 
-// QVector<Data::LogPoint> ProtocolSi3k::parseLogsWithTimestamp(const QByteArray& data, int measureInterval)
-// {
-//     Q_UNUSED(measureInterval)
-//     return parseLogs(data);
-// }
-
-// ==================== ОСТАЛЬНЫЕ МЕТОДЫ SI3K ====================
-
 QByteArray ProtocolSi3k::buildReadVerificationCommand() const
 {
     return buildCommand(getReadVerificationCommand(), 0, 0);
@@ -289,32 +284,21 @@ int ProtocolSi3k::parseVerificationSize(const QByteArray &data) const
     return static_cast<uint8_t>(data[0]);
 }
 
-
-QByteArray ProtocolSi3k::buildWriteVerificationCommand(uint8_t shift) const {
+QByteArray ProtocolSi3k::buildWriteVerificationCommand(uint8_t shift) const
+{
     return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
 }
 
-QDate ProtocolSi3k::parseVerificationDate(const QByteArray& data) {
-    // Данные приходят как массив записей по 5 байт
-    // Берем последнюю инспекцию (самую свежую)
-
+QDate ProtocolSi3k::parseVerificationDate(const QByteArray& data)
+{
     int totalRecords = data.size() / 5;
     if (totalRecords == 0) return QDate();
 
-    // Последняя запись - самая свежая
     int lastRecordStart = (totalRecords - 1) * 5;
-
-    // Байты нужно поменять местами согласно Delphi коду
     QByteArray record = data.mid(lastRecordStart, 5);
     std::swap(record[1], record[2]);
     std::swap(record[3], record[4]);
 
-    // record[0] - какой-то флаг/тип
-    // record[1], record[2] - дата в каком-то формате
-    // record[3], record[4] - ещё данные
-
-    // Нужно посмотреть формат даты в структуре инспекции
-    // Пока возвращаем заглушку
     return QDate();
 }
 
@@ -362,30 +346,18 @@ std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, c
         return {0, 0};
     }
 
-    // SI3K хранит данные в big-endian (старший байт первый)
     qint16 lowerRaw = static_cast<qint16>(
         (static_cast<quint8>(data[0]) << 8) |
-        static_cast<quint8>(data[1])
-        );
+        static_cast<quint8>(data[1]));
     qint16 upperRaw = static_cast<qint16>(
         (static_cast<quint8>(data[2]) << 8) |
-        static_cast<quint8>(data[3])
-        );
+        static_cast<quint8>(data[3]));
 
     int lower = lowerRaw / 10;
     int upper = upperRaw / 10;
 
-    Logger::logInfo(QString("parseControlRange: bytes [%1, %2, %3, %4] -> raw (%5, %6) -> (%7, %8)")
-                        .arg(static_cast<quint8>(data[0]))
-                        .arg(static_cast<quint8>(data[1]))
-                        .arg(static_cast<quint8>(data[2]))
-                        .arg(static_cast<quint8>(data[3]))
-                        .arg(lowerRaw).arg(upperRaw)
-                        .arg(lower).arg(upper));
-
     return {lower, upper};
 }
-
 
 QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shift) const
 {
@@ -412,20 +384,25 @@ QByteArray ProtocolSi3k::buildWriteControlSettingsCommand(
     return commands;
 }
 
-QByteArray ProtocolSi3k::buildSetBaudRateCommand(uint32_t baud) {
+QByteArray ProtocolSi3k::buildSetBaudRateCommand(uint32_t baud)
+{
+    Q_UNUSED(baud)
     return QByteArray();
 }
 
-bool ProtocolSi3k::parseBaudRateResponse(const QByteArray& data) {
+bool ProtocolSi3k::parseBaudRateResponse(const QByteArray& data)
+{
+    Q_UNUSED(data)
     return false;
 }
 
 float ProtocolSi3k::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
-    Logger::logInfo("Protocol doesn't support live parameter changes");
+    Q_UNUSED(type)
+    Q_UNUSED(data)
     return -1;
 }
-// ==================== CONTROL FLAGS (заглушка) ====================
+
 uint8_t ProtocolSi3k::getControlFlagsEeprom() const
 {
     return 0;
@@ -436,41 +413,42 @@ uint8_t ProtocolSi3k::getControlFlagsEepromLength() const
     return 0;
 }
 
-bool ProtocolSi3k::hasControlRange(Sensors::ReadingType range) {
+bool ProtocolSi3k::hasControlRange(Sensors::ReadingType range)
+{
     if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut)
         return true;
-    else
-        return false;
+    return false;
 }
 
 uint8_t ProtocolSi3k::parseControlFlags(const QByteArray &data) const
 {
-    Q_UNUSED(data);
+    Q_UNUSED(data)
     return 0;
 }
 
 QByteArray ProtocolSi3k::buildSetControlFlagsCommand(uint8_t flags) const
 {
-    Q_UNUSED(flags);
-    qWarning() << "ProtocolSi3k::buildSetControlFlagsCommand: not supported";
+    Q_UNUSED(flags)
     return QByteArray();
 }
 
-QByteArray ProtocolSi3k::buildReadStateCommand() const {
+QByteArray ProtocolSi3k::buildReadStateCommand() const
+{
     return buildReadEepromCommand(2);
 }
 
-QByteArray ProtocolSi3k::buildReadPreStateCommand() const {
+QByteArray ProtocolSi3k::buildReadPreStateCommand() const
+{
     return buildReadEepromCommand(22);
 }
 
-uint8_t ProtocolSi3k::parseDeviceState(const QByteArray& data) {
+uint8_t ProtocolSi3k::parseDeviceState(const QByteArray& data)
+{
     if (data.isEmpty()) return 0;
     uint8_t rawByte = static_cast<uint8_t>(data.at(0));
     return (rawByte & 0xF0) >> 4;
 }
 
-// ==================== ТИП ПОДДЕРЖКИ ====================
 bool ProtocolSi3k::supportsControlFlags() const
 {
     return false;
@@ -481,6 +459,157 @@ bool ProtocolSi3k::supportsControlRanges() const
     return true;
 }
 
-QByteArray ProtocolSi3k::buildGetTempHumidCommand() const {
+QByteArray ProtocolSi3k::buildGetTempHumidCommand() const
+{
     return QByteArray();
+}
+
+// ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================
+
+QByteArray ProtocolSi3k::buildReadRangeTableTempsCommand() const
+{
+    QByteArray commands;
+    const uint8_t count = getRangeTableCount();
+    const uint8_t start = getRangeTableTempStart();
+    for (int i = 0; i < count * 2; ++i) {
+        commands.append(buildReadEepromCommand(start + i));
+    }
+    return commands;
+}
+
+QByteArray ProtocolSi3k::buildReadRangeTableTimesCommand() const
+{
+    QByteArray commands;
+    const uint8_t count = getRangeTableCount();
+    const uint8_t start = getRangeTableTimeStart();
+    for (int i = 0; i < count * 2; ++i) {
+        commands.append(buildReadEepromCommand(start + i));
+    }
+    return commands;
+}
+
+QByteArray ProtocolSi3k::buildReadRangeTableTypeCommand() const
+{
+    return buildReadEepromCommand(getRangeTableTypeAddr());
+}
+
+QVector<TableIntervals::RangeTableEntry> ProtocolSi3k::parseRangeTable(
+    const QByteArray &tempData,
+    const QByteArray &timeData,
+    uint8_t typeByte) const
+{
+    QVector<TableIntervals::RangeTableEntry> result;
+    const int count = getRangeTableCount();
+
+    if (tempData.size() < count * 2 || timeData.size() < count * 2) {
+        Logger::logError("parseRangeTable: insufficient data");
+        return result;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        TableIntervals::RangeTableEntry entry;
+        entry.index = i + 1;
+
+        qint16 tempRaw = static_cast<qint16>(
+            (static_cast<quint8>(tempData[i * 2]) << 8) |
+            static_cast<quint8>(tempData[i * 2 + 1]));
+        if (tempRaw & 0x8000) {
+            tempRaw |= -65536;
+        }
+        entry.temperature = tempRaw / 10.0;
+
+        qint16 timeRaw = static_cast<qint16>(
+            (static_cast<quint8>(timeData[i * 2]) << 8) |
+            static_cast<quint8>(timeData[i * 2 + 1]));
+        if (timeRaw & 0x8000) {
+            timeRaw |= -65536;
+        }
+        entry.allowedDuration = timeRaw;
+
+        entry.isCumulative = (typeByte >> i) & 0x01;
+
+        result.append(entry);
+    }
+
+    return result;
+}
+
+QByteArray ProtocolSi3k::buildWriteRangeTableCommand(const QVector<TableIntervals::RangeTableEntry> &table) const
+{
+    if (table.size() != getRangeTableCount()) {
+        Logger::logError("buildWriteRangeTableCommand: invalid table size");
+        return QByteArray();
+    }
+
+    QByteArray commands;
+    const uint8_t tempStart = getRangeTableTempStart();
+    const uint8_t timeStart = getRangeTableTimeStart();
+
+    for (int i = 0; i < table.size(); ++i) {
+        qint16 tempRaw = static_cast<qint16>(table[i].temperature * 10);
+        commands.append(buildWriteEepromCommand(
+            static_cast<uint8_t>((tempRaw >> 8) & 0xFF), tempStart + i * 2));
+        commands.append(buildWriteEepromCommand(
+            static_cast<uint8_t>(tempRaw & 0xFF), tempStart + i * 2 + 1));
+    }
+
+    for (int i = 0; i < table.size(); ++i) {
+        qint16 timeRaw = static_cast<qint16>(table[i].allowedDuration);
+        commands.append(buildWriteEepromCommand(
+            static_cast<uint8_t>((timeRaw >> 8) & 0xFF), timeStart + i * 2));
+        commands.append(buildWriteEepromCommand(
+            static_cast<uint8_t>(timeRaw & 0xFF), timeStart + i * 2 + 1));
+    }
+
+    uint8_t typeByte = 0;
+    for (int i = 0; i < table.size(); ++i) {
+        if (table[i].isCumulative) {
+            typeByte |= (1 << i);
+        }
+    }
+    commands.append(buildWriteEepromCommand(typeByte, getRangeTableTypeAddr()));
+
+    return commands;
+}
+
+// ==================== СЧЁТЧИКИ НАРУШЕНИЙ ====================
+
+QByteArray ProtocolSi3k::buildReadViolationCountersCommand() const
+{
+    QByteArray commands;
+    const uint8_t count = getRangeTableCount();
+    const uint8_t start = getViolationCountersEepromStart();
+    for (int i = 0; i < count * 2; ++i) {
+        commands.append(buildReadEepromCommand(start + i));
+    }
+    return commands;
+}
+
+QByteArray ProtocolSi3k::buildReadTotalTimeCommand() const
+{
+    return buildCommand(getTotalTimeReadCommand(), 0, 0);
+}
+
+QVector<TableViolations::ViolationCounters> ProtocolSi3k::parseViolationCounters(
+    const QByteArray &violationData,
+    const QByteArray &totalTimeData) const
+{
+    QVector<TableViolations::ViolationCounters> result;
+    const int count = getRangeTableCount();
+
+    if (violationData.size() < count * 2 || totalTimeData.size() < count * 2) {
+        Logger::logError("parseViolationCounters: insufficient data");
+        return result;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        TableViolations::ViolationCounters counters;
+        counters.violationMinutes = static_cast<quint8>(violationData[i * 2]) |
+                                    (static_cast<quint8>(violationData[i * 2 + 1]) << 8);
+        counters.totalMinutes = static_cast<quint8>(totalTimeData[i * 2]) |
+                                (static_cast<quint8>(totalTimeData[i * 2 + 1]) << 8);
+        result.append(counters);
+    }
+
+    return result;
 }

@@ -19,11 +19,14 @@ public:
     /**
      * @brief Enum for roles that Qt/QML uses for access to data
      */
+
+
     enum CustomRoles {
         IntervalRole = Qt::UserRole + 1,    // Доступ как model.index
-        RangeRole = Qt::UserRole + 2,   // Доступ как model.min
-        ErrorRole = Qt::UserRole + 3,       // Доступ как model.acceptableTime
-        ErrorTypeRole = Qt::UserRole + 4,   // Доступ как model.ratingType
+        TemperatureRole = Qt::UserRole + 2,   // Доступ как model.min
+        ErrorRole = Qt::UserRole + 3,       // Доступ как model.allowedDuration
+        ErrorTypeRole = Qt::UserRole + 4,   // Доступ как model.TableIntervals::TableIntervals::RatingType
+        NormRole = Qt::UserRole + 5,		// для поиска текущего нормального диапазона
         DisplayRole = Qt::DisplayRole,   // Для TableView
     };
     Q_ENUM(CustomRoles)
@@ -33,7 +36,7 @@ public:
     /**
      * @brief fill out the table header
      */
-    void createHeader();
+    TableIntervals::RowVisualData createHeader() const;
 
     int currentPreset() const { return m_currentPreset; }
 
@@ -70,12 +73,13 @@ public:
     /**
      * @brief add row of data
      * @param index of data collection
-     * @param range received from device
-     * @param acceptableTime of data measurement
-     * @param type of acceptableTime of data measurement
+     * @param temperature received from device
+     * @param allowedDuration of data measurement
+     * @param type of allowedDuration of data measurement
      */
-    Q_INVOKABLE void addItem(const int index, const int min, const int max,
-                             const int acceptableTime, const Data::RatingType ratingType);
+    Q_INVOKABLE void addItem(const int index, const double temperature,
+                             const int allowedDuration, const bool isCumulative,
+                            const bool isNorm);
     /**
      * @brief removes row of data
      * @param index of data
@@ -97,7 +101,8 @@ public:
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
 public slots:
-    void fillWithPresetValues(int range);
+    void fillWithPresetValues(int temperature);
+    void fillFromDeviceData();
 
 signals:
     /**
@@ -106,11 +111,12 @@ signals:
     void countChanged();
 
 private:
-    QVector<Data::RowVisualData> toVisualData(const QVector<Data::RowData>& data);
+    QVector<TableIntervals::RowVisualData> toVisualData(const QVector<TableIntervals::RangeTableEntry>& data);
+    QVariant headerData(int column, int role) const;
 
-    QVector<Data::RowVisualData> m_visualData;
-    QVector<Data::RowData> m_data;
+    QVector<TableIntervals::RowVisualData> m_visualData;
+    QVector<TableIntervals::RangeTableEntry> m_data;
     UnifiedInfoStorage *m_storage = nullptr;
     int m_currentPreset = 0;
-    const QVector<QVector<Data::RowData>> m_presets = TablePresets::m_allPresets;
+    const QVector<QVector<TableIntervals::RangeTableEntry>> m_presets = TablePresets::m_allPresets;
 };

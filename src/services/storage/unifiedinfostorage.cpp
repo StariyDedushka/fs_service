@@ -459,11 +459,15 @@ void UnifiedInfoStorage::setLogDataRange(double from, double to)
     updateFilteredLogs();
 }
 
-void UnifiedInfoStorage::setPreset(int index) {
-    m_currentPreset = index;
+void UnifiedInfoStorage::setPresetIndex(int index) {
+    m_currentPresetIndex = index;
     Logger::logInfo("Current table preset changed in storage: num. "
                     + QString::number(index));
-    emit presetChanged(index);
+    // emit presetChanged(index);
+}
+
+void UnifiedInfoStorage::setPreset(const QVector<TableIntervals::RangeTableEntry>& preset) {
+    m_currentPreset = preset;
 }
 
 void UnifiedInfoStorage::setLocation(const QString& place)
@@ -487,13 +491,15 @@ void UnifiedInfoStorage::setTimezone(int shift)
     emit timezoneChanged();
 }
 
-void UnifiedInfoStorage::setDeviceInfo(const QByteArray& info)
-{
-    m_deviceInfo = info;
-}
 
 void UnifiedInfoStorage::setDeviceState(Device::DeviceState state) {
     m_deviceState = state;
+    emit deviceStateChanged();
+}
+
+void UnifiedInfoStorage::setDevicePrevState(Device::DeviceState prestate) {
+    m_devicePrevState = prestate;
+    emit devicePrevStateChanged();
 }
 
 void UnifiedInfoStorage::setVolumeLevel(uint8_t level)
@@ -552,8 +558,8 @@ int UnifiedInfoStorage::getIntervalViolationTime(int index, int row) const {
     int minutes = 0;
     int maxMinutes = 0;
     for(int i = 0; i < m_logs.size(); i++) {
-        bool overcool = m_logs.at(i).tempCIn < m_presets.at(index).at(row).min;
-        bool overheat = m_logs.at(i).tempCIn > m_presets.at(index).at(row).max;
+        bool overcool = m_logs.at(i).tempCIn < m_currentPreset.at(index).temperature;
+        bool overheat = m_logs.at(i).tempCIn > m_currentPreset.at(index).temperature;
         if(!overcool || !overheat)
             minutes = 0;
         else {
@@ -568,10 +574,10 @@ int UnifiedInfoStorage::getIntervalViolationTime(int index, int row) const {
 int UnifiedInfoStorage::getIntervalViolationTimeTotal(int index, int row) const {
     int minutes = 0;
     for(int i = 0; i < m_logs.size(); i++) {
-        bool overcool = m_logs.at(i).tempCIn < m_presets.at(index).at(row).min;
-        bool overheat = m_logs.at(i).tempCIn > m_presets.at(index).at(row).max;
-        if(overcool || overheat)
-            minutes += m_measureInterval;
+        // bool overcool = m_logs.at(i).tempCIn <
+        // bool overheat = m_logs.at(i).tempCIn >
+        // if(overcool || overheat)
+        //     minutes += m_measureInterval;
     }
     return minutes;
 }

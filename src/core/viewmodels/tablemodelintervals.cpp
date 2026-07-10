@@ -1,29 +1,52 @@
 // src/core/viewmodels/tablemodel.cpp
 #include "tablemodelintervals.h"
-#include <QDebug>
+#include "logging.h"
 
 TableModelIntervals::TableModelIntervals(UnifiedInfoStorage *storage, QObject *parent)
     : QAbstractTableModel(parent)
     , m_storage(storage)
 {
-    createHeader();
-    fillWithPresetValues(1);
+    TableIntervals::RangeTableEntry headerData;
+    headerData.index = 0;
+    headerData.temperature = 0;
+    headerData.allowedDuration = 0;
+    headerData.isCumulative = false;
+    headerData.displayTemperatureOnly = false;
+    headerData.isNorm = false;
+    m_data.append(headerData);
 
-    qDebug() << "[TableModelIntervals] Создан, строк:" << m_data.size();
+    m_visualData = toVisualData(m_data);
+
+    fillWithPresetValues(0);
+
+    Logger::logInfo(QString("[TableModelIntervals] Создан, строк: %1").arg(m_data.size()));
 }
 
-void TableModelIntervals::createHeader() {
-    Data::RowVisualData header;
+TableIntervals::RowVisualData TableModelIntervals::createHeader() const {
+    TableIntervals::RowVisualData header;
     header.index = "Интервал, №";
-    header.range = "Температура, °С";
-    header.acceptableTime = "Допуск, мин.";
-    header.ratingType = "Тип допуска";
-    m_visualData.append(header);
+    header.temperature = "Температура, °С";
+    header.allowedDuration = "Допуск, мин.";
+    header.isCumulative = "Тип допуска";
+    return header;
+}
+
+QVariant TableModelIntervals::headerData(int column, int role) const
+{
+    if (role == Qt::DisplayRole) {
+        switch(column) {
+        case 0: return "Интервал, №";
+        case 1: return "Температура, °С";
+        case 2: return "Допуск, мин.";
+        case 3: return "Тип допуска";
+        default: return QVariant();
+        }
+    }
+    return QVariant();
 }
 
 int TableModelIntervals::rowCount(const QModelIndex &parent) const
 {
-    // Для табличных моделей возвращаем 0, если parent валидный
     if (parent.isValid())
         return 0;
 
@@ -33,43 +56,51 @@ int TableModelIntervals::rowCount(const QModelIndex &parent) const
 int TableModelIntervals::columnCount(const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
-    return 4; // все колонки
+    return 4;
 }
 
 QVariant TableModelIntervals::data(const QModelIndex &index, int role) const
 {
-    // Проверяем валидность индекса
     if (!index.isValid() ||
         index.row() < 0 || index.row() >= m_data.size() ||
         index.column() < 0 || index.column() >= columnCount()) {
         return QVariant();
     }
 
-    const Data::RowData row = m_data.at(index.row());
+    if (index.row() == 0) {
+        if (role == Qt::DisplayRole) {
+            switch(index.column()) {
+            case 0: return "Интервал, №";
+            case 1: return "Температура, °С";
+            case 2: return "Допуск, мин.";
+            case 3: return "Тип допуска";
+            }
+        }
+        return QVariant();
+    }
 
-    // Обрабатываем разные роли
+    const TableIntervals::RangeTableEntry row = m_data.at(index.row());
+
     if (role == Qt::DisplayRole) {
-        // Для TableView: возвращаем данные для конкретной колонки
         switch(index.column()) {
         case 0:
-            return row.index;
+            if(row.index != 404) return row.index;
+            else return QVariant("");
         case 1:
-            return QString("От %1 до %2").arg(row.min).arg(row.max);
+            if(row.temperature != 404) return row.temperature;
+            else return QVariant("");
         case 2:
-            return row.acceptableTime;
+            if(!row.displayTemperatureOnly && row.allowedDuration != 404) return row.allowedDuration;
+            else return QVariant("");
         case 3:
-            return row.ratingType;
+            if(row.isNorm) return "Норма";
+            else if(!row.displayTemperatureOnly) {
+                return row.isCumulative ? "Суммарно" : "Однократно";
+            }
+            else return QVariant("");
         default:
             return QVariant();
         }
-    } else if (role == IntervalRole) {
-        return row.index;
-    } else if (role == RangeRole) {
-        return QString("От %1 до %2").arg(row.min).arg(row.max);
-    } else if (role == ErrorRole) {
-        return row.acceptableTime;
-    } else if (role == ErrorTypeRole) {
-        return row.ratingType;
     }
 
     return QVariant();
@@ -77,90 +108,65 @@ QVariant TableModelIntervals::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> TableModelIntervals::roleNames() const
 {
-    // Определяем имена ролей для QML
     QHash<int, QByteArray> roles;
     roles[Qt::DisplayRole] = "display";
     roles[IntervalRole] = "index";
-    roles[RangeRole] = "range";
-    roles[ErrorRole] = "acceptableTime";
-    roles[ErrorTypeRole] = "ratingType";
+    roles[TemperatureRole] = "temperature";
+    roles[ErrorRole] = "allowedDuration";
+    roles[ErrorTypeRole] = "isCumulative";
+    roles[NormRole] = "norm";
     return roles;
 }
 
-void TableModelIntervals::addItem(const int index, const int min, const int max,
-                        const int acceptableTime, const Data::RatingType ratingType)
+void TableModelIntervals::addItem(const int index, const double temperature,
+                                  const int allowedDuration, const bool isCumulative,
+                                  const bool isNorm)
 {
-    // qDebug() << "[TableModelIntervals] Добавляем:" << name << " = " << value;
-
-    // Начинаем вставку строки
     beginInsertRows(QModelIndex(), m_data.size(), m_data.size());
 
-    Data::RowData rowData;
+    TableIntervals::RangeTableEntry rowData;
     rowData.index = index;
-    rowData.min = min;
-    rowData.max = max;
-    rowData.acceptableTime = acceptableTime;
-    rowData.ratingType = ratingType;
+    rowData.temperature = temperature;
+    rowData.allowedDuration = allowedDuration;
+    rowData.isCumulative = isCumulative;
+    rowData.isNorm = isNorm;
+    rowData.displayTemperatureOnly = (index == 404);
     m_data.append(rowData);
 
     m_visualData = toVisualData(m_data);
-    beginInsertRows(QModelIndex(), m_visualData.size(), m_visualData.size());
+
     endInsertRows();
 
-    Data::RowVisualData newRow;
-    newRow.index = QString::number(index);
-    newRow.range = QString::number(min) + " — " + QString::number(max);
-    newRow.acceptableTime = QString::number(acceptableTime);
-        switch(ratingType) {
-        case Data::RatingType::Sum:
-            newRow.ratingType = "Суммарно";
-            break;
-        case Data::RatingType::Single:
-            newRow.ratingType = "Единоразово";
-            break;
-        case Data::RatingType::None:
-            newRow.ratingType = "Нет";
-            break;
-
-    }
-
-    m_visualData.append(newRow);
-    endInsertRows();
-
-    // Сигнализируем об изменении количества
     emit countChanged();
 }
 
 void TableModelIntervals::removeItem(int index)
 {
-    if (index < 0 || index >=  m_data.size()) {
-        qWarning() << "[TableModelIntervals] Неверный индекс для удаления:" << index;
+    if (index <= 0 || index >= m_data.size()) {
+        Logger::logWarning(QString("[TableModelIntervals] Неверный индекс для удаления: %1").arg(index));
         return;
     }
 
-    qDebug() << "[TableModelIntervals] Удаляем строку:" << index;
+    Logger::logInfo(QString("[TableModelIntervals] Удаляем строку: %1").arg(index));
 
     beginRemoveRows(QModelIndex(), index, index);
     m_data.removeAt(index);
+    m_visualData = toVisualData(m_data);
     endRemoveRows();
-
-    emit countChanged();
 }
 
 void TableModelIntervals::clear()
 {
     if (m_data.isEmpty()) {
-        qDebug() << "[TableModelIntervals] Модель уже пуста";
+        Logger::logInfo("[TableModelIntervals] Модель уже пуста");
         return;
     }
 
-    qDebug() << "[TableModelIntervals] Очищаем все данные";
+    Logger::logInfo("[TableModelIntervals] Очищаем все данные");
 
     beginResetModel();
     m_data.clear();
     endResetModel();
-
-    emit countChanged();
 }
 
 QVariant TableModelIntervals::get(int row, const QString &roleName) const
@@ -169,192 +175,152 @@ QVariant TableModelIntervals::get(int row, const QString &roleName) const
         return QVariant();
     }
 
-    Data::RowData rowDisplay = m_data.at(row);
+    TableIntervals::RangeTableEntry rowDisplay = m_data.at(row);
 
     if (roleName == "index" || roleName == "intervalRole") {
         return rowDisplay.index;
-    } else if (roleName == "range") {
-        return QString("От %1 до %2").arg(rowDisplay.min).arg(rowDisplay.max);
-    } else if(roleName == "acceptableTime" || roleName == "errorRole") {
-        return rowDisplay.acceptableTime;
-    } else if(roleName == "ratingType" || roleName == "errorTypeRole") {
-        return rowDisplay.ratingType;
+    } else if (roleName == "temperature") {
+        return QString::number(rowDisplay.temperature);
+    } else if(roleName == "allowedDuration" || roleName == "errorRole") {
+        return rowDisplay.allowedDuration;
+    } else if(roleName == "isCumulative" || roleName == "errorTypeRole") {
+        return rowDisplay.isCumulative;
     } else if (roleName == "display") {
         return rowDisplay.index;
+    } else if (roleName == "norm") {
+        auto it = std::find_if(m_data.begin(), m_data.end(),
+                               [](const TableIntervals::RangeTableEntry& row) {
+                                   return row.isNorm == true;
+                               });
+        if(it != m_data.end()) {
+            int index = std::distance(m_data.begin(), it);
+            return index;
+        }
+        return 0;
     }
 
-    qWarning() << "[TableModelIntervals] Неизвестная роль:" << roleName;
+    Logger::logWarning(QString("[TableModelIntervals] Неизвестная роль: %1").arg(roleName));
     return QVariant();
 }
 
 void TableModelIntervals::debugInfo() const
 {
-    qDebug() << " == = TableModelIntervals Debug Info ==  ";
-    qDebug() << "Всего строк:" << rowCount();
-    qDebug() << "Колонок:" << columnCount();
-    qDebug() << "Данные в памяти:" << m_data.size();
+    Logger::logInfo(" == = TableModelIntervals Debug Info ==  ");
+    Logger::logInfo(QString("Всего строк: %1").arg(rowCount()));
+    Logger::logInfo(QString("Колонок: %1").arg(columnCount()));
+    Logger::logInfo(QString("Данные в памяти: %1").arg(m_data.size()));
 
     for (int i = 0; i < m_data.size(); ++i) {
-        qDebug() << "  Строка" << i << ":"
-                 << "index  = " << m_data[i].index
-                 << "range  = " << m_data[i].min << m_data[i].max;
+        Logger::logInfo(QString("  Строка %1: index = %2, temperature = %3")
+                            .arg(i)
+                            .arg(m_data[i].index)
+                            .arg(m_data[i].temperature));
     }
-    qDebug() << " == = Конец отладки ==  ";
+    Logger::logInfo(" == = Конец отладки ==  ");
 }
-
 
 bool TableModelIntervals::setData(const QModelIndex &index, const QVariant &value, int role)
 {
     if (!index.isValid()) {
-        qWarning() << "[TableModelIntervals] setData: невалидный индекс";
+        Logger::logWarning("[TableModelIntervals] setData: невалидный индекс");
         return false;
     }
 
     if (index.row() < 0 || index.row() >= m_data.size()) {
-        qWarning() << "[TableModelIntervals] setData: строка" << index.row() << "вне диапазона";
+        Logger::logWarning(QString("[TableModelIntervals] setData: строка %1 вне диапазона").arg(index.row()));
         return false;
     }
 
     if (index.column() < 0 || index.column() >= columnCount()) {
-        qWarning() << "[TableModelIntervals] setData: колонка" << index.column() << "вне диапазона";
+        Logger::logWarning(QString("[TableModelIntervals] setData: колонка %1 вне диапазона").arg(index.column()));
         return false;
     }
 
-    // 2. Проверяем роль - TableView использует Qt::EditRole при редактировании
     if (role == Qt::EditRole) {
-        // Получаем ссылку на данные строки
-        Data::RowData &row = m_data[index.row()];
+        TableIntervals::RangeTableEntry &row = m_data[index.row()];
         bool dataChanged_flag = false;
 
-        // 3. Обрабатываем каждую колонку отдельно
         switch(index.column()) {
-        case 0: { // Индекс интервала
+        case 0: {
             Logger::logWarning("Can't edit the index field");
+            break;
         }
 
-        case 1: { // Диапазон температур
-            QString rangeStr = value.toString().trimmed();
-
-            // Убираем "От " в начале, если есть
-            if (rangeStr.startsWith("От ", Qt::CaseInsensitive)) {
-                rangeStr = rangeStr.mid(3).trimmed();
-            }
-
-            // Разбиваем по " до "
-            QStringList parts = rangeStr.split(" до ", Qt::SkipEmptyParts);
-
-            double minVal = 0.0, maxVal = 0.0;
-            bool validRange = false;
-
-            if (parts.size() == 2) {
-                bool ok1, ok2;
-                minVal = parts[0].trimmed().toDouble(&ok1);
-                maxVal = parts[1].trimmed().toDouble(&ok2);
-                validRange = ok1 && ok2;
-            } else if (parts.size() == 1) {
-                // Пользователь мог ввести одно число
-                bool ok;
-                double singleVal = parts[0].trimmed().toDouble(&ok);
-                if (ok) {
-                    minVal = singleVal;
-                    maxVal = singleVal;
-                    validRange = true;
-                }
-            }
-
-            if (!validRange) {
-                qWarning() << "[TableModelIntervals] setData: неверный формат диапазона:" << value.toString();
-                return false;
-            }
-
-            if (row.min != minVal || row.max != maxVal) {
-                row.min = minVal;
-                row.max = maxVal;
+        case 1: {
+            double temperature = value.toDouble();
+            if(row.temperature != temperature) {
+                row.temperature = temperature;
                 dataChanged_flag = true;
             }
             break;
         }
 
-        case 2: { // Допустимое время
+        case 2: {
             bool ok;
             int newTime = value.toInt(&ok);
             if (!ok || newTime < 0) {
-                qWarning() << "[TableModelIntervals] setData: неверное время:" << value;
+                Logger::logWarning(QString("[TableModelIntervals] setData: неверное время: %1").arg(value.toString()));
                 return false;
             }
 
-            if (row.acceptableTime != newTime) {
-                row.acceptableTime = newTime;
+            if (row.allowedDuration != newTime) {
+                row.allowedDuration = newTime;
                 dataChanged_flag = true;
             }
             break;
         }
 
-        case 3: { // Тип допуска
-            QString ratingStr = value.toString().trimmed().toLower();
-            Data::RatingType newType;
+        case 3: {
+            QString typeStr = value.toString().trimmed().toLower();
+            bool newCumulative;
 
-            if (ratingStr == "суммарно" || ratingStr == "sum") {
-                newType = Data::RatingType::Sum;
-            } else if (ratingStr == "единоразово" || ratingStr == "single") {
-                newType = Data::RatingType::Single;
-            } else if (ratingStr == "нет" || ratingStr == "none") {
-                newType = Data::RatingType::None;
+            if (typeStr == "суммарно" || typeStr == "sum") {
+                newCumulative = true;
+            } else if (typeStr == "однократно" || typeStr == "single") {
+                newCumulative = false;
             } else {
-                qWarning() << "[TableModelIntervals] setData: неверный тип допуска:" << ratingStr;
+                Logger::logWarning(QString("[TableModelIntervals] setData: неверный тип допуска: %1").arg(typeStr));
                 return false;
             }
 
-            if (row.ratingType != newType) {
-                row.ratingType = newType;
+            if (row.isCumulative != newCumulative) {
+                row.isCumulative = newCumulative;
                 dataChanged_flag = true;
             }
             break;
         }
 
         default:
-            qWarning() << "[TableModelIntervals] setData: неизвестная колонка:" << index.column();
+            Logger::logWarning(QString("[TableModelIntervals] setData: неизвестная колонка: %1").arg(index.column()));
             return false;
         }
 
-        // 4. Если данные изменились - обновляем визуальное представление и сигнализируем
         if (dataChanged_flag) {
-            // Обновляем соответствующую строку в m_visualData
             if (index.row() < m_visualData.size()) {
-                Data::RowVisualData &visualRow = m_visualData[index.row()];
-                visualRow.index = QString::number(row.index);
-                visualRow.range = "От " + QString::number(row.min) + " до " + QString::number(row.max);
-                visualRow.acceptableTime = QString::number(row.acceptableTime);
-
-                switch(row.ratingType) {
-                case Data::RatingType::Sum:
-                    visualRow.ratingType = "Суммарно";
-                    break;
-                case Data::RatingType::Single:
-                    visualRow.ratingType = "Единоразово";
-                    break;
-                case Data::RatingType::None:
-                    visualRow.ratingType = "Нет";
-                    break;
+                TableIntervals::RowVisualData &visualRow = m_visualData[index.row()];
+                visualRow.index = row.index != 404 ? QString::number(row.index) : " ";
+                visualRow.temperature = row.temperature != 404 ? QString::number(row.temperature) : " ";
+                if(!row.displayTemperatureOnly) {
+                    visualRow.allowedDuration = row.allowedDuration != 404 ? QString::number(row.allowedDuration) : " ";
+                    visualRow.isCumulative = row.isCumulative ? "Суммарно" : "Однократно";
                 }
             }
 
-            // 5. Сигнализируем об изменении данных
             emit dataChanged(index, index, {Qt::EditRole, Qt::DisplayRole});
 
-            qDebug() << "[TableModelIntervals] setData: данные обновлены, строка"
-                     << index.row() << "колонка" << index.column()
-                     << "новое значение:" << value;
+            Logger::logInfo(QString("[TableModelIntervals] setData: данные обновлены, строка %1, колонка %2, новое значение: %3")
+                                .arg(index.row())
+                                .arg(index.column())
+                                .arg(value.toString()));
 
             return true;
         }
 
-        qDebug() << "[TableModelIntervals] setData: данные не изменились";
-        return true; // Данные те же, но операция выполнена
+        Logger::logInfo("[TableModelIntervals] setData: данные не изменились");
+        return true;
     }
 
-    // 6. Неподдерживаемая роль
-    qWarning() << "[TableModelIntervals] setData: неподдерживаемая роль:" << role;
+    Logger::logWarning(QString("[TableModelIntervals] setData: неподдерживаемая роль: %1").arg(role));
     return false;
 }
 
@@ -363,31 +329,42 @@ Qt::ItemFlags TableModelIntervals::flags(const QModelIndex &index) const
     if (!index.isValid())
         return Qt::NoItemFlags;
 
-    // Заголовок (первая строка) не редактируем
     if (index.row() == 0)
-        return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+        return Qt::ItemIsEnabled;
+
+    const TableIntervals::RangeTableEntry &row = m_data.at(index.row());
+
+    if (row.index == 404 && row.allowedDuration == 404) {
+        return index.column() == 1 ? Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable
+                                   : Qt::ItemIsEnabled;
+    }
+
+    if (row.temperature == 404) {
+        if (index.column() == 0 || index.column() == 1)
+            return Qt::ItemIsEnabled;
+        return Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable;
+    }
 
     return Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable;
 }
 
-QVector<Data::RowVisualData> TableModelIntervals::toVisualData(const QVector<Data::RowData>& data) {
-    QVector<Data::RowVisualData> visualData;
-    for(int i = 0; i < data.size(); i++) {
-        Data::RowVisualData newRow;
-        newRow.index = QString::number(data.at(i).index);
-        newRow.range =  "От " + QString::number(data.at(i).min)
-                     + " до " + QString::number(data.at(i).max);
-        newRow.acceptableTime = QString::number(data.at(i).acceptableTime);
-        switch(data.at(i).ratingType) {
-        case Data::RatingType::Sum:
-            newRow.ratingType = "Суммарно";
-            break;
-        case Data::RatingType::Single:
-            newRow.ratingType = "Единоразово";
-            break;
-        case Data::RatingType::None:
-            newRow.ratingType = "Нет";
-            break;
+QVector<TableIntervals::RowVisualData> TableModelIntervals::toVisualData(const QVector<TableIntervals::RangeTableEntry>& data) {
+    QVector<TableIntervals::RowVisualData> visualData;
+
+    TableIntervals::RowVisualData header;
+    header.index = "Интервал, №";
+    header.temperature = "Температура, °С";
+    header.allowedDuration = "Допуск, мин.";
+    header.isCumulative = "Тип допуска";
+    visualData.append(header);
+
+    for(int i = 1; i < data.size(); i++) {
+        TableIntervals::RowVisualData newRow;
+        newRow.index = data.at(i).index != 404 ? QString::number(data.at(i).index) : " ";
+        newRow.temperature = data.at(i).temperature != 404 ? QString::number(data.at(i).temperature) : " ";
+        if(!data.at(i).displayTemperatureOnly) {
+            newRow.allowedDuration = data.at(i).allowedDuration != 404 ? QString::number(data.at(i).allowedDuration) : " ";
+            newRow.isCumulative = data.at(i).isCumulative ? "Суммарно" : "Однократно";
         }
         visualData.append(newRow);
     }
@@ -395,22 +372,37 @@ QVector<Data::RowVisualData> TableModelIntervals::toVisualData(const QVector<Dat
 }
 
 void TableModelIntervals::fillWithPresetValues(int range) {
-        if (range < 0 || range >= TablePresets::m_allPresets.size()) {
-            return;
-        }
+    if (range < 0 || range >= TablePresets::m_allPresets.size()) {
+        return;
+    }
 
-        m_currentPreset = range;
-        Logger::logInfo("Current Preset index changed: " + QString::number(range));
-        beginResetModel();
+    m_currentPreset = range;
+    Logger::logInfo(QString("Current Preset index changed: %1").arg(range));
+    beginResetModel();
 
-        // Создаем копию без const
-        m_data.clear();
-        m_data.reserve(TablePresets::m_allPresets[range].size());
-        for (const auto& item : TablePresets::m_allPresets[range]) {
-            m_data.append(item); // Создаст копию Data::RowData без const
-        }
+    m_data.clear();
 
-        m_visualData = toVisualData(m_data);
+    TableIntervals::RangeTableEntry headerData;
+    headerData.index = 404;
+    headerData.temperature = 404;
+    headerData.allowedDuration = 404;
+    headerData.isCumulative = false;
+    headerData.displayTemperatureOnly = false;
+    headerData.isNorm = false;
+    m_data.append(headerData);
 
-        endResetModel();
+    m_data.reserve(TablePresets::m_allPresets[range].size() + 1);
+    for (const auto& item : TablePresets::m_allPresets[range]) {
+        m_data.append(item);
+    }
+    m_storage->setPreset(m_data);
+    m_storage->setPresetIndex(range);
+
+    m_visualData = toVisualData(m_data);
+
+    endResetModel();
+}
+
+void TableModelIntervals::fillFromDeviceData() {
+    return;
 }

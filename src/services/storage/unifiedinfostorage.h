@@ -7,7 +7,6 @@
 #include <QtQml/QtQml>
 #include "logprocessor.h"
 #include "data_structures.h"
-#include "../core/viewmodels/presets.h"
 
 class UnifiedInfoStorage : public QObject
 {
@@ -21,9 +20,9 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(QString sn READ getSn NOTIFY snChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
     Q_PROPERTY(QDate verificationDate READ getVerificationDate /*WRITE setVerificationDate*/ NOTIFY verificationDateChanged)
-    Q_PROPERTY(QByteArray deviceInfo READ getDeviceInfo WRITE setDeviceInfo)
     Q_PROPERTY(Device::DeviceState deviceState READ getDeviceState NOTIFY deviceStateChanged)
-    Q_PROPERTY(uint8_t preset READ getPreset WRITE setPreset NOTIFY presetChanged)
+    Q_PROPERTY(Device::DeviceState devicePrevState READ getDevicePrevState NOTIFY devicePrevStateChanged)
+    Q_PROPERTY(uint8_t presetIndex READ getPresetIndex WRITE setPresetIndex NOTIFY presetIndexChanged)
 
     // Свойства измерений
     Q_PROPERTY(int measureInterval READ getMeasureInterval WRITE setMeasureInterval NOTIFY intervalChanged)
@@ -86,8 +85,8 @@ public:
     QString getFwVersion() const { return m_fwVersion; }
     QString getSn() const { return m_serialNumber; }
     QDateTime getDateTime() const { return m_dateTime; }
-    QByteArray getDeviceInfo() const { return m_deviceInfo; }
     Device::DeviceState getDeviceState() const { return m_deviceState; }
+    Device::DeviceState getDevicePrevState() const { return m_devicePrevState; }
     int getMeasureInterval() const { return m_measureInterval; }
     int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
@@ -130,7 +129,8 @@ public:
 
     uint8_t getVolumeLevel() const { return m_volumeLevel; }
     uint8_t getRangeValue() const { return m_rangeValue; }
-    uint8_t getPreset() { return m_currentPreset; }
+    QVector<TableIntervals::RangeTableEntry> getPreset() { return m_currentPreset; }
+    uint8_t getPresetIndex() { return m_currentPresetIndex; }
     uint32_t getBlockSizeValue() const { return m_blockSizeValue; }
     std::array<bool, 9> getControlSettings() { return m_controlSettings; }
     uint8_t getControlFlags() const;
@@ -158,6 +158,8 @@ public:
     void setControlStatus(bool status);
     void setSensorType211(bool isInner);
     void setDeviceState(Device::DeviceState state);
+    void setDevicePrevState(Device::DeviceState prestate);
+    void setPreset(const QVector<TableIntervals::RangeTableEntry>& preset);
 
     // Методы для QML
     Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
@@ -175,7 +177,7 @@ public:
     Q_INVOKABLE void setLocation(const QString& place);
     Q_INVOKABLE void setResponsible(const QString& name);
     Q_INVOKABLE void setCompany(const QString& company);
-    Q_INVOKABLE void setPreset(int index);
+    Q_INVOKABLE void setPresetIndex(int index);
 
     // void setInnerTempRange(int lower, int upper);
     // void setOuterTempRange(int lower, int upper);
@@ -209,7 +211,8 @@ signals:
     void measurementChanged();
     void sensorChanged();
     void deviceStateChanged();
-    void presetChanged(int index);
+    void devicePrevStateChanged();
+    void presetIndexChanged(int index);
 
 private:
     void updateFilteredLogs();
@@ -245,16 +248,12 @@ private:
     QString m_companyName;
     QString m_location;
     QDateTime m_dateTime;
-    QByteArray m_deviceInfo;
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
-    int m_currentPreset = 0;
-    const QVector<QVector<Data::RowData>> m_presets = TablePresets::m_allPresets;
+    int m_currentPresetIndex = 0;
+    QVector<TableIntervals::RangeTableEntry> m_currentPreset;
     Device::DeviceState m_deviceState = Device::Sleeping;
+    Device::DeviceState m_devicePrevState = Device::Sleeping;
 
-    // float m_temperatureIn = 0.0f;
-    // float m_temperatureOut = 0.0f;
-    // float m_humidityIn = 0.0f;
-    // float m_humidityOut = 0.0f;
     uint8_t m_volumeLevel = 0;
     uint8_t m_rangeValue = 0;
     uint32_t m_blockSizeValue = 0;

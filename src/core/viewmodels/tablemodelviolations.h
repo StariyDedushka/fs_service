@@ -1,10 +1,14 @@
-// src/core/viewmodels/tablemodel.h
-#pragma once
+// src/core/viewmodels/tablemodelviolations.h
+#ifndef TABLEMODELVIOLATIONS_H
+#define TABLEMODELVIOLATIONS_H
 
 #include <QAbstractTableModel>
 #include <QVector>
 #include <QHash>
+#include "data_structures.h"
+#include "tablemodelintervals.h"
 #include "unifiedinfostorage.h"
+#include "logging.h"
 
 class TableModelViolations : public QAbstractTableModel
 {
@@ -12,87 +16,43 @@ class TableModelViolations : public QAbstractTableModel
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
 
 public:
-    /**
-     * @brief Enum for roles that Qt/QML uses for access to data
-     * @details CountedRole is used for the counted validated errors to be accessed
-     * TotalRole is used for access to total acceptableTime count
-     * DisplayRole is used to display in TableView
-     */
     enum CustomRoles {
-        CountedRole = Qt::UserRole + 1,
-        TotalRole = Qt::UserRole + 2,
+        TimeStreakRole = Qt::UserRole + 1,
+        TimeTotalRole = Qt::UserRole + 2,
         DisplayRole = Qt::DisplayRole,
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelViolations(UnifiedInfoStorage *storage = nullptr, QObject *parent = nullptr);
+    explicit TableModelViolations(TableModelIntervals *intervals = nullptr, UnifiedInfoStorage *storage = nullptr, QObject *parent = nullptr);
 
-    /**
-     * @brief fill out the table header
-     */
-    void createHeader();
+    TableViolations::RowVisualData createHeader() const;
 
-    /**
-     * @brief number of rows
-     * @param model index parent, unused
-     * @return number of rows
-     */
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
-    /**
-     * @brief number of columns
-     * @param parent
-     * @return number of columns
-     */
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
-    /**
-     * @brief allows easy access to the model's data via an index and role
-     * @param index of data to access
-     * @param role of data to access
-     * @return data accessed
-     */
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
-    /**
-     * @brief configures role names to hash for access from qml
-     * @return hash with the role names
-     */
     QHash<int, QByteArray> roleNames() const override;
 
-    /**
-     * @brief add row of data
-     * @param data validated acceptableTime count
-     * @param total data acceptableTime count
-     */
-    Q_INVOKABLE void addItem(const QString &counted, const QString &total);
-    /**
-     * @brief removes row of data
-     * @param index of data
-     */
+    Q_INVOKABLE void addItem(const int index, const int timeStreak, const int timeTotal);
     Q_INVOKABLE void removeItem(int index);
-    /**
-     * @brief wipe all data
-     */
     Q_INVOKABLE void clear();
-    /**
-     * @brief get row of data
-     * @param row to get
-     * @param name of role to decide what cell is returned
-     * @return data from cell
-     */
     Q_INVOKABLE QVariant get(int row, const QString &roleName) const;
     Q_INVOKABLE void debugInfo() const;
 
+    bool setData(const QModelIndex &index, const QVariant &value, int role = Qt::EditRole) override;
+    Qt::ItemFlags flags(const QModelIndex &index) const override;
+
 signals:
-    /**
-     * @brief signals change in amount of rows
-     */
     void countChanged();
 
 private:
-    struct RowDisplay {
-        QString counted;
-        QString total;
-    };
+    QVector<TableViolations::RowVisualData> toVisualData(const QVector<TableViolations::ViolationCounters>& data);
+    QVariant headerData(int column, int role) const;
+    void fillFromModel();
 
+    QVector<TableViolations::RowVisualData> m_visualData;
+    QVector<TableViolations::ViolationCounters> m_data;
     UnifiedInfoStorage *m_storage = nullptr;
-    QVector<RowDisplay> m_data;
+    TableModelIntervals *m_intervals;
 };
+
+#endif // TABLEMODELVIOLATIONS_H

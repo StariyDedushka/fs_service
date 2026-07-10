@@ -1,3 +1,4 @@
+// protocols/212/protocol212.h
 #ifndef PROTOCOL212_H
 #define PROTOCOL212_H
 
@@ -84,7 +85,7 @@ public:
     int parseTimezone(const QByteArray &data) const override;
     QByteArray encodeTimezone(int timezone) const override;
 
-    // Control Range (для 212 - 8 байт)
+    // Control Range
     QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
     uint8_t getReadControlRangeCommand() const override { return 0x0A; }
     uint8_t getControlRangeEepromStart() const override { return 0x44; }
@@ -93,7 +94,7 @@ public:
     QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
                                                                std::pair<int, int>> &ranges) const override;
 
-    // CONTROL FLAGS (заглушка)
+    // Control Flags (заглушка)
     uint8_t getControlFlagsEeprom() const override;
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
@@ -103,11 +104,6 @@ public:
 
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }
-
-    // SENSOR SELECT (заглушка)
-    // uint8_t getSensorSelectEeprom() const override;
-    // bool parseSensorSelect(const QByteArray &data) const override;
-    // QByteArray buildSetSensorSelectCommand(bool useInner) const override;
 
     // Интервал и задержка
     uint8_t getMeasureIntervalEeprom() const override { return 0x20; }

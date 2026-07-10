@@ -10,6 +10,8 @@ add_library(serial STATIC
     protocol212.h
     serialmanager.cpp
     serialmanager.h
+    si3ktablehandler.cpp
+    si3ktablehandler.h
 )
 
 

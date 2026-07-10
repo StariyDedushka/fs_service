@@ -4,6 +4,8 @@
 #include <QtQml>
 
 namespace Data {
+Q_NAMESPACE
+QML_ELEMENT
      struct LogPoint {
         quint64 timestamp;
         float tempCIn;
@@ -19,30 +21,43 @@ namespace Data {
         bool tooHumid;
         bool isInspectionPoint;
     };
+}
+namespace TableIntervals {
+Q_NAMESPACE
+QML_ELEMENT
 
+    struct RangeTableEntry {
+        int index = 0;
+        double temperature = 0.0;
+        int allowedDuration = 0;
+        bool isCumulative = false;
+        bool displayTemperatureOnly = false;
+        bool isNorm = false;
+    };
 
-    enum RatingType {
-        Sum,
-        Single,
-        None
-    };
-    struct RowData {
-        int index;
-        double min;
-        double max;
-        int acceptableTime;
-        RatingType ratingType;
-    };
     struct RowVisualData {
         QString index;
-        QString range;
-        QString acceptableTime;
-        QString ratingType;
+        QString temperature;
+        QString allowedDuration;
+        QString isCumulative;
     };
 
-
-
 }
+
+namespace TableViolations {
+Q_NAMESPACE
+QML_ELEMENT
+
+    struct ViolationCounters {
+        int violationMinutes = 0;
+        int totalMinutes = 0;
+    };
+    struct RowVisualData {
+        QString minutesStreak;
+        QString minutesTotal;
+        };
+}
+
 
 namespace Sensors {
 Q_NAMESPACE
@@ -67,5 +82,6 @@ QML_ELEMENT
 };
 Q_ENUM_NS(DeviceState)
 }
+
 
 #endif // DATA_STRUCTURES_H

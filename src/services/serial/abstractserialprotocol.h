@@ -1,3 +1,4 @@
+// abstractserialprotocol.h
 #ifndef ABSTRACTSERIALPROTOCOL_H
 #define ABSTRACTSERIALPROTOCOL_H
 
@@ -5,24 +6,14 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QVector>
+#include <map>
 #include "data_structures.h"
-
-
 
 class AbstractSerialProtocol : public QObject
 {
     Q_OBJECT
 
-
-
 public:
-    // enum DateTime {
-    //     Hour,
-    //     Minute,
-    //     Day,
-    //     Month,
-    //     Year
-    // };
     explicit AbstractSerialProtocol(QObject *parent = nullptr) : QObject(parent) {}
     virtual ~AbstractSerialProtocol() = default;
 
@@ -45,14 +36,12 @@ public:
     virtual uint8_t getLogTimestampEepromLength() const = 0;
     virtual QByteArray buildReadLogTimestampCommand(uint8_t address) const = 0;
 
-
     // Состояние устройства
     virtual uint8_t getStateCommand() const = 0;
     virtual uint8_t getPreStateCommand() const = 0;
     virtual QByteArray buildReadStateCommand() const = 0;
     virtual QByteArray buildReadPreStateCommand() const = 0;
     virtual uint8_t parseDeviceState(const QByteArray& data) = 0;
-
 
     // EEPROM
     virtual uint8_t getReadEepromCommand() const = 0;
@@ -74,10 +63,7 @@ public:
     virtual QByteArray buildSaveSettingsCommand() const = 0;
     virtual uint8_t getSaveSettingsCommand() const = 0;
 
-    // Парсинг логов с timestamp
-    // virtual QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) = 0;
-
-    // Verification verifications
+    // Инспекции
     virtual uint8_t getVerificationEepromStart() const = 0;
     virtual uint8_t getVerificationEepromLength() const = 0;
     virtual uint8_t getReadVerificationCommand() const = 0;
@@ -116,7 +102,7 @@ public:
     virtual QByteArray buildControlRangeReadCommand(uint8_t address) const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper, int shift) const = 0;
 
-    // ==================== CONTROL FLAGS (для 102) ====================
+    // Control Flags
     virtual uint8_t getControlFlagsEeprom() const = 0;
     virtual uint8_t getControlFlagsEepromLength() const = 0;
     virtual uint8_t parseControlFlags(const QByteArray &data) const = 0;
@@ -140,11 +126,31 @@ public:
 
     virtual bool hasControlRange(Sensors::ReadingType range) = 0;
     virtual QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
-                                                       std::pair<int, int>> &ranges) const = 0;
-    // utility
+                                                                       std::pair<int, int>> &ranges) const = 0;
+
+    // Baud rate
     virtual QByteArray buildSetBaudRateCommand(uint32_t baud) = 0;
     virtual bool parseBaudRateResponse(const QByteArray& data) = 0;
 
+    // ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================
+    virtual uint8_t getRangeTableTempStart() const { return 0; }
+    virtual uint8_t getRangeTableTimeStart() const { return 0; }
+    virtual uint8_t getRangeTableTypeAddr()  const { return 0; }
+    virtual uint8_t getRangeTableCount()     const { return 0; }
+
+    virtual QByteArray buildReadRangeTableTempsCommand() const { return QByteArray(); }
+    virtual QByteArray buildReadRangeTableTimesCommand() const { return QByteArray(); }
+    virtual QByteArray buildReadRangeTableTypeCommand() const { return QByteArray(); }
+    virtual QVector<TableIntervals::RangeTableEntry> parseRangeTable(const QByteArray &, const QByteArray &, uint8_t) const { return {}; }
+    virtual QByteArray buildWriteRangeTableCommand(const QVector<TableIntervals::RangeTableEntry> &) const { return QByteArray(); }
+
+    // ==================== СЧЁТЧИКИ НАРУШЕНИЙ ====================
+    virtual uint8_t getViolationCountersEepromStart() const { return 0; }
+    virtual uint8_t getTotalTimeReadCommand()       const { return 0; }
+
+    virtual QByteArray buildReadViolationCountersCommand() const { return QByteArray(); }
+    virtual QByteArray buildReadTotalTimeCommand() const { return QByteArray(); }
+    virtual QVector<TableViolations::ViolationCounters> parseViolationCounters(const QByteArray &, const QByteArray &) const { return {}; }
 
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {
@@ -152,15 +158,15 @@ protected:
     }
 
     uint16_t selectBits(const QByteArray& data, uint8_t& startBit, uint8_t length, uint32_t iter) {
-      uint16_t value = 0;
-      for(int i = 0; i < length; ++i){
-          uint32_t byteIndex = (startBit + i) / 8 + iter;
-          uint8_t bitIndex = 7 - ((startBit + i) % 8);
-          value <<= 1;
-          value|=data[byteIndex]>>bitIndex & 0x01;
+        uint16_t value = 0;
+        for(int i = 0; i < length; ++i){
+            uint32_t byteIndex = (startBit + i) / 8 + iter;
+            uint8_t bitIndex = 7 - ((startBit + i) % 8);
+            value <<= 1;
+            value |= data[byteIndex] >> bitIndex & 0x01;
         }
-      startBit += length;
-  return value;
+        startBit += length;
+        return value;
     }
 };
 

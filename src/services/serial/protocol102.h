@@ -1,3 +1,4 @@
+// protocols/102/protocol102.h
 #ifndef PROTOCOL102_H
 #define PROTOCOL102_H
 
@@ -53,8 +54,6 @@ public:
     uint32_t parseLogSize(const QByteArray &data) const override;
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
 
-    // QVector<Data::LogPoint> parseLogsWithTimestamp(const QByteArray& data, int measureInterval) override;
-
     // Инспекции
     uint8_t getVerificationEepromStart() const override { return 0x12; }
     uint8_t getVerificationEepromLength() const override { return 4; }
@@ -96,17 +95,15 @@ public:
     QByteArray buildWriteControlSettingsCommand(const std::map<Sensors::ReadingType,
                                                                std::pair<int, int>> &ranges) const override;
 
-    // ==================== CONTROL FLAGS ====================
+    // Control Flags
     uint8_t getControlFlagsEeprom() const override;
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
 
-
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }
 
-    // ==================== ТИП ПОДДЕРЖКИ ====================
     bool supportsControlFlags() const override;
     bool supportsControlRanges() const override;
 
@@ -123,17 +120,14 @@ public:
 
     QString type() const override { return QStringLiteral("102"); }
     bool hasControlRange(Sensors::ReadingType range) override;
-    // utility
+
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;
 
 private:
-    void controlSettings(const QByteArray& data, bool* settings);
-    void resetSpeed();
     uint8_t rangesToFlags(const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const;
     uint8_t bcdToByte(uint8_t value);
     uint8_t byteToBcd(uint8_t value);
-    // std::array<bool, 9> createButtonsMaskByte();
 };
 
 #endif // PROTOCOL102_H

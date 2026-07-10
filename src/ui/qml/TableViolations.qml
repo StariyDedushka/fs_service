@@ -7,9 +7,10 @@ TableView {
     property bool isVisible: true
     opacity: isVisible ? 1 : 0
     height: 400
-    width: 400
+    width: 150
     enabled: isVisible
     visible: enabled
+    editTriggers: TableView.DoubleTapped | TableView.EditKeyPressed
 
     Behavior on y {
         NumberAnimation {
@@ -28,12 +29,23 @@ TableView {
     model: tableViolations
 
     delegate: Rectangle {
-        implicitWidth: root.width / tableViolations.columnCount
-        implicitHeight: 40
-        color: (row % 2) == 0 ? "#FFFFFF" : "#F5F5F5"
+        implicitWidth: root.width / tableViolations.columnCount()
+        implicitHeight: 25
+        color:  {
+            let normRow = tableIntervals.get(row, "norm")
+            // console.log("QML norm row found: " + normRow)
+
+            if(row % 2 != 0)
+                return "#ffffff"
+            if(row < normRow)
+                return "#7fd7fa"
+            if(row > normRow)
+                return "#f5ba56"
+            return "#7ffa8a"
+        }
+
         border.width: 1
         border.color: "#DDDDDD"
-        radius: 5
 
         // Основное отображение текста
         Text {
@@ -45,29 +57,5 @@ TableView {
             elide: Text.ElideRight
         }
 
-        // EditDelegate для редактирования
-        TableView.editDelegate: TextField {
-            anchors.fill: parent
-            text: display
-            horizontalAlignment: TextInput.AlignHCenter
-            verticalAlignment: TextInput.AlignVCenter
-
-            Component.onCompleted: selectAll()
-
-            TableView.onCommit: {
-                // Правильное сохранение данных через модель
-                let index = TableView.view.index(row, column)
-                TableView.view.model.setData(index, text, Qt.EditRole)
-            }
-        }
-
-        // Обработка клика для активации редактирования
-        TapHandler {
-            onTapped: {
-                if (root.enabled && row > 0) { // Не редактируем заголовок
-                    tableView.edit(row, column)
-                }
-            }
-        }
     }
 }

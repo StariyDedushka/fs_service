@@ -30,11 +30,22 @@ TableView {
 
     delegate: Rectangle {
         implicitWidth: root.width / tableIntervals.columnCount()
-        implicitHeight: 40
-        color: (row % 2) == 0 ? "#FFFFFF" : "#F5F5F5"
+        implicitHeight: 25
+        color:  {
+            let normRow = tableIntervals.get(row, "norm")
+            console.log("QML norm row found: " + normRow)
+
+            if(row % 2 != 0)
+                return "#ffffff"
+            if(row < normRow)
+                return "#7fd7fa"
+            if(row > normRow)
+                return "#f5ba56"
+            return "#7ffa8a"
+        }
+
         border.width: 1
         border.color: "#DDDDDD"
-        radius: 5
 
         // Основное отображение текста
         Text {

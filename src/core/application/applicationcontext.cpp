@@ -33,7 +33,7 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     m_pdfExporter212 = std::make_unique<PdfExporter212>(m_unifiedStorage.get());
 
     m_tableIntervals = std::make_unique<TableModelIntervals>(m_unifiedStorage.get(), this);
-    m_tableViolations = std::make_unique<TableModelViolations>(m_unifiedStorage.get(), this);
+    m_tableViolations = std::make_unique<TableModelViolations>(m_tableIntervals.get(), m_unifiedStorage.get(), this);
 
     initSerialManager();  // ← async call
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
@@ -159,7 +159,7 @@ void ApplicationContext::initConnections()
                 m_exportDispatcher->setActiveExporter(type);
                 m_pdfExportDispatcher->setActiveExporter(type);
             });
-    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetChanged,
+    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetIndexChanged,
             m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
 }

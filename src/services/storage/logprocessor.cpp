@@ -169,10 +169,10 @@ float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoin
 }
 
 
-int LogProcessor::calculateIntervalViolationTime(const QVector<Data::LogPoint>& data, double min, double max, int timeStep) const {
+int LogProcessor::calculateIntervalViolationTime(const QVector<TableIntervals::RangeTableEntry>& data, double min, double max, int timeStep) const {
     int minutes = 0;
     for(auto& point : data) {
-        if(point.tempCIn < min || point.tempCIn > max)
+        if(point.temperature > max || point.temperature < min)
             minutes += timeStep;
     }
     return minutes;

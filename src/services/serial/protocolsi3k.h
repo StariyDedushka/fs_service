@@ -1,3 +1,4 @@
+// protocols/si3k/protocolsi3k.h
 #ifndef PROTOCOLSI3K_H
 #define PROTOCOLSI3K_H
 
@@ -52,7 +53,6 @@ public:
     QByteArray buildReadPreStateCommand() const override;
     uint8_t parseDeviceState(const QByteArray& data) override;
 
-
     // Инспекции
     uint8_t getVerificationEepromStart() const override { return 0x00; }
     uint8_t getVerificationEepromLength() const override { return 1; }
@@ -85,7 +85,7 @@ public:
     int parseTimezone(const QByteArray &data) const override;
     QByteArray encodeTimezone(int timezone) const override;
 
-    // Control Range
+    // Control Range (контрольные интервалы для отслеживания нарушений)
     QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
     uint8_t getReadControlRangeCommand() const override { return getReadEepromCommand(); }
     uint8_t getControlRangeEepromStart() const override { return 0x24; }
@@ -98,13 +98,12 @@ public:
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }
 
-    // ==================== CONTROL FLAGS (заглушка) ====================
+    // Control Flags (заглушка)
     uint8_t getControlFlagsEeprom() const override;
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
 
-    // ==================== ТИП ПОДДЕРЖКИ ====================
     bool supportsControlFlags() const override;
     bool supportsControlRanges() const override;
 
@@ -125,11 +124,36 @@ public:
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;
 
+    // ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================
+    uint8_t getRangeTableTempStart() const override { return 0x24; }
+    uint8_t getRangeTableTimeStart() const override { return 0x32; }
+    uint8_t getRangeTableTypeAddr()  const override { return 0x3F; }
+    uint8_t getRangeTableCount()     const override { return 6; }
+
+    QByteArray buildReadRangeTableTempsCommand() const override;
+    QByteArray buildReadRangeTableTimesCommand() const override;
+    QByteArray buildReadRangeTableTypeCommand() const override;
+    QVector<TableIntervals::RangeTableEntry> parseRangeTable(const QByteArray &tempData,
+                                                             const QByteArray &timeData,
+                                                             uint8_t typeByte) const override;
+    QByteArray buildWriteRangeTableCommand(const QVector<TableIntervals::RangeTableEntry> &table) const override;
+
+    // ==================== СЧЁТЧИКИ НАРУШЕНИЙ ====================
+    uint8_t getViolationCountersEepromStart() const override { return 24; }
+    uint8_t getTotalTimeReadCommand()       const override { return 0x54; }
+
+    QByteArray buildReadViolationCountersCommand() const override;
+    QByteArray buildReadTotalTimeCommand() const override;
+    QVector<TableViolations::ViolationCounters> parseViolationCounters(const QByteArray &violationData,
+                                                                      const QByteArray &totalTimeData) const override;
+
 private:
     Data::LogPoint decodeRecord(quint8 b0, quint8 b1, int lower, int upper);
-    QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset, int measureInterval, int lower, int upper);
+    QVector<Data::LogPoint> decodeLogOffset(const QByteArray& raw, int byteOffset,
+                                            int measureInterval, int lower, int upper);
     int scoreRecords(const QVector<Data::LogPoint>& v);
-    QVector<Data::LogPoint> decodeWithAutoAlign(const QByteArray& raw, int measureInterval, int lower, int upper);
+    QVector<Data::LogPoint> decodeWithAutoAlign(const QByteArray& raw,
+                                                int measureInterval, int lower, int upper);
 };
 
 #endif // PROTOCOLSI3K_H

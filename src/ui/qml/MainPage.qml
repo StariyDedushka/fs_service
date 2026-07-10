@@ -30,28 +30,7 @@ Item {
         anchors.fill: parent
         color: "#f2f5f7"
 
-        // Сайдбар справа
-        // SideBar {
-        //     id: sidebar
-        //     anchors.right: parent.right
-        //     anchors.top: parent.top
-        //     anchors.bottom: parent.bottom
 
-        //     Item {
-        //         id: sidebarContents
-        //         opacity: parent.expanded ? 1 : 0
-        //         enabled: parent.expanded
-        //         Behavior on opacity {
-        //             NumberAnimation {
-        //                 duration: 120
-        //                 easing.type: "InOutQuad"
-        //             }
-        //         }
-        //         }
-        //     }
-
-
-        // Основная область контента (слева от сайдбара)
         Rectangle {
             id: mainContent
             anchors.fill: parent
@@ -97,13 +76,35 @@ Item {
                             "От +2°C до +25°C", "От +2°C до +30°C", "От +8°C до +15°C", "От +8°C до +25°C",
                             "От +15°C до +25°C", "Не ниже 2°C"]
                 onCurrentIndexChanged: {
-                    DeviceInfo.setPreset(currentIndex)
+                    tableIntervals.fillWithPresetValues(currentIndex)
                     console.log("Interval combobox's current index changed! New index: " + currentIndex)
                 }
 
             }
 
-            // Таблица 1
+            BouncyButton {
+                id: writeTableBtn
+
+                // скорее всего сведется в одну кнопку для записи
+                anchors.bottom: tableLeft.top
+                enabled: tableLeft.enabled
+                visible: enabled
+                anchors.horizontalCenter: tableLeft.horizontalCenter
+                width: tableLeft.width / 4; height: 40
+                text: qsTr("Записать")
+            }
+
+            BouncyButton {
+                id: readViolationsBtn
+                enabled: tableRight.enabled
+                visible: enabled
+                anchors.bottom: tableRight.top
+                anchors.horizontalCenter: tableRight.horizontalCenter
+                width: tableRight.width / 4; height: 40
+                text: qsTr("Прочитать")
+
+            }
+
             TableIntervals {
                 id: tableLeft
                 implicitWidth: 400; implicitHeight: 400
@@ -128,7 +129,7 @@ Item {
                 id: btnConnect
                 height: 60
                 width: 140
-                x: parent.width / 2
+                anchors.horizontalCenter: parent.horizontalCenter
                 y: parent.height - 30 - height
                 property int btnState: 0
 
