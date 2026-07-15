@@ -37,6 +37,7 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
 
     initSerialManager();  // ← async call
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
+    m_si3kTableHandler = std::make_unique<Si3kRangeTableHandler>(m_serialManager.get());
     // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
 
     if (!m_daemonMode)
@@ -162,6 +163,11 @@ void ApplicationContext::initConnections()
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetIndexChanged,
             m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
+    connect(m_si3kTableHandler.get(), &Si3kRangeTableHandler::rangeTableReadFinished,
+            m_unifiedStorage.get(), &UnifiedInfoStorage::setPreset);
+    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetDataChanged,
+            m_tableIntervals.get(), &TableModelIntervals::fillFromDeviceData);
+
 }
 
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context)
@@ -184,6 +190,7 @@ void ApplicationContext::initializeQmlTypes()
     // Singletons for QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher.get());
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "Si3kTableManager", m_si3kTableHandler.get());
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "TableExportDispatcher", m_exportDispatcher.get());
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "PdfExportDispatcher", m_pdfExportDispatcher.get());
@@ -194,6 +201,13 @@ void ApplicationContext::initializeQmlTypes()
         1, 0,                        // major and minor versions
         "Sensors",                   // name in QML (what is written before the dot)
         "Cannot create Sensors namespace"
+        );
+    qmlRegisterUncreatableMetaObject(
+        Device::staticMetaObject,   // namespace meta-object
+        "fs_service.DeviceStates",        // URI to import in QML
+        1, 0,                        // major and minor versions
+        "DeviceStates",                   // name in QML (what is written before the dot)
+        "Cannot create DeviceStates namespace"
         );
 
     // Interfaces (non-creatable)

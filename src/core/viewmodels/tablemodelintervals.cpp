@@ -403,6 +403,10 @@ void TableModelIntervals::fillWithPresetValues(int range) {
     endResetModel();
 }
 
-void TableModelIntervals::fillFromDeviceData() {
-    return;
+void TableModelIntervals::fillFromDeviceData(const QVector<TableIntervals::RangeTableEntry>& data) {
+    beginResetModel();
+    m_data.clear();
+    m_data = data;
+    m_visualData = toVisualData(data);
+    endResetModel();
 }

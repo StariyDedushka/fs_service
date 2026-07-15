@@ -14,6 +14,7 @@ public:
 
     // AbstractSerialProtocol interface
     QByteArray buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const override;
+    bool parseForError(const QByteArray& data) const override;
 
     // Handshake
     uint8_t getHandshakeCommand() const override { return 0x15; }

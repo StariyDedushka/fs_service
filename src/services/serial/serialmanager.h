@@ -18,13 +18,15 @@ class SerialManager : public QObject
     Q_OBJECT
 
 public:
-    explicit SerialManager(UnifiedInfoStorage *storage, QObject *parent = nullptr);
+    explicit SerialManager(/*Si3kRangeTableHandler *handler,*/ UnifiedInfoStorage *storage, QObject *parent = nullptr);
     ~SerialManager() override;
 
     void setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol);
     AbstractSerialProtocol* protocol() const { return m_protocol.get(); }
     QString type() const;
     uint8_t portNumber() const;
+    void clear() { m_serialPort->clear(); }
+    void flush() { m_serialPort->flush(); }
 
     void initComPort();
     bool autoSearchComPorts();
@@ -97,6 +99,8 @@ private:
     void delay(int milliseconds);
 
     QSerialPort *m_serialPort = nullptr;
+
+    // Si3kRangeTableHandler *m_si3kHandler = nullptr;
     std::unique_ptr<AbstractSerialProtocol> m_protocol;
     UnifiedInfoStorage *m_storage = nullptr;
     QTimer *m_pollTimer = nullptr;

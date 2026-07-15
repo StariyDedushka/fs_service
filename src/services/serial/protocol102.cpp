@@ -30,6 +30,10 @@ bool Protocol102::isValidHandshakeResponse(const QByteArray &response) const
             static_cast<uint8_t>(response[2]) == 2);
 }
 
+bool Protocol102::parseForError(const QByteArray& response) const {
+    return false;
+}
+
 QString Protocol102::parseDeviceType(const QByteArray &response) const
 {
     Q_UNUSED(response)

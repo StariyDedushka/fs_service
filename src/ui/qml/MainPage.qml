@@ -3,6 +3,7 @@ import QtQuick.Controls
 import fs_service.Services 1.0
 import fs_service.Storage 1.0
 import fs_service.Sensors
+import fs_service.DeviceStates
 import QtMultimedia
 
 Item {
@@ -23,13 +24,17 @@ Item {
         function onDeviceFound(id) {
             connected = true;
         }
+        function onDisconnected() {
+            connected = false;
+            dataReceived = false;
+        }
     }
 
 
     Rectangle {
+        id: contentRect
         anchors.fill: parent
         color: "#f2f5f7"
-
 
         Rectangle {
             id: mainContent
@@ -37,6 +42,84 @@ Item {
             anchors.margins: 10
             color: "#f2f5f7"
             radius: 10
+
+            DisplayField {
+                id: deviceNameIndicator
+                labelText: qsTr("Устройство")
+                implicitWidth: 100; implicitHeight: 40
+                labelWidth: 90
+                rectBorderColor: "#cccccc"
+                rectColor: "#ffffff"
+                rectRadius: 15
+                contentsText: {
+                    var device = root.device
+                    if(device === "si3k")
+                        return qsTr("СИ-3К")
+                    else if(device === "102")
+                        return qsTr("102")
+                    else if(device === "212")
+                        return qsTr("212")
+                    else return " "
+                    }
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.rightMargin: width + 10
+                anchors.topMargin: 30
+            }
+
+            Column {
+                anchors.top: deviceNameIndicator.bottom
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                anchors.topMargin: 30
+                Text {
+                    text: qsTr("Состояние")
+                    width: 70
+                }
+
+                Rectangle {
+                    id: deviceStatusIndicator
+                    implicitWidth: 180; implicitHeight: 40
+                    color: "#ffffff"
+                    radius: 15
+                Text {
+                    anchors.centerIn: parent
+                    font.pointSize: 14
+                    verticalAlignment: Text.AlignVCenter
+                    text: {
+
+                    var state = DeviceInfo.deviceState
+                        switch(state) {
+                        case DeviceStates.Sleeping:
+                            return qsTr("Сон")
+                        case DeviceStates.WaitingForCalibration:
+                            return qsTr("Ожидание настройки")
+                        case DeviceStates.WaitingForMeasurement:
+                            return qsTr("Ожидание измерения")
+                        case DeviceStates.Measurement:
+                            return qsTr("Измерение")
+                        case DeviceStates.Indication:
+                            return qsTr("Индикация")
+                        case DeviceStates.Setup:
+                            return qsTr("Настройка")
+                        case DeviceStates.Info:
+                            return qsTr("Информация")
+                        case DeviceStates.Pause:
+                            return qsTr("Пауза")
+                        case DeviceStates.AdjustTemp:
+                            return qsTr("Настройка температур")
+                        case DeviceStates.Confirmation:
+                            return qsTr("Подтверждение")
+                        case DeviceStates.Connection:
+                            return qsTr("Подключено")
+                        default:
+                            return qsTr("Нет устройства")
+                        }
+                    }
+                }
+
+                }
+            }
 
             Rectangle {
                 id: screenOutline
@@ -83,25 +166,32 @@ Item {
             }
 
             BouncyButton {
-                id: writeTableBtn
+                id: readTableBtn
 
                 // скорее всего сведется в одну кнопку для записи
-                anchors.bottom: tableLeft.top
+                anchors.top: tableLeft.bottom
+                anchors.margins: 20
                 enabled: tableLeft.enabled
                 visible: enabled
                 anchors.horizontalCenter: tableLeft.horizontalCenter
                 width: tableLeft.width / 4; height: 40
-                text: qsTr("Записать")
+                text: qsTr("Прочитать")
+                onClicked: {
+                    Si3kTableManager.readRangeTable()
+                }
             }
 
             BouncyButton {
                 id: readViolationsBtn
                 enabled: tableRight.enabled
                 visible: enabled
-                anchors.bottom: tableRight.top
-                anchors.horizontalCenter: tableRight.horizontalCenter
+                anchors.top: tableRight.bottom
+                anchors.margins: 20
                 width: tableRight.width / 4; height: 40
                 text: qsTr("Прочитать")
+                onClicked: {
+                    Si3kTableManager.readViolationCounters()
+                }
 
             }
 
@@ -138,11 +228,11 @@ Item {
                     case 0: // Ready to connect
                         return qsTr("Подключиться")
                     case 1: // Connecting
-                        return ""
+                        return " "
                     case 2:	// ReadyToDownload
                         return qsTr("Загрузить")
                     case 3:	// Downloading
-                        return ""
+                        return " "
                     case 4:	// Downloaded
                         return qsTr("Отключиться")
                     default:
@@ -238,9 +328,9 @@ Item {
                     id: relocateTimer
                     interval: 300
                     onTriggered: {
-            loadingPopup.y = 0
-            stop()
-            loadingPopup.close()
+                        loadingPopup.y = 0
+                        stop()
+                        loadingPopup.close()
                     }
                 }
 

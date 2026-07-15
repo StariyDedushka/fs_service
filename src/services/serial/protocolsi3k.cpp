@@ -30,6 +30,10 @@ bool ProtocolSi3k::isValidHandshakeResponse(const QByteArray &response) const
             static_cast<uint8_t>(response[1]) == 3);
 }
 
+bool ProtocolSi3k::parseForError(const QByteArray& response) const {
+    return response == 0xFC;
+}
+
 QString ProtocolSi3k::parseDeviceType(const QByteArray &response) const
 {
     Q_UNUSED(response)

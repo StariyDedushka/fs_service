@@ -213,6 +213,7 @@ signals:
     void deviceStateChanged();
     void devicePrevStateChanged();
     void presetIndexChanged(int index);
+    void presetDataChanged(const QVector<TableIntervals::RangeTableEntry>& data);
 
 private:
     void updateFilteredLogs();
@@ -251,8 +252,8 @@ private:
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
     int m_currentPresetIndex = 0;
     QVector<TableIntervals::RangeTableEntry> m_currentPreset;
-    Device::DeviceState m_deviceState = Device::Sleeping;
-    Device::DeviceState m_devicePrevState = Device::Sleeping;
+    Device::DeviceState m_deviceState = Device::NOP;
+    Device::DeviceState m_devicePrevState = Device::NOP;
 
     uint8_t m_volumeLevel = 0;
     uint8_t m_rangeValue = 0;

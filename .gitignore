@@ -13,3 +13,4 @@ FS_service*
 *.png
 squashfs*
 linuxdeploy*
+*.zip

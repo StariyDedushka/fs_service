@@ -78,7 +78,9 @@ Window {
 
             MainPage {
                 id: mainPage
-                onDataReceivedChanged: stack.currentIndex = 1
+                onDataReceivedChanged: dataReceived === true ?
+                                           stack.currentIndex = 1 :
+                                           stack.currentIndex = 0
             }
             ChartsPage { id: chartsPage }
             // ReportsPage { id: reportsPage }

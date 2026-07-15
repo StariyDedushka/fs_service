@@ -23,6 +23,7 @@
 #include "sdreader.h"
 #include "viewmodels/tablemodelintervals.h"
 #include "viewmodels/tablemodelviolations.h"
+#include "si3ktablehandler.h"
 
 class Logger;
 class TableModelIntervals;
@@ -100,6 +101,7 @@ private:
     std::unique_ptr<SerialProtocolDispatcher> m_serialDispatcher;
     std::unique_ptr<ExportDispatcher> m_exportDispatcher;
     std::unique_ptr<PdfExporterDispatcher> m_pdfExportDispatcher;
+    std::unique_ptr<Si3kRangeTableHandler> m_si3kTableHandler;
 
     // Экспортёры
     std::unique_ptr<ExportTable102> m_exportTable102;

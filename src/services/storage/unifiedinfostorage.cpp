@@ -468,6 +468,8 @@ void UnifiedInfoStorage::setPresetIndex(int index) {
 
 void UnifiedInfoStorage::setPreset(const QVector<TableIntervals::RangeTableEntry>& preset) {
     m_currentPreset = preset;
+    Logger::logInfo("Set new preset in storage");
+    emit presetDataChanged(preset);
 }
 
 void UnifiedInfoStorage::setLocation(const QString& place)
@@ -493,11 +495,98 @@ void UnifiedInfoStorage::setTimezone(int shift)
 
 
 void UnifiedInfoStorage::setDeviceState(Device::DeviceState state) {
+    QString stateStr;
+    switch(state) {
+    case Device::NOP:
+        stateStr = tr("NOP");
+        break;
+    case Device::WaitingForCalibration:
+        stateStr = tr("Waiting for calibration");
+        break;
+    case Device::Sleeping:
+        stateStr = tr("Sleeping");
+        break;
+    case Device::WaitingForMeasurement:
+        stateStr = tr("Waiting for measurement");
+        break;
+    case Device::Measurement:
+        stateStr = tr("Measurement");
+        break;
+    case Device::Indication:
+        stateStr = tr("Indication");
+        break;
+    case Device::Setup:
+        stateStr = tr("Setup");
+        break;
+    case Device::Info:
+        stateStr = tr("Info");
+        break;
+    case Device::Pause:
+        stateStr = tr("Pause");
+        break;
+    case Device::AdjustTemp:
+        stateStr = tr("Adjust temperature");
+        break;
+    case Device::Confirmation:
+        stateStr = tr("Confirmation");
+        break;
+    case Device::Connection:
+        stateStr = tr("Connection");
+        break;
+    default:
+        stateStr = tr("Unknown state");
+        break;
+    }
+    Logger::logInfo("Current device state changed: " + stateStr);
+
     m_deviceState = state;
     emit deviceStateChanged();
 }
 
 void UnifiedInfoStorage::setDevicePrevState(Device::DeviceState prestate) {
+    QString stateStr;
+    switch(prestate) {
+    case Device::NOP:
+        stateStr = tr("NOP");
+        break;
+    case Device::WaitingForCalibration:
+        stateStr = tr("Waiting for calibration");
+        break;
+    case Device::Sleeping:
+        stateStr = tr("Sleeping");
+        break;
+    case Device::WaitingForMeasurement:
+        stateStr = tr("Waiting for measurement");
+        break;
+    case Device::Measurement:
+        stateStr = tr("Measurement");
+        break;
+    case Device::Indication:
+        stateStr = tr("Indication");
+        break;
+    case Device::Setup:
+        stateStr = tr("Setup");
+        break;
+    case Device::Info:
+        stateStr = tr("Info");
+        break;
+    case Device::Pause:
+        stateStr = tr("Pause");
+        break;
+    case Device::AdjustTemp:
+        stateStr = tr("Adjust temperature");
+        break;
+    case Device::Confirmation:
+        stateStr = tr("Confirmation");
+        break;
+    case Device::Connection:
+        stateStr = tr("Connection");
+        break;
+    default:
+        stateStr = tr("Unknown state");
+        break;
+    }
+    Logger::logInfo("Dvice prestate changed: " + stateStr);
     m_devicePrevState = prestate;
     emit devicePrevStateChanged();
 }

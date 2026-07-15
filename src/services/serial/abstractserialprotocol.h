@@ -19,6 +19,7 @@ public:
 
     // Базовые команды
     virtual QByteArray buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const = 0;
+    virtual bool parseForError(const QByteArray& data) const = 0;
 
     // Handshake
     virtual uint8_t getHandshakeCommand() const = 0;

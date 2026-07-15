@@ -10,18 +10,19 @@ Si3kRangeTableHandler::Si3kRangeTableHandler(SerialManager *manager, QObject *pa
 void Si3kRangeTableHandler::readRangeTable()
 {
     auto *proto = dynamic_cast<ProtocolSi3k*>(m_manager->protocol());
-    if (!proto) {
-        Logger::logInfo("Range table not supported by current protocol");
-        return;
-    }
+    if (!proto) return;
 
+    // Читаем температуры (12 команд)
     QByteArray tempCmds = proto->buildReadRangeTableTempsCommand();
-    QByteArray timeCmds = proto->buildReadRangeTableTimesCommand();
-    QByteArray typeCmd  = proto->buildReadRangeTableTypeCommand();
+    QByteArray tempData = m_manager->requestData(tempCmds, 80, 500);
 
-    QByteArray tempData = m_manager->requestData(tempCmds, 80, 6000);
-    QByteArray timeData = m_manager->requestData(timeCmds, 80, 6000);
-    QByteArray typeResp = m_manager->requestData(typeCmd, 100, 2000);
+    // Читаем допустимые времена (12 команд)
+    QByteArray timeCmds = proto->buildReadRangeTableTimesCommand();
+    QByteArray timeData = m_manager->requestData(timeCmds, 80, 500);
+
+    // Читаем тип накопления (1 команда) — отдельно
+    QByteArray typeCmd = proto->buildReadRangeTableTypeCommand();
+    QByteArray typeResp = m_manager->requestData(typeCmd, 100, 450);
 
     if (tempData.size() < 12 || timeData.size() < 12 || typeResp.isEmpty()) {
         Logger::logError("Failed to read range table data");
@@ -30,8 +31,6 @@ void Si3kRangeTableHandler::readRangeTable()
 
     uint8_t typeByte = static_cast<uint8_t>(typeResp[0]);
     auto table = proto->parseRangeTable(tempData, timeData, typeByte);
-
-    Logger::logInfo(QString("Range table read: %1 entries").arg(table.size()));
     emit rangeTableReadFinished(table);
 }
 

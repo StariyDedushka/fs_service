@@ -18,6 +18,9 @@ SerialProtocolDispatcher::SerialProtocolDispatcher(SerialManager *manager,
     connect(m_manager, &SerialManager::connected,
             this, &SerialProtocolDispatcher::onConnected,
             Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::disconnected,
+            this, &SerialProtocolDispatcher::onDisconnected,
+            Qt::QueuedConnection);
     connect(m_manager, &SerialManager::failedToConnect,
             this, &SerialProtocolDispatcher::onFailedToConnect,
             Qt::QueuedConnection);
@@ -132,12 +135,22 @@ void SerialProtocolDispatcher::onConnected()
     emit connected();
 }
 
+void SerialProtocolDispatcher::onDisconnected()
+{
+    emit disconnected();
+    m_storage->setDeviceState(Device::NOP);
+    m_storage->setModelDevice(" ");
+}
+
 void SerialProtocolDispatcher::onFailedToConnect()
 {
     if (m_isSearching)
         searchNextProtocol();
-    else
+    else {
         emit failedToConnect();
+        m_storage->setDeviceState(Device::NOP);
+        m_storage->setModelDevice(" ");
+    }
 }
 
 void SerialProtocolDispatcher::connectManagerSignals()

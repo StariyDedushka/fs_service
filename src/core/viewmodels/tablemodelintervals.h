@@ -102,7 +102,7 @@ public:
 
 public slots:
     void fillWithPresetValues(int temperature);
-    void fillFromDeviceData();
+    void fillFromDeviceData(const QVector<TableIntervals::RangeTableEntry>& data);
 
 signals:
     /**

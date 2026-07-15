@@ -22,9 +22,10 @@ void SerialManager::setupPollTimer(const QString& name)
 {
     Q_UNUSED(name)
     m_pollTimer = new QTimer();
-    m_pollTimer->setInterval(15 * 1000);
+    m_pollTimer->setInterval(10 * 1000); // 10 seconds
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
+    connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDeviceState);
     connect(this, &SerialManager::deviceDisconnected, this, &SerialManager::stopPollTimer);
     m_pollTimer->start();
 }
@@ -140,6 +141,7 @@ void SerialManager::closeSerialPort()
         m_serialPort->clear(QSerialPort::AllDirections);
         m_serialPort->close();
         emit deviceDisconnected(m_protocol ? m_protocol->type() : QString());
+        emit disconnected();
     }
 }
 
@@ -166,7 +168,7 @@ bool SerialManager::identifyDevice()
     return false;
 }
 
-QByteArray SerialManager::requestData(const QByteArray &command,
+QByteArray SerialManager::requestData(const QByteArray &commands,
                                       int interPacketTimeoutMs,
                                       int globalTimeoutMs)
 {
@@ -175,36 +177,41 @@ QByteArray SerialManager::requestData(const QByteArray &command,
         return {};
     }
 
+    QByteArray result;
+    QList<QByteArray> commandList = splitCommands(commands);
     m_serialPort->clear(QSerialPort::Input);
 
-    qint64 written = m_serialPort->write(command);
-    if (written != command.size()) {
-        Logger::logWarning(QString("Write failed: wrote %1 of %2 bytes")
-                               .arg(written).arg(command.size()));
-    }
+    for (int i = 0; i < commandList.size(); ++i) {
 
-    if (!m_serialPort->waitForBytesWritten(500)) {
-        Logger::logWarning("Bytes written timeout");
-    }
+        qint64 written = m_serialPort->write(commandList[i]);
+        if (written != commandList[i].size()) {
+            Logger::logWarning(QString("Write failed: wrote %1 of %2 bytes")
+                                   .arg(written).arg(commandList[i].size()));
+        }
 
-    QThread::msleep(40);
+        if (!m_serialPort->waitForBytesWritten(500)) {
+            Logger::logWarning("Bytes written timeout");
+        }
 
-    QByteArray result;
-    QDeadlineTimer deadline(globalTimeoutMs);
+        QThread::msleep(40);
 
-    if (!m_serialPort->waitForReadyRead(globalTimeoutMs)) {
-        Logger::logWarning("No response received");
-        return {};
-    }
+        QDeadlineTimer deadline(globalTimeoutMs);
 
-    while (!deadline.hasExpired()) {
-        result.append(m_serialPort->readAll());
+        if (!m_serialPort->waitForReadyRead(globalTimeoutMs)) {
+            Logger::logWarning("No response received");
+            continue;
+        }
 
-        if (!m_serialPort->waitForReadyRead(interPacketTimeoutMs)) {
-            break;
+        while (!deadline.hasExpired()) {
+            QByteArray response = m_serialPort->readAll();
+            if(m_protocol->parseForError(response))
+                Logger::logWarning("Received an error response");
+            result.append(m_serialPort->readAll());
+            if (!m_serialPort->waitForReadyRead(interPacketTimeoutMs)) {
+                break;
+            }
         }
     }
-
     return result;
 }
 
@@ -614,7 +621,7 @@ void SerialManager::readLogs()
     setHighBaudRate();
 
     timer.start();
-    QByteArray response = requestData(m_protocol->buildReadLogsCommand(), 100, 20000);
+    QByteArray response = requestData(m_protocol->buildReadLogsCommand(), 100, 10000);
 
     if (response.isEmpty()) {
         Logger::logWarning("Received empty log data");
@@ -664,6 +671,7 @@ void SerialManager::readDeviceState()
     Device::DeviceState state = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(data_state));
     m_storage->setDeviceState(state);
     m_storage->setDevicePrevState(prestate);
+
 }
 
 void SerialManager::resetSpeed()
@@ -728,6 +736,7 @@ void SerialManager::updateAllData()
 {
     if (!m_serialPort || !m_serialPort->isOpen()) return;
 
+    readDeviceState();
     emit readingStarted();
     readTimezone();
     readDateTimeFromDevice();
@@ -739,6 +748,7 @@ void SerialManager::updateAllData()
     readVerificationDate();
     readTempHumid();
     readLogs();
+    readDeviceState();
 
     emit readingFinished();
 }

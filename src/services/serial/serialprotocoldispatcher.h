@@ -78,6 +78,7 @@ signals:
     void deviceFound(const QString &type);
     void failedToConnect();
     void connected();
+    void disconnected();
 
     // Прокси-сигналы от менеджера
     void readingStarted();
@@ -97,6 +98,7 @@ signals:
 private slots:
     void onDeviceFound(const QString &deviceType);
     void onConnected();
+    void onDisconnected();
     void onFailedToConnect();
 
 private:

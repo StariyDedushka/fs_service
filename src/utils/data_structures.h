@@ -77,8 +77,19 @@ namespace Device {
 Q_NAMESPACE
 QML_ELEMENT
     enum DeviceState {
-        WaitingForStart = 1,
-        Sleeping = 3
+        NOP = 0,
+        WaitingForCalibration = 1,
+        Sleeping = 3,
+        WaitingForMeasurement = 4,
+        Measurement = 5,
+        Indication = 6,
+        Setup = 9,
+        Info = 10,
+        Pause = 11,
+        AdjustTemp = 12,
+        Confirmation = 14,
+        Connection = 15
+
 };
 Q_ENUM_NS(DeviceState)
 }

@@ -8,16 +8,14 @@ Item {
     property alias rectBorderColor: contentsArea.border.color
     property alias rectColor: contentsArea.color
     property alias rectRadius: contentsArea.radius
-    anchors.margins: 20
     Row {
         spacing: 15
         id: layout
         Text {
             id: label
-            height: contentsArea.height
             width: 120
             font.pixelSize: 16
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: contentsArea.verticalCenter
             text: "placeholder"
         }
         Rectangle {
