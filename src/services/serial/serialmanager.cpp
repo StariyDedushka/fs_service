@@ -8,7 +8,8 @@ SerialManager::SerialManager(UnifiedInfoStorage *storage, QObject *parent)
     , m_serialPort(nullptr)
     , m_storage(storage)
 {
-    connect(this, &SerialManager::deviceFound, this, &SerialManager::setupPollTimer);
+    connect(this, &SerialManager::connected, this, &SerialManager::setupPollTimer);
+    initComPort();
 }
 
 SerialManager::~SerialManager()
@@ -18,14 +19,14 @@ SerialManager::~SerialManager()
     delete m_pollTimer;
 }
 
-void SerialManager::setupPollTimer(const QString& name)
+void SerialManager::setupPollTimer()
 {
-    Q_UNUSED(name)
     m_pollTimer = new QTimer();
-    m_pollTimer->setInterval(10 * 1000); // 10 seconds
+    m_pollTimer->setInterval(3 * 1000); // 3 seconds
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
-    connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDeviceState);
+    connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::pollPorts);
+
     connect(this, &SerialManager::deviceDisconnected, this, &SerialManager::stopPollTimer);
     m_pollTimer->start();
 }
@@ -76,6 +77,15 @@ uint8_t SerialManager::portNumber() const
     return numberPort.toUInt();
 }
 
+
+bool SerialManager::pollPorts() {
+    if(m_serialPort->isOpen()) {
+        readDeviceState();
+        return true;
+    }
+    return false;
+}
+
 void SerialManager::initComPort()
 {
     if (thread() != QThread::currentThread()) {
@@ -121,6 +131,7 @@ bool SerialManager::autoSearchComPorts()
         }
     }
     emit failedToConnect();
+    Logger::logError("autoSearchComPorts found no devices");
     return false;
 }
 
@@ -159,7 +170,7 @@ bool SerialManager::identifyDevice()
         Logger::logInfo(QString("Device identified: %1").arg(deviceType));
 
         Device::DeviceState deviceState = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(stateRaw));
-        m_storage->setDeviceState(deviceState);
+        m_storage->setDeviceState(deviceState, m_storage->getDeviceState());
         Logger::logInfo(QString("Device state: %1").arg(deviceState));
         return true;
     }
@@ -179,9 +190,9 @@ QByteArray SerialManager::requestData(const QByteArray &commands,
 
     QByteArray result;
     QList<QByteArray> commandList = splitCommands(commands);
-    m_serialPort->clear(QSerialPort::Input);
 
     for (int i = 0; i < commandList.size(); ++i) {
+        m_serialPort->clear(QSerialPort::Input);
 
         qint64 written = m_serialPort->write(commandList[i]);
         if (written != commandList[i].size()) {
@@ -194,11 +205,12 @@ QByteArray SerialManager::requestData(const QByteArray &commands,
         }
 
         QThread::msleep(40);
-
         QDeadlineTimer deadline(globalTimeoutMs);
 
         if (!m_serialPort->waitForReadyRead(globalTimeoutMs)) {
             Logger::logWarning("No response received");
+            Logger::logWarning(QString("Port error: %1").arg(m_serialPort->errorString()));
+            m_serialPort->clear(QSerialPort::Input);
             continue;
         }
 
@@ -206,7 +218,7 @@ QByteArray SerialManager::requestData(const QByteArray &commands,
             QByteArray response = m_serialPort->readAll();
             if(m_protocol->parseForError(response))
                 Logger::logWarning("Received an error response");
-            result.append(m_serialPort->readAll());
+            result.append(response);
             if (!m_serialPort->waitForReadyRead(interPacketTimeoutMs)) {
                 break;
             }
@@ -249,7 +261,46 @@ void SerialManager::handleReadyRead()
 
 void SerialManager::handlePortError(QSerialPort::SerialPortError error)
 {
-    Q_UNUSED(error)
+    // QString errorStr;
+    // switch(error) {
+    // case QSerialPort::NoError:
+    //     errorStr = "Нет ошибки";
+    //     break;
+    // case QSerialPort::DeviceNotFoundError:
+    //     errorStr = "Устройство не найдено";
+    //     break;
+    // case QSerialPort::PermissionError:
+    //     errorStr = "Ошибка доступа (нет прав)";
+    //     break;
+    // case QSerialPort::OpenError:
+    //     errorStr = "Ошибка открытия порта (уже открыт?)";
+    //     break;
+    // case QSerialPort::NotOpenError:
+    //     errorStr = "Порт не открыт";
+    //     break;
+    // case QSerialPort::WriteError:
+    //     errorStr = "Ошибка записи";
+    //     break;
+    // case QSerialPort::ReadError:
+    //     errorStr = "Ошибка чтения";
+    //     break;
+    // case QSerialPort::ResourceError:
+    //     errorStr = "Ошибка ресурса (устройство отключено)";
+    //     break;
+    // case QSerialPort::UnsupportedOperationError:
+    //     errorStr = "Операция не поддерживается";
+    //     break;
+    // case QSerialPort::UnknownError:
+    //     errorStr = "Неизвестная ошибка";
+    //     break;
+    // case QSerialPort::TimeoutError:
+    //     errorStr = "Таймаут операции";
+    //     break;
+    // default:
+    //     errorStr = "Неизвестный код ошибки";
+    //     break;
+    // }
+    // Logger::logError(errorStr);
 }
 
 void SerialManager::writeDateTime()
@@ -317,7 +368,7 @@ void SerialManager::writeAllSettings()
     writeControlRange();
     writeMeasureInterval();
     writeStartDelay();
-    writeVerificationDate();
+    writeInspectionDate();
 }
 
 void SerialManager::readControlFlags()
@@ -437,53 +488,53 @@ void SerialManager::readTimezone()
     }
 }
 
-void SerialManager::readVerificationDate()
+void SerialManager::readInspectionDate()
 {
     if (!m_protocol) return;
 
-    QByteArray sizeCmd = m_protocol->buildReadVerificationSizeCommand();
+    QByteArray sizeCmd = m_protocol->buildReadInspectionSizeCommand();
     QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
 
-    int size = m_protocol->parseVerificationSize(sizeResponse);
+    int size = m_protocol->parseInspectionSize(sizeResponse);
     if (size <= 0) {
-        Logger::logInfo("No verifications data available");
-        emit verificationDateReadFinished();
+        Logger::logInfo("No Inspections data available");
+        emit inspectionDatesReadFinished();
         return;
     }
 
-    Logger::logInfo(QString("Verifications count: %1").arg(size));
+    Logger::logInfo(QString("Inspections count: %1").arg(size));
 
-    QByteArray cmd = m_protocol->buildReadVerificationCommand();
+    QByteArray cmd = m_protocol->buildReadInspectionCommand();
     QByteArray response = requestData(cmd, 100, 3000);
 
     if (response.isEmpty()) {
-        Logger::logError("Received verification data is empty");
+        Logger::logError("Received Inspection data is empty");
         return;
     }
 
-    QDate verificationDate = m_protocol->parseVerificationDate(response);
+    auto inspections = m_protocol->parseInspectionDateTime(response, m_storage->getLogsStartTime());
 
-    if(verificationDate.isNull() || !verificationDate.isValid()) {
-        Logger::logError("Received verification data is not valid");
-        return;
+    for (const auto &[startSecs, endSecs] : inspections) {
+        m_storage->addInspectionDateTime(startSecs, endSecs);
+        Logger::logInfo(QString("Inspection: %1 - %2")
+                            .arg(QDateTime::fromSecsSinceEpoch(startSecs).toString("dd.MM.yyyy hh:mm"))
+                            .arg(QDateTime::fromSecsSinceEpoch(endSecs).toString("dd.MM.yyyy hh:mm")));
     }
 
-    Logger::logInfo("Parsed verification date: " + verificationDate.toString("dd.MM.yyyy"));
-    m_storage->setVerificationDate(verificationDate);
-    emit verificationDateReadFinished();
+    emit inspectionDatesReadFinished();
 }
 
-void SerialManager::writeVerificationDate()
+void SerialManager::writeInspectionDate()
 {
-    if (!m_protocol) return;
+    // if (!m_protocol) return;
 
-    QDate verificationDate = m_storage->getVerificationDate();
+    // auto InspectionDate = m_storage->getInspectionDateTimes();
 
-    for(uint8_t i = 0; i < m_protocol->getVerificationEepromLength(); ++i){
-        sendCommands(m_protocol->buildWriteVerificationCommand(i));
-    }
-    m_storage->setVerificationDate(verificationDate);
-    Logger::logWarning("Set new verification date from storage");
+    // for(uint8_t i = 0; i < m_protocol->getInspectionEepromLength(); ++i){
+    //     sendCommands(m_protocol->buildWriteInspectionCommand(i));
+    // }
+    // // m_storage->addInspectionDateTime(InspectionDate.first());
+    // Logger::logWarning("Set new Inspection date from storage");
 }
 
 void SerialManager::readMeasureInterval()
@@ -642,7 +693,18 @@ void SerialManager::readLogs()
     dumpLogsRaw(response);
 
     QVector<Data::LogPoint> logs = m_protocol->parseLogs(response, m_storage->getMeasureInterval());
+    int measureInterval = m_storage->getMeasureInterval();
 
+    for (int i = 1; i < logs.size(); i++) {
+        qint64 gap = logs[i].timestamp - logs[i-1].timestamp;
+        qint64 expectedGap = measureInterval * 60 * logs[i-1].amount;
+
+        if (gap > expectedGap + measureInterval * 60) {
+            Logger::logInfo(QString("Inspection found: gap=%1 sec, expected=%2 sec")
+                                .arg(gap).arg(expectedGap));
+            logs[i].isInspectionPoint = true;
+        }
+    }
     Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
 
     qint64 elapsed = timer.elapsed();
@@ -667,10 +729,9 @@ void SerialManager::readDeviceState()
     QByteArray data_state = requestData(m_protocol->buildReadStateCommand());
     QByteArray data_prestate = requestData(m_protocol->buildReadPreStateCommand());
 
-    Device::DeviceState prestate = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(data_prestate));
+    Device::DeviceState prestate = static_cast<Device::DeviceState>(m_protocol->parseDevicePrevState(data_prestate));
     Device::DeviceState state = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(data_state));
-    m_storage->setDeviceState(state);
-    m_storage->setDevicePrevState(prestate);
+    m_storage->setDeviceState(state, prestate);
 
 }
 
@@ -745,7 +806,7 @@ void SerialManager::updateAllData()
     readControlRange();
     readSerialNumber();
     readFirmwareVersion();
-    readVerificationDate();
+    readInspectionDate();
     readTempHumid();
     readLogs();
     readDeviceState();

@@ -23,6 +23,9 @@ public slots:
     void createPdf() override;
     QString createHeader() override;
 
+    void setInspectionsIncluded(bool included) override { return; }
+    void setTableIncluded(bool included) override { return; }
+
 
 signals:
     void pdfCreated();

@@ -147,34 +147,38 @@ uint32_t Protocol102::parseLogSize(const QByteArray &data) const
     return 0;
 }
 
-QByteArray Protocol102::buildReadVerificationCommand() const
+QByteArray Protocol102::buildReadInspectionCommand() const
 {
-    return buildCommand(getReadVerificationCommand(), 0, 0);
+    return buildCommand(getReadInspectionCommand(), 0, 0);
 }
 
-QByteArray Protocol102::buildWriteVerificationCommand(uint8_t shift) const
+QByteArray Protocol102::buildWriteInspectionCommand(uint8_t shift) const
 {
-    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
+    return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QDate Protocol102::parseVerificationDate(const QByteArray& data)
+QVector<std::pair<long, long>> Protocol102::parseInspectionDateTime(const QByteArray& data, long startTime)
 {
-    QString year = QString::number(bcdToByte(data[28]))
-    + QString::number(bcdToByte(data[29]));
-    QString month = QString::number(bcdToByte(data[30]));
-    QString day = QString::number(bcdToByte(data[31]));
-    QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
-    if(!verificationDate.isValid() || verificationDate.isNull())
-        return QDate();
-    return verificationDate;
+    // QString year = QString::number(bcdToByte(data[28]))
+    // + QString::number(bcdToByte(data[29]));
+    // QString month = QString::number(bcdToByte(data[30]));
+    // QString day = QString::number(bcdToByte(data[31]));
+    // QDate date(year.toUInt(), month.toUInt(), day.toUInt());
+    // QTime time(0, 0, 0);
+    // QDateTime inspectionDate(date, time);
+    // if(!inspectionDate.isValid() || inspectionDate.isNull())
+    //     return {};
+    // // long startTime = QDateTime::toSecsSinceEpoch(inspectionDate);
+    // return {startTime, startTime};
+    return {};
 }
 
-QByteArray Protocol102::buildReadVerificationSizeCommand() const
+QByteArray Protocol102::buildReadInspectionSizeCommand() const
 {
-    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
+    return buildCommand(getReadInspectionSizeCommand(), 0, 0);
 }
 
-int Protocol102::parseVerificationSize(const QByteArray &data) const
+int Protocol102::parseInspectionSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
@@ -477,6 +481,12 @@ QByteArray Protocol102::buildReadPreStateCommand() const
 }
 
 uint8_t Protocol102::parseDeviceState(const QByteArray& data)
+{
+    Q_UNUSED(data)
+    return 10;
+}
+
+uint8_t Protocol102::parseDevicePrevState(const QByteArray& data)
 {
     Q_UNUSED(data)
     return 10;

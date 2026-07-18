@@ -11,6 +11,7 @@
 #include "data_structures.h"
 #include "abstractserialprotocol.h"
 #include "serialmanager.h"
+#include "si3ktablehandler.h"
 
 class UnifiedInfoStorage;
 
@@ -28,6 +29,7 @@ class SerialProtocolDispatcher : public QObject
     Q_PROPERTY(QStringList availableProtocols READ availableProtocols NOTIFY availableProtocolsChanged)
     Q_PROPERTY(QString activeProtocol READ activeProtocol NOTIFY activeProtocolChanged)
     Q_PROPERTY(SerialManager* manager READ manager CONSTANT)
+    // Q_PROPERTY(Si3kRangeTableHandler* si3kHandler READ si3kHandler CONSTANT)
     QML_ELEMENT
     QML_SINGLETON
 
@@ -35,8 +37,9 @@ public:
     // Менеджер создаётся и владеется в ApplicationContext,
     // диспетчер получает только указатель
     explicit SerialProtocolDispatcher(SerialManager *manager,
-                                     UnifiedInfoStorage *storage,
-                                     QObject *parent = nullptr);
+                                      Si3kRangeTableHandler *si3kTableHandler,
+                                      UnifiedInfoStorage *storage,
+                                      QObject *parent = nullptr);
     ~SerialProtocolDispatcher() = default;
 
     QStringList availableProtocols() const { return m_protocolTypes; }
@@ -71,6 +74,8 @@ public slots:
      * @see connectToDevice()
      */
     void downloadData();
+    Q_INVOKABLE void preloadTableData();
+    Q_INVOKABLE void readViolationCounters();
 
 signals:
     void availableProtocolsChanged();
@@ -90,10 +95,15 @@ signals:
     void logDataReady(const QVector<Data::LogPoint> &data);
     void logsReadFinished();
     void timezoneReadFinished();
-    void verificationDateReadFinished();
+    void inspectionDatesReadFinished();
     void startDelayReadFinished();
     void intervalReadFinished();
     void allControlRangesReadFinished();
+
+    void rangeTableReadFinished(const QVector<TableIntervals::RangeTableEntry> &table);
+    void rangeTableWriteFinished();
+
+    void violationCountersReady();
 
 private slots:
     void onDeviceFound(const QString &deviceType);
@@ -120,6 +130,7 @@ private:
     // Ownership is in the ApplicationContext class
     SerialManager *m_manager = nullptr;
     UnifiedInfoStorage *m_storage = nullptr;
+    Si3kRangeTableHandler *m_si3kTableHandler = nullptr;
 
     QMap<QString, std::function<std::unique_ptr<AbstractSerialProtocol>()>> m_protocolFactories;
     QStringList m_protocolTypes;

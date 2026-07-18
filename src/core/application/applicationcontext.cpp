@@ -37,7 +37,6 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
 
     initSerialManager();  // ← async call
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
-    m_si3kTableHandler = std::make_unique<Si3kRangeTableHandler>(m_serialManager.get());
     // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
 
     if (!m_daemonMode)
@@ -59,9 +58,15 @@ void ApplicationContext::initSerialManager()
     // Save pointer
     m_serialManager.reset(manager);
 
+    // table handler for si3k specifically
+    auto* si3kTableHandler = new Si3kRangeTableHandler(m_serialManager.get());
+    si3kTableHandler->moveToThread(m_serialThread);
+    m_si3kTableHandler.reset(si3kTableHandler);
+
     // Create dispatcher (in main thread)
     m_serialDispatcher = std::make_unique<SerialProtocolDispatcher>(
-        m_serialManager.get(), m_unifiedStorage.get());
+        m_serialManager.get(), m_si3kTableHandler.get(), m_unifiedStorage.get());
+
 
     // Start thread
     m_serialThread->start();
@@ -143,6 +148,9 @@ void ApplicationContext::initConnections()
     connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::logDataReady,
             m_unifiedStorage.get(), &UnifiedInfoStorage::setLogData);
 
+    connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::rangeTableReadFinished,
+            m_tableIntervals.get(), &TableModelIntervals::fillFromDeviceData);
+
     // === Storage connections to UI ===
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::logsDataChanged,
             m_dataBridge.get(), &DataBridge::onLogDataReady);
@@ -164,9 +172,12 @@ void ApplicationContext::initConnections()
             m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
     connect(m_si3kTableHandler.get(), &Si3kRangeTableHandler::rangeTableReadFinished,
-            m_unifiedStorage.get(), &UnifiedInfoStorage::setPreset);
-    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetDataChanged,
-            m_tableIntervals.get(), &TableModelIntervals::fillFromDeviceData);
+            m_unifiedStorage.get(), &UnifiedInfoStorage::setPreset, Qt::QueuedConnection);
+    connect(m_si3kTableHandler.get(), &Si3kRangeTableHandler::violationCountersReadFinished,
+            m_unifiedStorage.get(), &UnifiedInfoStorage::setViolationsTable, Qt::QueuedConnection);
+
+    connect(m_unifiedStorage.get(), &UnifiedInfoStorage::violationsDataChanged,
+            m_tableViolations.get(), &TableModelViolations::fillFromModel, Qt::QueuedConnection);
 
 }
 
@@ -184,8 +195,7 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
     }
 }
 
-void ApplicationContext::initializeQmlTypes()
-{
+void ApplicationContext::initializeQmlTypes() {
 
     // Singletons for QML
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage.get());
@@ -206,7 +216,7 @@ void ApplicationContext::initializeQmlTypes()
         Device::staticMetaObject,   // namespace meta-object
         "fs_service.DeviceStates",        // URI to import in QML
         1, 0,                        // major and minor versions
-        "DeviceStates",                   // name in QML (what is written before the dot)
+        "DeviceState",                   // name in QML (what is written before the dot)
         "Cannot create DeviceStates namespace"
         );
 

@@ -89,32 +89,12 @@ Item {
                     text: {
 
                     var state = DeviceInfo.deviceState
-                        switch(state) {
-                        case DeviceStates.Sleeping:
-                            return qsTr("Сон")
-                        case DeviceStates.WaitingForCalibration:
-                            return qsTr("Ожидание настройки")
-                        case DeviceStates.WaitingForMeasurement:
-                            return qsTr("Ожидание измерения")
-                        case DeviceStates.Measurement:
+                        if(state === DeviceState.WaitingForCalibration)
+                            return qsTr("Ожидание/настройка")
+                        else if(state === DeviceState.Measurement)
                             return qsTr("Измерение")
-                        case DeviceStates.Indication:
-                            return qsTr("Индикация")
-                        case DeviceStates.Setup:
-                            return qsTr("Настройка")
-                        case DeviceStates.Info:
-                            return qsTr("Информация")
-                        case DeviceStates.Pause:
-                            return qsTr("Пауза")
-                        case DeviceStates.AdjustTemp:
-                            return qsTr("Настройка температур")
-                        case DeviceStates.Confirmation:
-                            return qsTr("Подтверждение")
-                        case DeviceStates.Connection:
-                            return qsTr("Подключено")
-                        default:
-                            return qsTr("Нет устройства")
-                        }
+                        else
+                            return qsTr("Нет подключения")
                     }
                 }
 
@@ -151,6 +131,7 @@ Item {
                 id: intervalSelect
                 anchors.bottom: tableLeft.top
                 anchors.left: tableLeft.left
+                anchors.bottomMargin: 20
                 width: 200
                 height: 30
                 enabled: tableLeft.isVisible
@@ -168,7 +149,6 @@ Item {
             BouncyButton {
                 id: readTableBtn
 
-                // скорее всего сведется в одну кнопку для записи
                 anchors.top: tableLeft.bottom
                 anchors.margins: 20
                 enabled: tableLeft.enabled
@@ -177,7 +157,7 @@ Item {
                 width: tableLeft.width / 4; height: 40
                 text: qsTr("Прочитать")
                 onClicked: {
-                    Si3kTableManager.readRangeTable()
+                    SerialDispatcher.preloadTableData()
                 }
             }
 
@@ -186,11 +166,12 @@ Item {
                 enabled: tableRight.enabled
                 visible: enabled
                 anchors.top: tableRight.bottom
+                anchors.horizontalCenter: tableRight.horizontalCenter
                 anchors.margins: 20
-                width: tableRight.width / 4; height: 40
+                width: tableRight.width / 2; height: 40
                 text: qsTr("Прочитать")
                 onClicked: {
-                    Si3kTableManager.readViolationCounters()
+                    SerialDispatcher.readViolationCounters()
                 }
 
             }
@@ -219,8 +200,9 @@ Item {
                 id: btnConnect
                 height: 60
                 width: 140
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 30 - height
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 40
                 property int btnState: 0
 
                 text:  {
@@ -241,12 +223,6 @@ Item {
 
                 }
 
-                Behavior on x {
-                    NumberAnimation {
-                        duration: 400
-                        easing.type: Easing.InOutQuad
-                    }
-                }
                 Behavior on opacity {
                     NumberAnimation {
                         duration: 200
@@ -265,10 +241,12 @@ Item {
                     switch(btnConnect.btnState) {
                     case 0:		// Ready to connect
                         SerialDispatcher.searchWithAllProtocols()
+                        btnState = 1
                         connectionProgress.running = true
                         break
                     case 2: 	// Ready to download
                         SerialDispatcher.downloadData()
+                        SerialDispatcher.readViolationCounters()
                         break
                     case 4:		// Downloaded
                         SerialDispatcher.closeActivePort()
@@ -375,7 +353,7 @@ Item {
                     function onAllControlRangesReadFinished() { loadingPopup.counter = 5; console.log("control range read succesful") }
                     function onSerialNumberReadFinished()   { loadingPopup.counter = 6; console.log("sn read succesful") }
                     function onFirmwareVersionReadFinished(){ loadingPopup.counter = 7; console.log("fwversion read succesful") }
-                    function onVerificationDateReadFinished(){ loadingPopup.counter = 8; console.log("verifications read succesful") }
+                    function onInspectionDatesReadFinished(){ loadingPopup.counter = 8; console.log("Inspections read succesful") }
                     function onLogsReadFinished()           { loadingPopup.counter = 9; console.log("logs read succesful") }
                     function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
                 }

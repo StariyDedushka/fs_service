@@ -100,18 +100,18 @@ Item {
                         font.pixelSize: 16
                     }
                     DateInput {
-                        id: verificationDateInput
+                        id: inspectionDateInput
                         storageObject: DeviceInfo
                         height: 40
 
                         onDateStringChanged: function(formattedString) {
-                            console.log("Verification DateTime string changed:", formattedString)
-                            DeviceInfo.setVerificationDateFromString(formattedString)
+                            console.log("Inspection DateTime string changed:", formattedString)
+                            DeviceInfo.setInspectionDateFromString(formattedString)
                         }
                         Connections {
                             target: DeviceInfo
-                            function onVerificationDateChanged() {
-                                verificationDateInput.setDate(DeviceInfo.verificationDate)
+                            function oninspectionDatesChanged() {
+                                inspectionDateInput.setDate(DeviceInfo.InspectionDate)
                             }
                         }
                     }

@@ -3,6 +3,7 @@
 #define PROTOCOLSI3K_H
 
 #include "abstractserialprotocol.h"
+#include "logging.h"
 
 class ProtocolSi3k : public AbstractSerialProtocol
 {
@@ -53,18 +54,19 @@ public:
     QByteArray buildReadStateCommand() const override;
     QByteArray buildReadPreStateCommand() const override;
     uint8_t parseDeviceState(const QByteArray& data) override;
+    uint8_t parseDevicePrevState(const QByteArray& data) override;
 
     // Инспекции
-    uint8_t getVerificationEepromStart() const override { return 0x00; }
-    uint8_t getVerificationEepromLength() const override { return 1; }
-    uint8_t getReadVerificationCommand() const override { return 59; }
-    uint8_t getReadVerificationSizeCommand() const override { return 58; }
-    QByteArray buildReadVerificationCommand() const override;
-    QByteArray buildReadVerificationSizeCommand() const override;
-    uint8_t getWriteVerificationCommand() const override { return 0x12; }
-    QByteArray buildWriteVerificationCommand(uint8_t shift) const override;
-    QDate parseVerificationDate(const QByteArray& data) override;
-    int parseVerificationSize(const QByteArray &data) const override;
+    uint8_t getInspectionEepromStart() const override { return 0x00; }
+    uint8_t getInspectionEepromLength() const override { return 1; }
+    uint8_t getReadInspectionCommand() const override { return 59; }
+    uint8_t getReadInspectionSizeCommand() const override { return 58; }
+    QByteArray buildReadInspectionCommand() const override;
+    QByteArray buildReadInspectionSizeCommand() const override;
+    uint8_t getWriteInspectionCommand() const override { return 0x12; }
+    QByteArray buildWriteInspectionCommand(uint8_t shift) const override;
+    QVector<std::pair<long, long>> parseInspectionDateTime(const QByteArray& data, long startTime) override;
+    int parseInspectionSize(const QByteArray &data) const override;
 
     // Firmware
     uint8_t getReadFirmwareCommand() const override { return getReadEepromCommand(); }

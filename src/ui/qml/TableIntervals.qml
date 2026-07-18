@@ -33,7 +33,7 @@ TableView {
         implicitHeight: 25
         color:  {
             let normRow = tableIntervals.get(row, "norm")
-            console.log("QML norm row found: " + normRow)
+            // console.log("QML norm row found: " + normRow)
 
             if(row % 2 != 0)
                 return "#ffffff"

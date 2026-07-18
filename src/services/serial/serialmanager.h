@@ -53,7 +53,7 @@ public slots:
     void readTimezone();
     void readMeasureInterval();
     void readStartDelay();
-    void readVerificationDate();
+    void readInspectionDate();
     void readDeviceState();
     void readTempHumid();
 
@@ -61,7 +61,7 @@ public slots:
     void writeControlRange();
     void writeMeasureInterval();
     void writeStartDelay();
-    void writeVerificationDate();
+    void writeInspectionDate();
     void writeAllSettings();
 
 signals:
@@ -81,17 +81,19 @@ signals:
     void timezoneReadFinished();
     void intervalReadFinished();
     void startDelayReadFinished();
-    void verificationDateReadFinished();
+    void inspectionDatesReadFinished();
     void controlRangeReadFinished(Sensors::ReadingType type, int lower, int upper);
     void allControlRangesReadFinished();
 
 private slots:
-    void setupPollTimer(const QString& name);
+    void setupPollTimer();
     void stopPollTimer(const QString& name);
     void handleReadyRead();
     void handlePortError(QSerialPort::SerialPortError error);
 
+
 private:
+    bool pollPorts();
     bool identifyDevice();
     void setHighBaudRate();
     void resetSpeed();

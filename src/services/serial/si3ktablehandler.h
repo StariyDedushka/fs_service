@@ -18,9 +18,9 @@ class Si3kRangeTableHandler : public QObject
 public:
     explicit Si3kRangeTableHandler(SerialManager *manager, QObject *parent = nullptr);
 
-    Q_INVOKABLE void readRangeTable();
+    void readRangeTable();
     void writeRangeTable(const QVector<TableIntervals::RangeTableEntry> &table);
-    Q_INVOKABLE void readViolationCounters();
+    void readViolationCounters();
 
 signals:
     void rangeTableReadFinished(const QVector<TableIntervals::RangeTableEntry> &table);

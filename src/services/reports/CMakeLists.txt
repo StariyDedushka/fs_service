@@ -22,24 +22,40 @@ add_library(reports STATIC
     exportersignalproxy.h
 )
 
+# === Путь к собранной статической библиотеке QXlsx ===
+set(QXLSX_ROOT "/home/leonidas/programming/qt_projects/fs_service/include/QXlsx-1.5.0/install")
 
-add_subdirectory(${CMAKE_SOURCE_DIR}/include/QXlsx-1.5.0/QXlsx
-                 ${CMAKE_BINARY_DIR}/QXlsx)
+# Автоматический выбор Debug/Release
+if(CMAKE_BUILD_TYPE MATCHES Debug)
+    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/debug/lib")
+    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/debug/include")
+else()
+    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/release/lib")
+    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/release/include")
+endif()
 
+# Если Debug версия не существует, используем Release
+if(NOT EXISTS "${QXLSX_LIB_DIR}/libQXlsx.a")
+    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/release/lib")
+    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/release/include")
+endif()
+
+# === Подключение заголовочных файлов ===
+# ВАЖНО: QXlsx include сделан PUBLIC, чтобы core тоже видел эти заголовки
 target_include_directories(reports
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
-    # Где главный проект будет искать заголовки библиотеки
+    ${QXLSX_INCLUDE_DIR}           # ← ПУБЛИЧНЫЙ доступ к заголовкам QXlsx
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-    # Где внешние проекты будут искать заголовки этой библиотеки
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
+# === Линковка библиотек ===
 target_link_libraries(reports
     PUBLIC
     Qt6::PrintSupport
     Qt6::Gui
-    QXlsx::QXlsx
+    ${QXLSX_LIB_DIR}/libQXlsx.a    # ← ПУБЛИЧНЫЙ линк, чтобы core тоже знал о QXlsx
     PRIVATE
     utils
     storage

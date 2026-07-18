@@ -29,6 +29,8 @@ class AbstractPdfExporter : public QObject
 public slots:
     virtual void createPdf() = 0;
     virtual QString createHeader() = 0;
+    virtual void setInspectionsIncluded(bool included) = 0;
+    virtual void setTableIncluded(bool included) = 0;
 
 signals:
     void generated();

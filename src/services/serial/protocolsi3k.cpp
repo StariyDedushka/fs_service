@@ -1,6 +1,5 @@
 // protocols/si3k/protocolsi3k.cpp
 #include "protocolsi3k.h"
-#include "serialmanager.h"
 #include <QtEndian>
 
 ProtocolSi3k::ProtocolSi3k(QObject *parent)
@@ -11,14 +10,16 @@ ProtocolSi3k::ProtocolSi3k(QObject *parent)
 QByteArray ProtocolSi3k::buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const
 {
     QByteArray cmd;
-    cmd.resize(7);
+    cmd.resize(9);
     cmd[0] = 0xF0;
-    cmd[1] = 0xEA;
-    cmd[2] = 0xE5;
-    cmd[3] = static_cast<char>(command);
-    cmd[4] = static_cast<char>(data1);
-    cmd[5] = static_cast<char>(data2);
-    cmd[6] = static_cast<char>(calculateChecksum(command, data1, data2));
+    cmd[1] = 0x00;
+    cmd[2] = 0x00;
+    cmd[3] = 0xEA;
+    cmd[4] = 0xE5;
+    cmd[5] = static_cast<char>(command);
+    cmd[6] = static_cast<char>(data1);
+    cmd[7] = static_cast<char>(data2);
+    cmd[8] = static_cast<char>(calculateChecksum(command, data1, data2));
     return cmd;
 }
 
@@ -272,38 +273,68 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeWithAutoAlign(const QByteArray& raw,
     return (s1 > s0) ? r1 : r0;
 }
 
-QByteArray ProtocolSi3k::buildReadVerificationCommand() const
+QByteArray ProtocolSi3k::buildReadInspectionCommand() const
 {
-    return buildCommand(getReadVerificationCommand(), 0, 0);
+    return buildCommand(getReadInspectionCommand(), 0, 0);
 }
 
-QByteArray ProtocolSi3k::buildReadVerificationSizeCommand() const
+QByteArray ProtocolSi3k::buildReadInspectionSizeCommand() const
 {
-    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
+    return buildCommand(getReadInspectionSizeCommand(), 0, 0);
 }
 
-int ProtocolSi3k::parseVerificationSize(const QByteArray &data) const
+int ProtocolSi3k::parseInspectionSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
 }
 
-QByteArray ProtocolSi3k::buildWriteVerificationCommand(uint8_t shift) const
+QByteArray ProtocolSi3k::buildWriteInspectionCommand(uint8_t shift) const
 {
-    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
+    return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QDate ProtocolSi3k::parseVerificationDate(const QByteArray& data)
+QVector<std::pair<long, long>> ProtocolSi3k::parseInspectionDateTime(const QByteArray& data, long logStartTime)
 {
+    QVector<std::pair<long, long>> result;
     int totalRecords = data.size() / 5;
-    if (totalRecords == 0) return QDate();
+    if (totalRecords == 0) return result;
 
-    int lastRecordStart = (totalRecords - 1) * 5;
-    QByteArray record = data.mid(lastRecordStart, 5);
-    std::swap(record[1], record[2]);
-    std::swap(record[3], record[4]);
+    // unpackDateTime из parseLogStartEndTime
+    auto unpackDateTime = [](quint32 pd) -> QDateTime {
+        int day   =  pd        & 0x1F;
+        int month = (pd >> 5)  & 0x0F;
+        int year  = (pd >> 9)  & 0x7F;
+        int hour  = (pd >> 16) & 0x1F;
+        int min   = (pd >> 21) & 0x3F;
+        return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
+    };
 
-    return QDate();
+    for (int i = 0; i < totalRecords; ++i) {
+        QByteArray record = data.mid(i * 5, 5);
+        std::swap(record[1], record[2]);
+        std::swap(record[3], record[4]);
+
+        uint8_t duration = static_cast<uint8_t>(record[0]);
+
+        // Little-endian dword: record[1]=младший, record[4]=старший
+        quint32 packedDt = static_cast<uint8_t>(record[1]) |
+                           (static_cast<uint8_t>(record[2]) << 8) |
+                           (static_cast<uint8_t>(record[3]) << 16) |
+                           (static_cast<uint8_t>(record[4]) << 24);
+
+        QDateTime startDt = unpackDateTime(packedDt);
+        QDateTime endDt = startDt.addSecs(duration * 60);
+
+        Logger::logInfo(QString("Inspection %1: packedDt=0x%2, start=%3, dur=%4 min")
+                            .arg(i)
+                            .arg(packedDt, 8, 16, QChar('0'))
+                            .arg(startDt.toString("dd.MM.yyyy hh:mm"))
+                            .arg(duration));
+
+        result.append({startDt.toSecsSinceEpoch(), endDt.toSecsSinceEpoch()});
+    }
+    return result;
 }
 
 QString ProtocolSi3k::parseFirmwareVersion(const QByteArray &data) const
@@ -453,6 +484,13 @@ uint8_t ProtocolSi3k::parseDeviceState(const QByteArray& data)
     return (rawByte & 0xF0) >> 4;
 }
 
+
+uint8_t ProtocolSi3k::parseDevicePrevState(const QByteArray& data)
+{
+    if(data.isEmpty()) return 0;
+    return static_cast<uint8_t>(data.at(0));
+}
+
 bool ProtocolSi3k::supportsControlFlags() const
 {
     return false;
@@ -503,37 +541,68 @@ QVector<TableIntervals::RangeTableEntry> ProtocolSi3k::parseRangeTable(
     uint8_t typeByte) const
 {
     QVector<TableIntervals::RangeTableEntry> result;
-    const int count = getRangeTableCount();
+    const int count = getRangeTableCount();  // 6
 
     if (tempData.size() < count * 2 || timeData.size() < count * 2) {
         Logger::logError("parseRangeTable: insufficient data");
         return result;
     }
 
+    // Парсим температуры (6 значений)
+    double temps[6] = {};
     for (int i = 0; i < count; ++i) {
-        TableIntervals::RangeTableEntry entry;
-        entry.index = i + 1;
+        qint16 raw = (static_cast<quint8>(tempData[i * 2]) << 8)
+        | static_cast<quint8>(tempData[i * 2 + 1]);
+        if (raw & 0x8000) raw |= -65536;
+        temps[i] = raw / 10.0;
 
-        qint16 tempRaw = static_cast<qint16>(
-            (static_cast<quint8>(tempData[i * 2]) << 8) |
-            static_cast<quint8>(tempData[i * 2 + 1]));
-        if (tempRaw & 0x8000) {
-            tempRaw |= -65536;
-        }
-        entry.temperature = tempRaw / 10.0;
-
-        qint16 timeRaw = static_cast<qint16>(
-            (static_cast<quint8>(timeData[i * 2]) << 8) |
-            static_cast<quint8>(timeData[i * 2 + 1]));
-        if (timeRaw & 0x8000) {
-            timeRaw |= -65536;
-        }
-        entry.allowedDuration = timeRaw;
-
-        entry.isCumulative = (typeByte >> i) & 0x01;
-
-        result.append(entry);
+        Logger::logInfo(QString("Temp[%1]: raw=%2, value=%3").arg(i).arg(raw).arg(temps[i]));
     }
+
+    // Парсим допустимые времена (6 значений)
+    int durations[6] = {};
+    for (int i = 0; i < count; ++i) {
+        qint16 raw = (static_cast<quint8>(timeData[i * 2]) << 8)
+        | static_cast<quint8>(timeData[i * 2 + 1]);
+        if (raw & 0x8000) raw |= -65536;
+        durations[i] = raw;
+    }
+
+    auto boundary = [](double t) {
+        TableIntervals::RangeTableEntry e;
+        e.index = 404; e.temperature = t; e.allowedDuration = 404;
+        e.isCumulative = false; e.displayTemperatureOnly = true; e.isNorm = false;
+        return e;
+    };
+    auto data = [](int idx, int dur, bool cum) {
+        TableIntervals::RangeTableEntry e;
+        e.index = idx; e.temperature = 404; e.allowedDuration = dur;
+        e.isCumulative = cum; e.displayTemperatureOnly = false; e.isNorm = false;
+        return e;
+    };
+    auto norm = []() {
+        TableIntervals::RangeTableEntry e;
+        e.index = 0; e.temperature = 404; e.allowedDuration = 0;
+        e.isCumulative = false; e.displayTemperatureOnly = false; e.isNorm = true;
+        return e;
+    };
+
+    // 15 строк как в пресете
+    result.append(boundary(-40.0));                              // [0]
+    result.append(data(1, durations[0], (typeByte >> 0) & 1));  // [1]
+    result.append(boundary(temps[0]));                           // [2] граница 1 (ниже нормы)
+    result.append(data(2, durations[1], (typeByte >> 1) & 1));  // [3]
+    result.append(boundary(temps[1]));                           // [4] граница 2 (нижняя норма)
+    result.append(norm());                                       // [5] НОРМА
+    result.append(boundary(temps[2]));                           // [6] граница 3 (верхняя норма)
+    result.append(data(3, durations[2], (typeByte >> 2) & 1));  // [7]
+    result.append(boundary(temps[3]));                           // [8] граница 4
+    result.append(data(4, durations[3], (typeByte >> 3) & 1));  // [9]
+    result.append(boundary(temps[4]));                           // [10] граница 5
+    result.append(data(5, durations[4], (typeByte >> 4) & 1));  // [11]
+    result.append(boundary(temps[5]));                           // [12] граница 6
+    result.append(data(6, durations[5], (typeByte >> 5) & 1));  // [13]
+    result.append(boundary(70.0));                               // [14]
 
     return result;
 }
@@ -599,21 +668,63 @@ QVector<TableViolations::ViolationCounters> ProtocolSi3k::parseViolationCounters
     const QByteArray &totalTimeData) const
 {
     QVector<TableViolations::ViolationCounters> result;
-    const int count = getRangeTableCount();
+    const int count = getRangeTableCount();  // 6
 
     if (violationData.size() < count * 2 || totalTimeData.size() < count * 2) {
         Logger::logError("parseViolationCounters: insufficient data");
         return result;
     }
+    Logger::logInfo(QString("Violation raw: %1").arg(QString(violationData.toHex(' '))));
+    Logger::logInfo(QString("TotalTime raw: %1").arg(QString(totalTimeData.toHex(' '))));
 
+    // Парсим 6 значений
+    int violations[6] {};
+    int totals[6] {};
     for (int i = 0; i < count; ++i) {
-        TableViolations::ViolationCounters counters;
-        counters.violationMinutes = static_cast<quint8>(violationData[i * 2]) |
-                                    (static_cast<quint8>(violationData[i * 2 + 1]) << 8);
-        counters.totalMinutes = static_cast<quint8>(totalTimeData[i * 2]) |
-                                (static_cast<quint8>(totalTimeData[i * 2 + 1]) << 8);
-        result.append(counters);
+        quint16 raw = static_cast<quint8>(violationData[i * 2]) |
+                      (static_cast<quint8>(violationData[i * 2 + 1]) << 8);
+        violations[i] = ((raw & 0xFF) << 8) | (raw >> 8);
+
+        raw = static_cast<quint8>(totalTimeData[i * 2]) |
+              (static_cast<quint8>(totalTimeData[i * 2 + 1]) << 8);
+        totals[i] = ((raw & 0xFF) << 8) | (raw >> 8);
     }
+
+    auto boundary = []() {
+        TableViolations::ViolationCounters e;
+        e.violationMinutes = 404;
+        e.totalMinutes = 404;
+        return e;
+    };
+    auto data = [](int viol, int total) {
+        TableViolations::ViolationCounters e;
+        e.violationMinutes = viol;
+        e.totalMinutes = total;
+        return e;
+    };
+    auto norm = []() {
+        TableViolations::ViolationCounters e;
+        e.violationMinutes = 404;
+        e.totalMinutes = 404;
+        return e;
+    };
+
+    result.append(boundary());
+    result.append(boundary());           // [0]  мин. рабочая
+    result.append(data(violations[0], totals[0]));  // [1]  диапазон 1
+    result.append(boundary());           // [2]  граница 1
+    result.append(data(violations[1], totals[1]));  // [3]  диапазон 2
+    result.append(boundary());           // [4]  граница 2
+    result.append(data(404, 404));       // [5]  НОРМА (нет нарушений)
+    result.append(boundary());           // [6]  граница 3
+    result.append(data(violations[2], totals[2]));  // [7]  диапазон 3
+    result.append(boundary());           // [8]  граница 4
+    result.append(data(violations[3], totals[3]));  // [9]  диапазон 4
+    result.append(boundary());           // [10] граница 5
+    result.append(data(violations[4], totals[4]));  // [11] диапазон 5
+    result.append(boundary());           // [12] граница 6
+    result.append(data(violations[5], totals[5]));  // [13] диапазон 6
+    result.append(boundary());
 
     return result;
 }

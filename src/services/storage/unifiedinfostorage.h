@@ -19,9 +19,8 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(QString fwVersion READ getFwVersion NOTIFY fwVersionChanged)
     Q_PROPERTY(QString sn READ getSn NOTIFY snChanged)
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
-    Q_PROPERTY(QDate verificationDate READ getVerificationDate /*WRITE setVerificationDate*/ NOTIFY verificationDateChanged)
+    // Q_PROPERTY(QDateTime InspectionDate READ getInspectionDateTimes /*WRITE setInspectionDate*/ NOTIFY inspectionDatesChanged)
     Q_PROPERTY(Device::DeviceState deviceState READ getDeviceState NOTIFY deviceStateChanged)
-    Q_PROPERTY(Device::DeviceState devicePrevState READ getDevicePrevState NOTIFY devicePrevStateChanged)
     Q_PROPERTY(uint8_t presetIndex READ getPresetIndex WRITE setPresetIndex NOTIFY presetIndexChanged)
 
     // Свойства измерений
@@ -80,13 +79,13 @@ public:
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
 
-    QDate getVerificationDate() const { return m_verificationDate; }
+    QVector<std::pair<long, long>> getInspectionDateTimes() const { return m_inspectionDates; }
     QString getModelDevice() const { return m_modelDevice; }
     QString getFwVersion() const { return m_fwVersion; }
     QString getSn() const { return m_serialNumber; }
     QDateTime getDateTime() const { return m_dateTime; }
     Device::DeviceState getDeviceState() const { return m_deviceState; }
-    Device::DeviceState getDevicePrevState() const { return m_devicePrevState; }
+    // Device::DeviceState getDevicePrevState() const { return m_devicePrevState; }
     int getMeasureInterval() const { return m_measureInterval; }
     int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
@@ -98,6 +97,9 @@ public:
     QString getLogDurationString();
     QString getLogCutStartTimeString();
     QString getLogCutEndTimeString();
+
+    long getLogsStartTime() { return m_logStartTime; }
+    long getLogsEndTime() { return m_logEndTime; }
 
     float getMinTemperature();
     float getMaxTemperature();
@@ -144,7 +146,7 @@ public:
     // Setters
     void setTemperature(Sensors::ReadingType type, float t);
     void setHumid(Sensors::ReadingType type, float h);
-    void setVerificationDate(const QDate& d);
+    void addInspectionDateTime(long start, long end);
     void setModelDevice(const QString& deviceModel);
     void setFwVersion(const QString& fw);
     void setSn(const QString& sn);
@@ -157,8 +159,8 @@ public:
     void setControlSettings(std::array<bool, 9> array);
     void setControlStatus(bool status);
     void setSensorType211(bool isInner);
-    void setDeviceState(Device::DeviceState state);
-    void setDevicePrevState(Device::DeviceState prestate);
+    void setDeviceState(Device::DeviceState state, Device::DeviceState prevState);
+    // void setDevicePrevState(Device::DeviceState prestate);
     void setPreset(const QVector<TableIntervals::RangeTableEntry>& preset);
 
     // Методы для QML
@@ -166,7 +168,7 @@ public:
     Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit);
     Q_INVOKABLE void setDateTime(const QDateTime& dt);
     Q_INVOKABLE void setDateTimeFromString(const QString& dt);
-    Q_INVOKABLE void setVerificationDateFromString(const QString& date);
+    Q_INVOKABLE void setInspectionDateFromString(const QString& date);
     Q_INVOKABLE void setDate(const QString& date);
     Q_INVOKABLE void setTime(const QString& time);
     Q_INVOKABLE void setDateTimeNow();
@@ -187,6 +189,7 @@ public:
 public slots:
     void setLogData(const QVector<Data::LogPoint>& data);
     Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max);
+    void setViolationsTable(const QVector<TableViolations::ViolationCounters>& data);
 
 protected:
     void decimateLogToSize(QVector<Data::LogPoint>& data);
@@ -203,7 +206,7 @@ signals:
     void intervalChanged();
     void startDelayChanged();
     void fwVersionChanged();
-    void verificationDateChanged();
+    void inspectionDatesChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
     void logsTimePeriodChanged();
     void logsStartTimeChanged(const QString& start);
@@ -214,6 +217,7 @@ signals:
     void devicePrevStateChanged();
     void presetIndexChanged(int index);
     void presetDataChanged(const QVector<TableIntervals::RangeTableEntry>& data);
+    void violationsDataChanged(const QVector<TableViolations::ViolationCounters>& data);
 
 private:
     void updateFilteredLogs();
@@ -241,7 +245,7 @@ private:
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsCut;
-    QDate m_verificationDate;
+    QVector<std::pair<long, long>> m_inspectionDates;
     QString m_modelDevice;
     QString m_fwVersion;
     QString m_serialNumber;
@@ -252,6 +256,7 @@ private:
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
     int m_currentPresetIndex = 0;
     QVector<TableIntervals::RangeTableEntry> m_currentPreset;
+    QVector<TableViolations::ViolationCounters> m_currentViolations;
     Device::DeviceState m_deviceState = Device::NOP;
     Device::DeviceState m_devicePrevState = Device::NOP;
 

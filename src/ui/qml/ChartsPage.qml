@@ -328,10 +328,23 @@ Popup {
         LabeledCheckbox {
         id: setInspectionsOn
         labelText: qsTr("Включить инспекции в отчёт")
+        property bool activated: checked
+        onActive: {
+            if(active)
+                PdfExportDispatcher.exporter.setInspectionsIncluded(true)
+            else
+                PdfExportDispatcher.exporter.setInspetionsIncluded(false)
+        }
         }
         LabeledCheckbox {
         id: setTableOn
         labelText: qsTr("Включить таблицу в отчёт")
+        onActive: {
+            if(active)
+                PdfExportDispatcher.exporter.setTableIncluded(true)
+            else
+                PdfExportDispatcher.exporter.setTableIncluded(false)
+        }
         }
         }
     }

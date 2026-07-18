@@ -5,30 +5,34 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
 {
     QVector<Data::LogPoint> decompressed;
     qint64 currentTime = compressed.first().timestamp;
-    float prevTemp = compressed.first().tempCIn;
 
-    for (const auto& point : compressed) {
-        if (!point.interpolated) {
-            // Тип 0: повторяющиеся значения
+    Data::LogPoint prev = compressed.first();
+    Data::LogPoint point = compressed.first();
+    int timeDelta = 0;
+    for(int i = 1; i < compressed.size(); i++) {
+        point = compressed.at(i);
+        prev = compressed.at(i - 1);
+        if(!point.interpolated) {
             int count = (point.amount == 0) ? 1 : point.amount;
             for (int i = 0; i < count; ++i) {
                 Data::LogPoint p = point;
                 p.timestamp = currentTime;
                 p.amount = 1;
                 decompressed.append(p);
-                currentTime += measureInterval * 60;
+                timeDelta = (point.timestamp - prev.timestamp);
+                currentTime += timeDelta;
             }
         } else {
             // Тип 1: линейная интерполяция
             if (point.amount > 0) {
-                float step = (point.tempCIn - prevTemp) / point.amount;
+                float step = (point.tempCIn - prev.tempCIn) / point.amount;
                 for (int i = 1; i < point.amount; ++i) {
                     Data::LogPoint p = point;
-                    p.tempCIn = prevTemp + step * i;
+                    p.tempCIn = prev.tempCIn + step * i;
                     p.timestamp = currentTime;
                     p.amount = 1;
                     decompressed.append(p);
-                    currentTime += measureInterval * 60;
+                    currentTime += timeDelta;
                 }
             }
             // Финальная точка
@@ -36,11 +40,12 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
             final.timestamp = currentTime;
             final.amount = 1;
             decompressed.append(final);
-            currentTime += measureInterval * 60;
+            currentTime += timeDelta;
         }
-        prevTemp = point.tempCIn;
+        prev = point;
 
-    }
+        }
+
     return decompressed;
 }
 
@@ -55,17 +60,6 @@ void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, fl
     }
 }
 
-bool LogProcessor::setInspectionPoint(QVector<Data::LogPoint>& data, QDate inspectionDate) {
-    for(auto& point : data) {
-        QDateTime pointTime = QDateTime::fromSecsSinceEpoch(point.timestamp);
-        if(pointTime.date() >= inspectionDate
-            && pointTime.date() <= inspectionDate.addDays(1)) {
-                point.isInspectionPoint = true;
-                return true;
-        }
-    }
-    return false;
-}
 
 // keeps the amount of displayed on-screen points to a fixed sample size to eliminate lag
 void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSize)
@@ -77,6 +71,18 @@ void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSiz
         if (i % decimationRate != 0 && !data.at(i).isInspectionPoint)
             data.remove(i);
     }
+}
+
+int LogProcessor::scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<std::pair<long, long>> inspectionDates) const {
+    int count = 0;
+    for(int i = 0; i < data.size(); i++) {
+        for(int k = 0; k < inspectionDates.size(); k++) {
+            if(data.at(i).timestamp == inspectionDates.at(k).first) {
+                data[i].isInspectionPoint = true;
+            }
+        }
+    }
+    return 0;
 }
 
 float LogProcessor::calculateMinTemperature(const QVector<Data::LogPoint>& data) const {

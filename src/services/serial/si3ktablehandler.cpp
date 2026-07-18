@@ -12,25 +12,38 @@ void Si3kRangeTableHandler::readRangeTable()
     auto *proto = dynamic_cast<ProtocolSi3k*>(m_manager->protocol());
     if (!proto) return;
 
-    // Читаем температуры (12 команд)
     QByteArray tempCmds = proto->buildReadRangeTableTempsCommand();
-    QByteArray tempData = m_manager->requestData(tempCmds, 80, 500);
+    QByteArray tempData = m_manager->requestData(tempCmds, 60, 3000);
 
-    // Читаем допустимые времена (12 команд)
     QByteArray timeCmds = proto->buildReadRangeTableTimesCommand();
-    QByteArray timeData = m_manager->requestData(timeCmds, 80, 500);
+    QByteArray timeData = m_manager->requestData(timeCmds, 60, 3000);
 
-    // Читаем тип накопления (1 команда) — отдельно
     QByteArray typeCmd = proto->buildReadRangeTableTypeCommand();
-    QByteArray typeResp = m_manager->requestData(typeCmd, 100, 450);
+
+    Logger::logInfo(QString("TypeCmd hex: %1").arg(QString(typeCmd.toHex(' '))));
+    Logger::logInfo(QString("TypeCmd size: %1").arg(typeCmd.size()));
+
+    QByteArray typeResp = m_manager->requestData(typeCmd, 60, 1000);
+
+    Logger::logInfo(QString("TypeResp hex: %1").arg(QString(typeResp.toHex(' '))));
+    Logger::logInfo(QString("TypeResp size: %1").arg(typeResp.size()));
 
     if (tempData.size() < 12 || timeData.size() < 12 || typeResp.isEmpty()) {
-        Logger::logError("Failed to read range table data");
+        Logger::logError(QString("Failed: temp=%1 time=%2 type=%3")
+                             .arg(tempData.size()).arg(timeData.size()).arg(typeResp.size()));
         return;
     }
 
     uint8_t typeByte = static_cast<uint8_t>(typeResp[0]);
     auto table = proto->parseRangeTable(tempData, timeData, typeByte);
+    Logger::logInfo(QString("Parsed table size: %1").arg(table.size()));
+    for (const auto &entry : table) {
+        Logger::logInfo(QString("  Entry %1: temp=%2, dur=%3, cum=%4")
+                            .arg(entry.index)
+                            .arg(entry.temperature)
+                            .arg(entry.allowedDuration)
+                            .arg(entry.isCumulative));
+    }
     emit rangeTableReadFinished(table);
 }
 
@@ -60,8 +73,8 @@ void Si3kRangeTableHandler::readViolationCounters()
     QByteArray violationCmds = proto->buildReadViolationCountersCommand();
     QByteArray totalTimeCmd  = proto->buildReadTotalTimeCommand();
 
-    QByteArray violationData = m_manager->requestData(violationCmds, 80, 6000);
-    QByteArray totalTimeData = m_manager->requestData(totalTimeCmd, 100, 3000);
+    QByteArray violationData = m_manager->requestData(violationCmds, 80, 1500);
+    QByteArray totalTimeData = m_manager->requestData(totalTimeCmd, 80, 1000);
 
     if (violationData.size() < 12 || totalTimeData.size() < 12) {
         Logger::logError("Failed to read violation counters");

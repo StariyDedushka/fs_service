@@ -360,7 +360,7 @@ QVector<TableIntervals::RowVisualData> TableModelIntervals::toVisualData(const Q
 
     for(int i = 1; i < data.size(); i++) {
         TableIntervals::RowVisualData newRow;
-        newRow.index = data.at(i).index != 404 ? QString::number(data.at(i).index) : " ";
+        newRow.index = data.at(i).index != 404 && !data.at(i).displayTemperatureOnly ? QString::number(data.at(i).index) : " ";
         newRow.temperature = data.at(i).temperature != 404 ? QString::number(data.at(i).temperature) : " ";
         if(!data.at(i).displayTemperatureOnly) {
             newRow.allowedDuration = data.at(i).allowedDuration != 404 ? QString::number(data.at(i).allowedDuration) : " ";
@@ -406,7 +406,22 @@ void TableModelIntervals::fillWithPresetValues(int range) {
 void TableModelIntervals::fillFromDeviceData(const QVector<TableIntervals::RangeTableEntry>& data) {
     beginResetModel();
     m_data.clear();
-    m_data = data;
-    m_visualData = toVisualData(data);
+
+    // Добавляем заголовок как первую строку
+    TableIntervals::RangeTableEntry headerData;
+    headerData.index = 404;
+    headerData.temperature = 404;
+    headerData.allowedDuration = 404;
+    headerData.isCumulative = false;
+    headerData.displayTemperatureOnly = false;
+    headerData.isNorm = false;
+    m_data.append(headerData);
+
+    // Добавляем данные из устройства
+    for (const auto& item : data) {
+        m_data.append(item);
+    }
+
+    m_visualData = toVisualData(m_data);
     endResetModel();
 }

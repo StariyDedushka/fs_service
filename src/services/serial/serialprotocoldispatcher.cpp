@@ -3,28 +3,15 @@
 #include <QTimer>
 
 SerialProtocolDispatcher::SerialProtocolDispatcher(SerialManager *manager,
-                                                 UnifiedInfoStorage *storage,
-                                                 QObject *parent)
+                                                   Si3kRangeTableHandler *si3kTableHandler,
+                                                   UnifiedInfoStorage *storage,
+                                                   QObject *parent)
     : QObject(parent)
     , m_manager(manager)
+    , m_si3kTableHandler(si3kTableHandler)
     , m_storage(storage)
 {
     Q_ASSERT(m_manager != nullptr);
-
-
-    connect(m_manager, &SerialManager::deviceFound,
-            this, &SerialProtocolDispatcher::onDeviceFound,
-            Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::connected,
-            this, &SerialProtocolDispatcher::onConnected,
-            Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::disconnected,
-            this, &SerialProtocolDispatcher::onDisconnected,
-            Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::failedToConnect,
-            this, &SerialProtocolDispatcher::onFailedToConnect,
-            Qt::QueuedConnection);
-
     connectManagerSignals();
 }
 
@@ -113,6 +100,21 @@ void SerialProtocolDispatcher::closeActivePort()
     }, Qt::QueuedConnection);
 }
 
+// download data before the primary data: logs, time, etc.
+void SerialProtocolDispatcher::preloadTableData() {
+    Logger::logInfo("Calling range table handler data download from dispatcher...");
+    QMetaObject::invokeMethod(m_manager, [this]() {
+        m_si3kTableHandler->readRangeTable();
+    }, Qt::QueuedConnection);
+}
+
+void SerialProtocolDispatcher::readViolationCounters() {
+    Logger::logInfo("Calling violations table handler data download from dispatcher...");
+    QMetaObject::invokeMethod(m_si3kTableHandler, [this]() {
+        m_si3kTableHandler->readViolationCounters();
+    }, Qt::QueuedConnection);
+}
+
 void SerialProtocolDispatcher::downloadData()
 {
     if (!m_manager->isConnected()) {
@@ -135,10 +137,11 @@ void SerialProtocolDispatcher::onConnected()
     emit connected();
 }
 
+
 void SerialProtocolDispatcher::onDisconnected()
 {
     emit disconnected();
-    m_storage->setDeviceState(Device::NOP);
+    m_storage->setDeviceState(Device::NOP, m_storage->getDeviceState());
     m_storage->setModelDevice(" ");
 }
 
@@ -148,13 +151,26 @@ void SerialProtocolDispatcher::onFailedToConnect()
         searchNextProtocol();
     else {
         emit failedToConnect();
-        m_storage->setDeviceState(Device::NOP);
+        m_storage->setDeviceState(Device::NOP, m_storage->getDeviceState());
         m_storage->setModelDevice(" ");
     }
 }
 
 void SerialProtocolDispatcher::connectManagerSignals()
 {
+    connect(m_manager, &SerialManager::deviceFound,
+            this, &SerialProtocolDispatcher::onDeviceFound,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::connected,
+            this, &SerialProtocolDispatcher::onConnected,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::disconnected,
+            this, &SerialProtocolDispatcher::onDisconnected,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::failedToConnect,
+            this, &SerialProtocolDispatcher::onFailedToConnect,
+            Qt::QueuedConnection);
+
     connect(m_manager, &SerialManager::serialNumberReadFinished,
             this, &SerialProtocolDispatcher::serialNumberReadFinished,
             Qt::QueuedConnection);
@@ -173,8 +189,8 @@ void SerialProtocolDispatcher::connectManagerSignals()
     connect(m_manager, &SerialManager::timezoneReadFinished,
             this, &SerialProtocolDispatcher::timezoneReadFinished,
             Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::verificationDateReadFinished,
-            this, &SerialProtocolDispatcher::verificationDateReadFinished,
+    connect(m_manager, &SerialManager::inspectionDatesReadFinished,
+            this, &SerialProtocolDispatcher::inspectionDatesReadFinished,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::startDelayReadFinished,
             this, &SerialProtocolDispatcher::startDelayReadFinished,
@@ -194,4 +210,13 @@ void SerialProtocolDispatcher::connectManagerSignals()
     connect(m_manager, &SerialManager::readingStarted,
             this, &SerialProtocolDispatcher::readingStarted,
             Qt::QueuedConnection);
+
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,
+            this, &SerialProtocolDispatcher::rangeTableReadFinished,
+            Qt::QueuedConnection);
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableWriteFinished,
+            this, &SerialProtocolDispatcher::rangeTableWriteFinished,
+            Qt::QueuedConnection);
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFinished,
+            this, &SerialProtocolDispatcher::violationCountersReady);
 }

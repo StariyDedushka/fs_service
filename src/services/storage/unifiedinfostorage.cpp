@@ -296,11 +296,12 @@ QString UnifiedInfoStorage::getNormTimeString() {
 
 
 
-void UnifiedInfoStorage::setVerificationDate(const QDate& d)
+void UnifiedInfoStorage::addInspectionDateTime(long start, long end)
 {
-    Logger::logInfo(QString("Set verification date in storage: ") + d.toString("dd.MM.yyyy"));
-    m_verificationDate = d;
-    emit verificationDateChanged();
+
+    Logger::logInfo(QString("Set Inspection date in storage: "));
+    m_inspectionDates.push_back({start, end});
+    emit inspectionDatesChanged();
 }
 
 void UnifiedInfoStorage::setModelDevice(const QString& deviceModel)
@@ -320,8 +321,6 @@ void UnifiedInfoStorage::setSn(const QString& sn)
     m_serialNumber = sn;
     emit snChanged();
 }
-
-
 
 void UnifiedInfoStorage::setControlRangeLower(Sensors::ReadingType type, int limit)
 {
@@ -386,18 +385,18 @@ void UnifiedInfoStorage::setDateTimeFromString(const QString& dt)
     }
 }
 
-void UnifiedInfoStorage::setVerificationDateFromString(const QString& date)
+void UnifiedInfoStorage::setInspectionDateFromString(const QString& date)
 {
 
-    Logger::logInfo(QString("setVerificationDateFromString called with: %1").arg(date));
+    // Logger::logInfo(QString("setInspectionDateFromString called with: %1").arg(date));
 
-    if(date.isEmpty()) return;
-    QStringList dateParts = date.split("/");
-    if(dateParts.size() >= 3)
-        m_verificationDate.setDate(dateParts[2].toInt(), dateParts[1].toInt(), dateParts[0].toInt());
-    if(!m_verificationDate.isValid()) {
-        Logger::logWarning("Parsed from string verification date is incorrect");
-    }
+    // if(date.isEmpty()) return;
+    // QStringList dateParts = date.split("/");
+    // if(dateParts.size() >= 3)
+    //     m_inspectionDates.(dateParts[2].toInt(), dateParts[1].toInt(), dateParts[0].toInt());
+    // if(!m_inspectionDates.isValid()) {
+    //     Logger::logWarning("Parsed from string Inspection date is incorrect");
+    // }
 }
 
 void UnifiedInfoStorage::setDate(const QString& date)
@@ -472,6 +471,11 @@ void UnifiedInfoStorage::setPreset(const QVector<TableIntervals::RangeTableEntry
     emit presetDataChanged(preset);
 }
 
+void UnifiedInfoStorage::setViolationsTable(const QVector<TableViolations::ViolationCounters>& data) {
+    m_currentViolations = data;
+    emit violationsDataChanged(data);
+}
+
 void UnifiedInfoStorage::setLocation(const QString& place)
 {
     m_location = place;
@@ -494,102 +498,21 @@ void UnifiedInfoStorage::setTimezone(int shift)
 }
 
 
-void UnifiedInfoStorage::setDeviceState(Device::DeviceState state) {
-    QString stateStr;
-    switch(state) {
-    case Device::NOP:
-        stateStr = tr("NOP");
-        break;
-    case Device::WaitingForCalibration:
-        stateStr = tr("Waiting for calibration");
-        break;
-    case Device::Sleeping:
-        stateStr = tr("Sleeping");
-        break;
-    case Device::WaitingForMeasurement:
-        stateStr = tr("Waiting for measurement");
-        break;
-    case Device::Measurement:
-        stateStr = tr("Measurement");
-        break;
-    case Device::Indication:
-        stateStr = tr("Indication");
-        break;
-    case Device::Setup:
-        stateStr = tr("Setup");
-        break;
-    case Device::Info:
-        stateStr = tr("Info");
-        break;
-    case Device::Pause:
-        stateStr = tr("Pause");
-        break;
-    case Device::AdjustTemp:
-        stateStr = tr("Adjust temperature");
-        break;
-    case Device::Confirmation:
-        stateStr = tr("Confirmation");
-        break;
-    case Device::Connection:
-        stateStr = tr("Connection");
-        break;
-    default:
-        stateStr = tr("Unknown state");
-        break;
-    }
-    Logger::logInfo("Current device state changed: " + stateStr);
+void UnifiedInfoStorage::setDeviceState(Device::DeviceState state, Device::DeviceState prevState) {
+    Device::DeviceState mode;
+    if(state == Device::Sleeping || prevState == Device::Sleeping)
+        mode = Device::WaitingForCalibration;
+    else
+        mode = Device::Measurement;
 
-    m_deviceState = state;
+    Logger::logInfo("Device current state is " + QString::number(state));
+    Logger::logInfo("Device previous state is " + QString::number(prevState));
+    Logger::logInfo("Current device mode changed: " + QString::number(mode));
+
+    m_deviceState = mode;
     emit deviceStateChanged();
 }
 
-void UnifiedInfoStorage::setDevicePrevState(Device::DeviceState prestate) {
-    QString stateStr;
-    switch(prestate) {
-    case Device::NOP:
-        stateStr = tr("NOP");
-        break;
-    case Device::WaitingForCalibration:
-        stateStr = tr("Waiting for calibration");
-        break;
-    case Device::Sleeping:
-        stateStr = tr("Sleeping");
-        break;
-    case Device::WaitingForMeasurement:
-        stateStr = tr("Waiting for measurement");
-        break;
-    case Device::Measurement:
-        stateStr = tr("Measurement");
-        break;
-    case Device::Indication:
-        stateStr = tr("Indication");
-        break;
-    case Device::Setup:
-        stateStr = tr("Setup");
-        break;
-    case Device::Info:
-        stateStr = tr("Info");
-        break;
-    case Device::Pause:
-        stateStr = tr("Pause");
-        break;
-    case Device::AdjustTemp:
-        stateStr = tr("Adjust temperature");
-        break;
-    case Device::Confirmation:
-        stateStr = tr("Confirmation");
-        break;
-    case Device::Connection:
-        stateStr = tr("Connection");
-        break;
-    default:
-        stateStr = tr("Unknown state");
-        break;
-    }
-    Logger::logInfo("Dvice prestate changed: " + stateStr);
-    m_devicePrevState = prestate;
-    emit devicePrevStateChanged();
-}
 
 void UnifiedInfoStorage::setVolumeLevel(uint8_t level)
 {
@@ -740,6 +663,8 @@ void UnifiedInfoStorage::setLogData(const QVector<Data::LogPoint>& data)
                               getControlRangeUpper(Sensors::TemperatureIn),
                               getControlRangeLower(Sensors::HumidityIn),
                               getControlRangeUpper(Sensors::HumidityIn));
+
+    m_processor->scoreInspectionPoints(m_logs, m_inspectionDates);
     // dumpLogs(m_logs);
     updateFilteredLogs();
 }

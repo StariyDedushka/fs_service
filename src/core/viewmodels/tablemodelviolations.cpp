@@ -8,7 +8,6 @@ TableModelViolations::TableModelViolations(TableModelIntervals *intervals, Unifi
     , m_storage(storage)
 {
     m_visualData = toVisualData(m_data);
-    fillFromModel();
 
     Logger::logInfo(QString("[TableModelViolations] Создан, строк: %1").arg(m_data.size()));
 }
@@ -280,44 +279,10 @@ QVector<TableViolations::RowVisualData> TableModelViolations::toVisualData(const
     return visualData;
 }
 
-void TableModelViolations::fillFromModel()
+void TableModelViolations::fillFromModel(const QVector<TableViolations::ViolationCounters>& data)
 {
-    if(!m_intervals) {
-        Logger::logError("No interval table pointer found!");
-        return;
-    }
     beginResetModel();
-
-    m_data.clear();
-
-    // Добавляем заголовок
-    TableViolations::ViolationCounters headerData;
-    headerData.violationMinutes = 404;
-    headerData.totalMinutes = 404;
-    m_data.append(headerData);
-
-    m_data.reserve(m_intervals->rowCount());
-    for (int i = 1; i < m_intervals->rowCount(); i++) {
-        TableViolations::ViolationCounters item;
-
-        QVariant indexVariant = m_intervals->get(i, "index");
-        int idx = indexVariant.toInt();
-
-        Logger::logInfo("FillFromModel: receiving index from model: " + QString::number(idx));
-
-        if(idx == 404) {
-            // Это строка-разделитель (только температура)
-            item.violationMinutes = 404;
-            item.totalMinutes = 404;
-        } else {
-            // Обычная строка с данными
-            item.violationMinutes = 0;
-            item.totalMinutes = 0;
-        }
-        m_data.append(item);
-    }
-
-    m_visualData = toVisualData(m_data);
-
+    m_data = data;
+    m_visualData = toVisualData(data);
     endResetModel();
 }

@@ -99,8 +99,11 @@ void ExportTableSi3k::generateTable() {
         xlsx.write(row, 1,
                    QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
+        QString nonInspection = QString::number(entry.tempCIn, 'f', 1);
+        QString inspection = "|" + nonInspection + "|";
+        QString str = entry.isInspectionPoint ? inspection : nonInspection;
         xlsx.write(row, 2,
-                   QString::number(entry.tempCIn, 'f', 1),
+                   str,
                    row % 2 == 0 ? fmtCellEven : fmtCellOdd);
         xlsx.write(row, 3,
                    entry.tooCold || entry.tooHot ? "Да" : "Нет",

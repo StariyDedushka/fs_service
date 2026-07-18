@@ -27,6 +27,7 @@ Item {
             radius: 8
             Text {
                 id: contents
+                font.pointSize: 14
                 anchors.centerIn: parent
                 text: "placeholder"
             }

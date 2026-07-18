@@ -43,6 +43,7 @@ public:
     virtual QByteArray buildReadStateCommand() const = 0;
     virtual QByteArray buildReadPreStateCommand() const = 0;
     virtual uint8_t parseDeviceState(const QByteArray& data) = 0;
+    virtual uint8_t parseDevicePrevState(const QByteArray& data) = 0;
 
     // EEPROM
     virtual uint8_t getReadEepromCommand() const = 0;
@@ -65,16 +66,16 @@ public:
     virtual uint8_t getSaveSettingsCommand() const = 0;
 
     // Инспекции
-    virtual uint8_t getVerificationEepromStart() const = 0;
-    virtual uint8_t getVerificationEepromLength() const = 0;
-    virtual uint8_t getReadVerificationCommand() const = 0;
-    virtual uint8_t getReadVerificationSizeCommand() const = 0;
-    virtual QByteArray buildReadVerificationCommand() const = 0;
-    virtual QByteArray buildReadVerificationSizeCommand() const = 0;
-    virtual uint8_t getWriteVerificationCommand() const = 0;
-    virtual QByteArray buildWriteVerificationCommand(uint8_t shift) const = 0;
-    virtual int parseVerificationSize(const QByteArray &data) const = 0;
-    virtual QDate parseVerificationDate(const QByteArray& data) = 0;
+    virtual uint8_t getInspectionEepromStart() const = 0;
+    virtual uint8_t getInspectionEepromLength() const = 0;
+    virtual uint8_t getReadInspectionCommand() const = 0;
+    virtual uint8_t getReadInspectionSizeCommand() const = 0;
+    virtual QByteArray buildReadInspectionCommand() const = 0;
+    virtual QByteArray buildReadInspectionSizeCommand() const = 0;
+    virtual uint8_t getWriteInspectionCommand() const = 0;
+    virtual QByteArray buildWriteInspectionCommand(uint8_t shift) const = 0;
+    virtual int parseInspectionSize(const QByteArray &data) const = 0;
+    virtual QVector<std::pair<long, long>> parseInspectionDateTime(const QByteArray& data, long startTime) = 0;
 
     // Firmware
     virtual uint8_t getReadFirmwareCommand() const = 0;

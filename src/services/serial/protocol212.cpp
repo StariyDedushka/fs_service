@@ -266,35 +266,35 @@ std::pair<QDateTime, QDateTime> Protocol212::parseLogStartEndTime(const QByteArr
     return {};
 }
 
-QByteArray Protocol212::buildReadVerificationCommand() const
+QByteArray Protocol212::buildReadInspectionCommand() const
 {
-    return buildCommand(getReadVerificationCommand(), 0, 0);
+    return buildCommand(getReadInspectionCommand(), 0, 0);
 }
 
-QByteArray Protocol212::buildReadVerificationSizeCommand() const
+QByteArray Protocol212::buildReadInspectionSizeCommand() const
 {
-    return buildCommand(getReadVerificationSizeCommand(), 0, 0);
+    return buildCommand(getReadInspectionSizeCommand(), 0, 0);
 }
 
-int Protocol212::parseVerificationSize(const QByteArray &data) const
+int Protocol212::parseInspectionSize(const QByteArray &data) const
 {
     if (data.isEmpty()) return -1;
     return static_cast<uint8_t>(data[0]);
 }
 
-QByteArray Protocol212::buildWriteVerificationCommand(uint8_t shift) const {
-    return buildCommand(getWriteVerificationCommand(), 0, getVerificationEepromStart() + shift);
+QByteArray Protocol212::buildWriteInspectionCommand(uint8_t shift) const {
+    return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QDate Protocol212::parseVerificationDate(const QByteArray& data) {
+QVector<std::pair<long, long>> Protocol212::parseInspectionDateTime(const QByteArray& data, long startTime) {
     QString year = QString::number(bcdToByte(data[28]))
                  + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
     QString month = QString::number(bcdToByte(data[30]));
     QString day = QString::number(bcdToByte(data[31]));
-    QDate verificationDate(year.toInt(), month.toInt(), day.toInt());
-    if(!verificationDate.isValid() || verificationDate.isNull())
-        return QDate();
-    return verificationDate;
+    QDate InspectionDate(year.toInt(), month.toInt(), day.toInt());
+    if(!InspectionDate.isValid() || InspectionDate.isNull())
+        return {};
+    return {};
 }
 
 QString Protocol212::parseFirmwareVersion(const QByteArray &data) const
@@ -506,5 +506,9 @@ QByteArray Protocol212::buildReadPreStateCommand() const {
 }
 
 uint8_t Protocol212::parseDeviceState(const QByteArray& data) {
+    return 10;
+}
+
+uint8_t Protocol212::parseDevicePrevState(const QByteArray& data) {
     return 10;
 }

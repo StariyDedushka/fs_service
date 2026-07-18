@@ -41,13 +41,15 @@ public:
     bool setData(const QModelIndex &index, const QVariant &value, int role = Qt::EditRole) override;
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
+    Q_INVOKABLE void fillFromModel(const QVector<TableViolations::ViolationCounters>& data);
+
 signals:
     void countChanged();
+    void calculated();
 
 private:
     QVector<TableViolations::RowVisualData> toVisualData(const QVector<TableViolations::ViolationCounters>& data);
     QVariant headerData(int column, int role) const;
-    void fillFromModel();
 
     QVector<TableViolations::RowVisualData> m_visualData;
     QVector<TableViolations::ViolationCounters> m_data;

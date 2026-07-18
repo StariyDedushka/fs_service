@@ -16,25 +16,28 @@ class PdfExporterSi3k : public AbstractPdfExporter
 
 public:
     explicit PdfExporterSi3k(UnifiedInfoStorage *storage);
-    void setInspectionsIncluded(bool included);
-    void setTableIncluded(bool included);
-    // void attachTablePage() override;
-    // void attachInspectionsPage() override;
 
 public slots:
     void createPdf() override;
     QString createHeader() override;
+    void setInspectionsIncluded(bool included) override { m_inspectionIncluded = included; }
+    void setTableIncluded(bool included) override { m_dataTableIncluded = included; }
 
 
 signals:
     void pdfCreated();
 private:
+    void drawStatPage(QPainter& painter);
+    void attachPage();
+    void drawTablePage(QPainter& painter);
+    void drawInspectionsPage(QPainter& painter);
+    void attachXlsxFile();
     QString m_filePath = "report_si3k.pdf";
     QPdfWriter m_writer;
     void openPDF() const override;
     UnifiedInfoStorage *m_storage;
-    bool m_inspectionIncluded = true;
-    bool m_dataTableIncluded = true;
+    bool m_inspectionIncluded = false;
+    bool m_dataTableIncluded = false;
 
 };
 

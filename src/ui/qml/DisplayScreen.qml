@@ -270,7 +270,7 @@ Item {
                 active: false
             }
             LcdSign2 {
-                id: verificationSign
+                id: inspectionSign
                 width: 160; height: 25
                 anchors.horizontalCenter: parent.horizontalCenter
                 fontSize: 16
