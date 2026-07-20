@@ -81,6 +81,8 @@ Item {
                     id: deviceStatusIndicator
                     implicitWidth: 180; implicitHeight: 40
                     color: "#ffffff"
+                    enabled: device === "si3k"
+                    visible: enabled
                     radius: 15
                 Text {
                     anchors.centerIn: parent

@@ -14,7 +14,7 @@ void PdfExporterSi3k::drawStatPage(QPainter& painter) {
     const int pageWidth = m_writer.width();
     const int pageHeight = m_writer.height();
     const int leftColX = 70;
-    const int rightColX = pageWidth - 200;
+    const int rightColX = pageWidth - 900;
     int currentY = 60;
 
     // --- Заголовок ---
@@ -27,14 +27,14 @@ void PdfExporterSi3k::drawStatPage(QPainter& painter) {
         painter.drawText(QPoint(leftColX, currentY), line);
         currentY += painter.fontMetrics().height() + 15;
     }
-    painter.drawText(QPoint(leftColX + 100, currentY), "Отчёт по циклу регистрации температуры");
+    painter.drawText(QPoint(leftColX + 300, currentY), "Отчёт по циклу регистрации температуры");
     currentY += 50;
-    painter.drawText(QPoint(leftColX + 100, currentY),
+    painter.drawText(QPoint(leftColX + 300, currentY),
                      QString("С %1 по %2")
                          .arg(m_storage->getLogStartTimeString())
                          .arg(m_storage->getLogEndTimeString()));
 
-    currentY += 54;
+    currentY += 90;
 
     // --- Изображение ---
     QImage image("chart.png");
@@ -122,8 +122,8 @@ void PdfExporterSi3k::drawStatPage(QPainter& painter) {
 
     drawRow("", "");
 
-    drawRow("РЕЗУЛЬТАТ РЕГИСТРАЦИИ:", "ВСТАВИТЬ ТЕКСТ");
-
+    QString violation = m_storage->getIsCriticalViolation() ? "НАРУШЕНИЕ" : "НОРМА";
+    drawRow("РЕЗУЛЬТАТ РЕГИСТРАЦИИ:", violation);
     painter.restore();
 }
 
@@ -139,7 +139,6 @@ void PdfExporterSi3k::createPdf()
     m_writer.setResolution(dpi);
     m_writer.setTitle("Отчёт по циклу регистрации температуры");
 
-    // Создаем ОДИН painter на весь документ
     QPainter painter(&m_writer);
 
     qDebug() << "Drawing stat page...";

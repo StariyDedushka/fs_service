@@ -702,6 +702,27 @@ void UnifiedInfoStorage::cutLogData(QVector<Data::LogPoint>& data)
     }
 }
 
+void UnifiedInfoStorage::checkForExceedingViolations(const QVector<TableViolations::ViolationCounters> &table) {
+    auto& rangesTable = m_currentPreset;
+    for(int i = 0; i < table.size(); i++) {
+        for(int k = 0; k < rangesTable.size(); k++) {
+            if(table.at(i).totalMinutes > rangesTable.at(i).allowedDuration && rangesTable.at(i).isCumulative) {
+                m_criticalViolation = true;
+                emit criticalViolationFound();
+            } else if(table.at(i).violationMinutes > rangesTable.at(i).allowedDuration)
+                m_criticalViolation = true;
+                emit criticalViolationFound();
+        }
+    }
+}
+
+// QVector<Data::LogPoint> UnifiedInfoStorage::getThinnedByTime(int timeStep) const {
+//     QVector<Data::LogPoint> result;
+//     for(int i = 0; i < m_logs.size() - timeStep + 1; i+= timeStep)
+//         result.append(m_logs.at(i));
+//     return result;
+// }
+
 void UnifiedInfoStorage::updateFilteredLogs()
 {
     m_logsCut = m_logs;

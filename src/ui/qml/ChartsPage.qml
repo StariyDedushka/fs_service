@@ -317,34 +317,46 @@ Popup {
     width: 350; height: 250
     anchors.centerIn: root
     Rectangle {
-    id: settingsPopupRect
-    anchors.fill: parent
+        id: settingsPopupRect
+        anchors.fill: parent
     Column {
         id: col
         anchors.left: parent.left
         anchors.top: parent.top
-        width: 200; height: 50 * 2
+        width: 200; height: 40 * 4
         anchors.margins: 10
         LabeledCheckbox {
-        id: setInspectionsOn
-        labelText: qsTr("Включить инспекции в отчёт")
-        property bool activated: checked
-        onActive: {
-            if(active)
+            id: setInspectionsOn
+            labelText: qsTr("Включить инспекции в отчёт")
+            property bool activated: checked
+            onActive: {
+                if(active)
                 PdfExportDispatcher.exporter.setInspectionsIncluded(true)
-            else
+                else
                 PdfExportDispatcher.exporter.setInspetionsIncluded(false)
-        }
+            }
         }
         LabeledCheckbox {
-        id: setTableOn
-        labelText: qsTr("Включить таблицу в отчёт")
-        onActive: {
-            if(active)
+            id: setTableOn
+            labelText: qsTr("Включить таблицу в отчёт")
+            onActive: {
+                if(active)
                 PdfExportDispatcher.exporter.setTableIncluded(true)
-            else
+                else
                 PdfExportDispatcher.exporter.setTableIncluded(false)
+            }
         }
+
+        LabeledField {
+            id: intervalInput
+            property int interval: 1
+            onEdited: {
+                interval = contents
+            }
+        }
+        LabeledCheckbox {
+            id: includeHeadersInput
+            property bool includeHeaders: checked ? true : false
         }
         }
     }
@@ -356,10 +368,13 @@ Popup {
     anchors.margins: 10
     width: 150
     onClicked: {
-            popup.open()
+        popup.open()
         settingsPopup.close()
-            TableExportDispatcher.exporter.generateTable()
-            PdfExportDispatcher.exporter.createPdf()
+        TableExportDispatcher.exporter.setTableSettings(
+                    intervalInput.interval,
+                    includeHeadersInput.includeHeaders)
+        TableExportDispatcher.exporter.generateTable()
+        PdfExportDispatcher.exporter.createPdf()
         }
 
     }

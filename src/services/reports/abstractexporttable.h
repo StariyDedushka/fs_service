@@ -20,6 +20,7 @@ class AbstractExportTable: public QObject
 
 public slots:
     virtual void generateTable() = 0;
+    virtual void setTableSettings(uint timeStep, bool headersOnEachPage) = 0;
 
 signals:
     void generated();
@@ -27,6 +28,7 @@ signals:
 
 private:
     virtual bool createFile() = 0;
+    virtual void generateHeader() = 0;
 
 };
 

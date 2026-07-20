@@ -89,6 +89,8 @@ public:
     int getMeasureInterval() const { return m_measureInterval; }
     int getStartDelay() const { return m_startDelay; }
     QVector<Data::LogPoint> getLogData() { return m_logs; }
+    // QVector<Data::LogPoint> getThinnedByTime(int timeStep = 1) const;
+
     // methods for real time checks
     Q_INVOKABLE bool checkForViolation() const;
 
@@ -120,6 +122,8 @@ public:
 
     int getIntervalViolationTime(int index, int row) const;
     int getIntervalViolationTimeTotal(int index, int row) const;
+
+    bool getIsCriticalViolation() const { return m_criticalViolation; }
 
     QString getLocation() const { return m_location; }
     QString getResponsible() const { return m_responsible; }
@@ -218,6 +222,7 @@ signals:
     void presetIndexChanged(int index);
     void presetDataChanged(const QVector<TableIntervals::RangeTableEntry>& data);
     void violationsDataChanged(const QVector<TableViolations::ViolationCounters>& data);
+    void criticalViolationFound();
 
 private:
     void updateFilteredLogs();
@@ -226,6 +231,7 @@ private:
     QString getMinutesSuffix(int minutes);
     void dumpLogs(const QVector<Data::LogPoint>& data);
 
+    void checkForExceedingViolations(const QVector<TableViolations::ViolationCounters> &table);
     std::unique_ptr<LogProcessor> m_processor;
 
     uint m_timezoneShift = 0;
@@ -266,6 +272,7 @@ private:
     std::array<bool, 9> m_controlSettings = { false };
     bool m_isInnerSensor = true;
     bool m_isControlled = true;
+    bool m_criticalViolation = false;
 
     float m_inTemp= 0;
     float m_outTemp= 0;
