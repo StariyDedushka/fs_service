@@ -172,12 +172,15 @@ void ApplicationContext::initConnections()
             m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
     connect(m_si3kTableHandler.get(), &Si3kRangeTableHandler::rangeTableReadFinished,
-            m_unifiedStorage.get(), &UnifiedInfoStorage::setPreset, Qt::QueuedConnection);
+            m_unifiedStorage.get(), &UnifiedInfoStorage::setTableIntervalsData, Qt::QueuedConnection);
     connect(m_si3kTableHandler.get(), &Si3kRangeTableHandler::violationCountersReadFinished,
             m_unifiedStorage.get(), &UnifiedInfoStorage::setViolationsTable, Qt::QueuedConnection);
 
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::violationsDataChanged,
             m_tableViolations.get(), &TableModelViolations::fillFromModel, Qt::QueuedConnection);
+
+    connect(m_tableIntervals.get(), &TableModelIntervals::modelChanged,
+            m_unifiedStorage.get(), &UnifiedInfoStorage::setTableIntervalsData);
 
 }
 

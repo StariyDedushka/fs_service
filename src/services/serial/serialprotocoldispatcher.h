@@ -76,6 +76,7 @@ public slots:
     void downloadData();
     Q_INVOKABLE void preloadTableData();
     Q_INVOKABLE void readViolationCounters();
+    Q_INVOKABLE void writeDataToTable();
 
 signals:
     void availableProtocolsChanged();

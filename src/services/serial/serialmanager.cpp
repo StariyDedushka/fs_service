@@ -22,7 +22,7 @@ SerialManager::~SerialManager()
 void SerialManager::setupPollTimer()
 {
     m_pollTimer = new QTimer();
-    m_pollTimer->setInterval(3 * 1000); // 3 seconds
+    m_pollTimer->setInterval(8 * 1000); // 3 seconds
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::pollPorts);

@@ -100,11 +100,18 @@ void SerialProtocolDispatcher::closeActivePort()
     }, Qt::QueuedConnection);
 }
 
-// download data before the primary data: logs, time, etc.
+// download si3k's specific table data before the primary device data
 void SerialProtocolDispatcher::preloadTableData() {
     Logger::logInfo("Calling range table handler data download from dispatcher...");
     QMetaObject::invokeMethod(m_manager, [this]() {
         m_si3kTableHandler->readRangeTable();
+    }, Qt::QueuedConnection);
+}
+
+void SerialProtocolDispatcher::writeDataToTable() {
+    Logger::logInfo("Calling range table handler data write from dispatcher...");
+    QMetaObject::invokeMethod(m_manager, [this]() {
+        m_si3kTableHandler->writeRangeTable(m_storage->getPreset());
     }, Qt::QueuedConnection);
 }
 

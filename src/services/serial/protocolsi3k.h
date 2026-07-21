@@ -131,7 +131,7 @@ public:
     uint8_t getRangeTableTempStart() const override { return 0x24; }
     uint8_t getRangeTableTimeStart() const override { return 0x32; }
     uint8_t getRangeTableTypeAddr()  const override { return 0x3F; }
-    uint8_t getRangeTableCount()     const override { return 6; }
+    uint8_t getRangeTableCount()     const override { return 15; }
 
     QByteArray buildReadRangeTableTempsCommand() const override;
     QByteArray buildReadRangeTableTimesCommand() const override;

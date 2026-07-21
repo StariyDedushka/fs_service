@@ -458,17 +458,21 @@ void UnifiedInfoStorage::setLogDataRange(double from, double to)
     updateFilteredLogs();
 }
 
-void UnifiedInfoStorage::setPresetIndex(int index) {
+void UnifiedInfoStorage::setTableIntervalsDataIndex(int index) {
     m_currentPresetIndex = index;
     Logger::logInfo("Current table preset changed in storage: num. "
                     + QString::number(index));
     // emit presetChanged(index);
 }
 
-void UnifiedInfoStorage::setPreset(const QVector<TableIntervals::RangeTableEntry>& preset) {
+void UnifiedInfoStorage::setTableIntervalsData(const QVector<TableIntervals::RangeTableEntry>& preset) {
     m_currentPreset = preset;
-    Logger::logInfo("Set new preset in storage");
-    emit presetDataChanged(preset);
+    Logger::logInfo("Set new table intervals data model in storage");
+    for(auto& entry : preset) {
+        Logger::logInfo("At index" + QString::number(entry.index)
+                        + " " + QString::number(entry.allowedDuration));
+    }
+    emit tableIntervalsDataModelChanged(preset);
 }
 
 void UnifiedInfoStorage::setViolationsTable(const QVector<TableViolations::ViolationCounters>& data) {

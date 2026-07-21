@@ -535,31 +535,28 @@ QByteArray ProtocolSi3k::buildReadRangeTableTypeCommand() const
     return buildReadEepromCommand(getRangeTableTypeAddr());
 }
 
+// protocols/si3k/protocolsi3k.cpp — parseRangeTable (15 строк)
 QVector<TableIntervals::RangeTableEntry> ProtocolSi3k::parseRangeTable(
     const QByteArray &tempData,
     const QByteArray &timeData,
     uint8_t typeByte) const
 {
     QVector<TableIntervals::RangeTableEntry> result;
-    const int count = getRangeTableCount();  // 6
+    const int count = 6;
 
-    if (tempData.size() < count * 2 || timeData.size() < count * 2) {
+    if (tempData.size() < 12 || timeData.size() < 12) {
         Logger::logError("parseRangeTable: insufficient data");
         return result;
     }
 
-    // Парсим температуры (6 значений)
     double temps[6] = {};
     for (int i = 0; i < count; ++i) {
         qint16 raw = (static_cast<quint8>(tempData[i * 2]) << 8)
         | static_cast<quint8>(tempData[i * 2 + 1]);
         if (raw & 0x8000) raw |= -65536;
         temps[i] = raw / 10.0;
-
-        Logger::logInfo(QString("Temp[%1]: raw=%2, value=%3").arg(i).arg(raw).arg(temps[i]));
     }
 
-    // Парсим допустимые времена (6 значений)
     int durations[6] = {};
     for (int i = 0; i < count; ++i) {
         qint16 raw = (static_cast<quint8>(timeData[i * 2]) << 8)
@@ -587,63 +584,80 @@ QVector<TableIntervals::RangeTableEntry> ProtocolSi3k::parseRangeTable(
         return e;
     };
 
-    // 15 строк как в пресете
-    result.append(boundary(-40.0));                              // [0]
-    result.append(data(1, durations[0], (typeByte >> 0) & 1));  // [1]
-    result.append(boundary(temps[0]));                           // [2] граница 1 (ниже нормы)
-    result.append(data(2, durations[1], (typeByte >> 1) & 1));  // [3]
-    result.append(boundary(temps[1]));                           // [4] граница 2 (нижняя норма)
-    result.append(norm());                                       // [5] НОРМА
-    result.append(boundary(temps[2]));                           // [6] граница 3 (верхняя норма)
-    result.append(data(3, durations[2], (typeByte >> 2) & 1));  // [7]
-    result.append(boundary(temps[3]));                           // [8] граница 4
-    result.append(data(4, durations[3], (typeByte >> 3) & 1));  // [9]
-    result.append(boundary(temps[4]));                           // [10] граница 5
-    result.append(data(5, durations[4], (typeByte >> 4) & 1));  // [11]
-    result.append(boundary(temps[5]));                           // [12] граница 6
-    result.append(data(6, durations[5], (typeByte >> 5) & 1));  // [13]
-    result.append(boundary(70.0));                               // [14]
+    // 15 строк
+    result.append(boundary(-40.0));                              // 0
+    result.append(data(1, durations[0], (typeByte >> 0) & 1));  // 1
+    result.append(boundary(temps[0]));                           // 2
+    result.append(data(2, durations[1], (typeByte >> 1) & 1));  // 3
+    result.append(boundary(temps[1]));                           // 4
+    result.append(norm());                                       // 5
+    result.append(boundary(temps[2]));                           // 6
+    result.append(data(3, durations[2], (typeByte >> 2) & 1));  // 7
+    result.append(boundary(temps[3]));                           // 8
+    result.append(data(4, durations[3], (typeByte >> 3) & 1));  // 9
+    result.append(boundary(temps[4]));                           // 10
+    result.append(data(5, durations[4], (typeByte >> 4) & 1));  // 11
+    result.append(boundary(temps[5]));                           // 12
+    result.append(data(6, durations[5], (typeByte >> 5) & 1));  // 13
+    result.append(boundary(70.0));                               // 14
 
     return result;
 }
 
+// protocols/si3k/protocolsi3k.cpp — buildWriteRangeTableCommand (из 15 строк)
 QByteArray ProtocolSi3k::buildWriteRangeTableCommand(const QVector<TableIntervals::RangeTableEntry> &table) const
 {
-    if (table.size() != getRangeTableCount()) {
-        Logger::logError("buildWriteRangeTableCommand: invalid table size");
+    if (table.size() != 15) {
+        Logger::logError(QString("buildWriteRangeTableCommand: invalid table size %1").arg(table.size()));
         return QByteArray();
     }
+
+    double temps[6] = {
+        table[2].temperature, table[4].temperature,
+        table[6].temperature, table[8].temperature,
+        table[10].temperature, table[12].temperature
+    };
+    int durations[6] = {
+        table[1].allowedDuration, table[3].allowedDuration,
+        table[7].allowedDuration, table[9].allowedDuration,
+        table[11].allowedDuration, table[13].allowedDuration
+    };
+    bool cumulative[6] = {
+        table[1].isCumulative, table[3].isCumulative,
+        table[7].isCumulative, table[9].isCumulative,
+        table[11].isCumulative, table[13].isCumulative
+    };
 
     QByteArray commands;
     const uint8_t tempStart = getRangeTableTempStart();
     const uint8_t timeStart = getRangeTableTimeStart();
 
-    for (int i = 0; i < table.size(); ++i) {
-        qint16 tempRaw = static_cast<qint16>(table[i].temperature * 10);
-        commands.append(buildWriteEepromCommand(
-            static_cast<uint8_t>((tempRaw >> 8) & 0xFF), tempStart + i * 2));
-        commands.append(buildWriteEepromCommand(
-            static_cast<uint8_t>(tempRaw & 0xFF), tempStart + i * 2 + 1));
+    for (int i = 0; i < 6; ++i) {
+        qint16 tempRaw = static_cast<qint16>(temps[i] * 10);
+        commands.append(buildWriteEepromCommand(static_cast<uint8_t>((tempRaw >> 8) & 0xFF), tempStart + i * 2));
+        commands.append(buildWriteEepromCommand(static_cast<uint8_t>(tempRaw & 0xFF), tempStart + i * 2 + 1));
     }
-
-    for (int i = 0; i < table.size(); ++i) {
-        qint16 timeRaw = static_cast<qint16>(table[i].allowedDuration);
-        commands.append(buildWriteEepromCommand(
-            static_cast<uint8_t>((timeRaw >> 8) & 0xFF), timeStart + i * 2));
-        commands.append(buildWriteEepromCommand(
-            static_cast<uint8_t>(timeRaw & 0xFF), timeStart + i * 2 + 1));
+    for (int i = 0; i < 6; ++i) {
+        qint16 timeRaw = static_cast<qint16>(durations[i]);
+        commands.append(buildWriteEepromCommand(static_cast<uint8_t>((timeRaw >> 8) & 0xFF), timeStart + i * 2));
+        commands.append(buildWriteEepromCommand(static_cast<uint8_t>(timeRaw & 0xFF), timeStart + i * 2 + 1));
     }
 
     uint8_t typeByte = 0;
-    for (int i = 0; i < table.size(); ++i) {
-        if (table[i].isCumulative) {
-            typeByte |= (1 << i);
-        }
+    for (int i = 0; i < 6; ++i) {
+        if (cumulative[i]) typeByte |= (1 << i);
     }
-    commands.append(buildWriteEepromCommand(typeByte, getRangeTableTypeAddr()));
 
+    Logger::logInfo(QString("Writing temps: %1 %2 %3 %4 %5 %6")
+                        .arg(temps[0]).arg(temps[1]).arg(temps[2]).arg(temps[3]).arg(temps[4]).arg(temps[5]));
+    Logger::logInfo(QString("Writing durations: %1 %2 %3 %4 %5 %6")
+                        .arg(durations[0]).arg(durations[1]).arg(durations[2]).arg(durations[3]).arg(durations[4]).arg(durations[5]));
+    Logger::logInfo(QString("Writing typeByte: 0x%1").arg(typeByte, 2, 16, QChar('0')));
+
+    commands.append(buildWriteEepromCommand(typeByte, getRangeTableTypeAddr()));
     return commands;
 }
+
 
 // ==================== СЧЁТЧИКИ НАРУШЕНИЙ ====================
 

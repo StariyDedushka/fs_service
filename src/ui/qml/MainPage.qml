@@ -151,15 +151,29 @@ Item {
             BouncyButton {
                 id: readTableBtn
 
+                width: tableLeft.width / 4; height: 40
                 anchors.top: tableLeft.bottom
                 anchors.margins: 20
+                anchors.left: tableLeft.left
                 enabled: tableLeft.enabled
                 visible: enabled
-                anchors.horizontalCenter: tableLeft.horizontalCenter
-                width: tableLeft.width / 4; height: 40
                 text: qsTr("Прочитать")
                 onClicked: {
                     SerialDispatcher.preloadTableData()
+                }
+            }
+            BouncyButton {
+                id: writeTableBtn
+
+                width: tableLeft.width / 4; height: 40
+                anchors.top: tableLeft.bottom
+                anchors.left: readTableBtn.right
+                anchors.margins: 20
+                enabled: tableLeft.enabled
+                visible: enabled
+                text: qsTr("Записать")
+                onClicked: {
+                    SerialDispatcher.writeDataToTable()
                 }
             }
 
@@ -168,7 +182,6 @@ Item {
                 enabled: tableRight.enabled
                 visible: enabled
                 anchors.top: tableRight.bottom
-                anchors.horizontalCenter: tableRight.horizontalCenter
                 anchors.margins: 20
                 width: tableRight.width / 2; height: 40
                 text: qsTr("Прочитать")

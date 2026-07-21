@@ -21,7 +21,7 @@ class UnifiedInfoStorage : public QObject
     Q_PROPERTY(QDateTime dateTime READ getDateTime WRITE setDateTime NOTIFY dateTimeChanged)
     // Q_PROPERTY(QDateTime InspectionDate READ getInspectionDateTimes /*WRITE setInspectionDate*/ NOTIFY inspectionDatesChanged)
     Q_PROPERTY(Device::DeviceState deviceState READ getDeviceState NOTIFY deviceStateChanged)
-    Q_PROPERTY(uint8_t presetIndex READ getPresetIndex WRITE setPresetIndex NOTIFY presetIndexChanged)
+    Q_PROPERTY(uint8_t presetIndex READ getPresetIndex WRITE setTableIntervalsDataIndex NOTIFY presetIndexChanged)
 
     // Свойства измерений
     Q_PROPERTY(int measureInterval READ getMeasureInterval WRITE setMeasureInterval NOTIFY intervalChanged)
@@ -165,7 +165,6 @@ public:
     void setSensorType211(bool isInner);
     void setDeviceState(Device::DeviceState state, Device::DeviceState prevState);
     // void setDevicePrevState(Device::DeviceState prestate);
-    void setPreset(const QVector<TableIntervals::RangeTableEntry>& preset);
 
     // Методы для QML
     Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
@@ -183,7 +182,7 @@ public:
     Q_INVOKABLE void setLocation(const QString& place);
     Q_INVOKABLE void setResponsible(const QString& name);
     Q_INVOKABLE void setCompany(const QString& company);
-    Q_INVOKABLE void setPresetIndex(int index);
+    Q_INVOKABLE void setTableIntervalsDataIndex(int index);
 
     // void setInnerTempRange(int lower, int upper);
     // void setOuterTempRange(int lower, int upper);
@@ -194,6 +193,7 @@ public slots:
     void setLogData(const QVector<Data::LogPoint>& data);
     Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max);
     void setViolationsTable(const QVector<TableViolations::ViolationCounters>& data);
+    void setTableIntervalsData(const QVector<TableIntervals::RangeTableEntry>& preset);
 
 protected:
     void decimateLogToSize(QVector<Data::LogPoint>& data);
@@ -220,7 +220,7 @@ signals:
     void deviceStateChanged();
     void devicePrevStateChanged();
     void presetIndexChanged(int index);
-    void presetDataChanged(const QVector<TableIntervals::RangeTableEntry>& data);
+    void tableIntervalsDataModelChanged(const QVector<TableIntervals::RangeTableEntry>& data);
     void violationsDataChanged(const QVector<TableViolations::ViolationCounters>& data);
     void criticalViolationFound();
 

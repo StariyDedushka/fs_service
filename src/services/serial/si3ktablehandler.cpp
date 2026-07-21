@@ -12,21 +12,34 @@ void Si3kRangeTableHandler::readRangeTable()
     auto *proto = dynamic_cast<ProtocolSi3k*>(m_manager->protocol());
     if (!proto) return;
 
-    QByteArray tempCmds = proto->buildReadRangeTableTempsCommand();
-    QByteArray tempData = m_manager->requestData(tempCmds, 60, 3000);
+    QByteArray tempData;
+    for (int i = 0; i < 12; ++i) {
+        QByteArray cmd = proto->buildReadEepromCommand(0x24 + i);
+        QByteArray resp = m_manager->requestData(cmd, 200, 2000);
+        if (!resp.isEmpty()) {
+            tempData.append(resp.at(0));
+        } else {
+            Logger::logWarning(QString("No response for temp addr 0x%1").arg(0x24 + i, 0, 16));
+        }
+    }
 
-    QByteArray timeCmds = proto->buildReadRangeTableTimesCommand();
-    QByteArray timeData = m_manager->requestData(timeCmds, 60, 3000);
+    Logger::logInfo(QString("TempData size: %1").arg(tempData.size()));
 
-    QByteArray typeCmd = proto->buildReadRangeTableTypeCommand();
+    QByteArray timeData;
+    for (int i = 0; i < 12; ++i) {
+        QByteArray cmd = proto->buildReadEepromCommand(0x32 + i);
+        QByteArray resp = m_manager->requestData(cmd, 200, 2000);
+        if (!resp.isEmpty()) {
+            timeData.append(resp.at(0));
+        } else {
+            Logger::logWarning(QString("No response for time addr 0x%1").arg(0x32 + i, 0, 16));
+        }
+    }
 
-    Logger::logInfo(QString("TypeCmd hex: %1").arg(QString(typeCmd.toHex(' '))));
-    Logger::logInfo(QString("TypeCmd size: %1").arg(typeCmd.size()));
+    Logger::logInfo(QString("TimeData size: %1").arg(timeData.size()));
 
-    QByteArray typeResp = m_manager->requestData(typeCmd, 60, 1000);
-
-    Logger::logInfo(QString("TypeResp hex: %1").arg(QString(typeResp.toHex(' '))));
-    Logger::logInfo(QString("TypeResp size: %1").arg(typeResp.size()));
+    QByteArray typeCmd = proto->buildReadEepromCommand(0x3F);
+    QByteArray typeResp = m_manager->requestData(typeCmd, 200, 2000);
 
     if (tempData.size() < 12 || timeData.size() < 12 || typeResp.isEmpty()) {
         Logger::logError(QString("Failed: temp=%1 time=%2 type=%3")
@@ -36,14 +49,6 @@ void Si3kRangeTableHandler::readRangeTable()
 
     uint8_t typeByte = static_cast<uint8_t>(typeResp[0]);
     auto table = proto->parseRangeTable(tempData, timeData, typeByte);
-    Logger::logInfo(QString("Parsed table size: %1").arg(table.size()));
-    for (const auto &entry : table) {
-        Logger::logInfo(QString("  Entry %1: temp=%2, dur=%3, cum=%4")
-                            .arg(entry.index)
-                            .arg(entry.temperature)
-                            .arg(entry.allowedDuration)
-                            .arg(entry.isCumulative));
-    }
     emit rangeTableReadFinished(table);
 }
 
@@ -55,7 +60,17 @@ void Si3kRangeTableHandler::writeRangeTable(const QVector<TableIntervals::RangeT
         return;
     }
 
-    QByteArray commands = proto->buildWriteRangeTableCommand(table);
+    QVector<TableIntervals::RangeTableEntry> data;
+    if (table.size() == 16) {
+        data = table.mid(1);  // убрать заголовок, оставить 15 строк
+    } else if (table.size() == 15) {
+        data = table;
+    } else {
+        Logger::logError(QString("Invalid table size: %1").arg(table.size()));
+        return;
+    }
+
+    QByteArray commands = proto->buildWriteRangeTableCommand(data);
     m_manager->sendCommands(commands);
 
     Logger::logInfo("Range table written successfully");
