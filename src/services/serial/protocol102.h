@@ -18,6 +18,7 @@ public:
 
     // Handshake
     uint8_t getHandshakeCommand() const override { return 0x15; }
+    QByteArray buildHandshakeCommand() const override;
     bool isValidHandshakeResponse(const QByteArray &response) const override;
     QString parseDeviceType(const QByteArray &response) const override;
 
@@ -59,7 +60,7 @@ public:
     // Инспекции
     uint8_t getInspectionEepromStart() const override { return 0x12; }
     uint8_t getInspectionEepromLength() const override { return 4; }
-    uint8_t getReadInspectionCommand() const override { return 0x3B; }
+    uint8_t getReadInspectionCommand() const override { return 0x15; }
     uint8_t getReadInspectionSizeCommand() const override { return 0x3A; }
     QByteArray buildReadInspectionCommand() const override;
     QByteArray buildReadInspectionSizeCommand() const override;
@@ -110,8 +111,8 @@ public:
     bool supportsControlRanges() const override;
 
     // Интервал и задержка
-    uint8_t getMeasureIntervalEeprom() const override { return 0x20; }
-    uint8_t getStartDelayEeprom() const override { return 0x21; }
+    uint8_t getMeasureIntervalEeprom() const override { return 0x00; }
+    uint8_t getStartDelayEeprom() const override { return 0x00; }
     QByteArray buildReadMeasureIntervalCommand() const override;
     QByteArray buildReadStartDelayCommand() const override;
 

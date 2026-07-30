@@ -27,6 +27,7 @@ public slots:
 signals:
     void pdfCreated();
 private:
+    const int m_dpi = 300;
     void drawStatPage(QPainter& painter);
     void attachPage();
     void drawTablePage(QPainter& painter);

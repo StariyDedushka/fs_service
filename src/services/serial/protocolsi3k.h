@@ -19,6 +19,7 @@ public:
 
     // Handshake
     uint8_t getHandshakeCommand() const override { return 57; }
+    QByteArray buildHandshakeCommand() const override;
     bool isValidHandshakeResponse(const QByteArray &response) const override;
     QString parseDeviceType(const QByteArray &response) const override;
 

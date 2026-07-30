@@ -31,6 +31,10 @@ bool ProtocolSi3k::isValidHandshakeResponse(const QByteArray &response) const
             static_cast<uint8_t>(response[1]) == 3);
 }
 
+QByteArray ProtocolSi3k::buildHandshakeCommand() const {
+    return buildCommand(getHandshakeCommand(), 0, 0);
+}
+
 bool ProtocolSi3k::parseForError(const QByteArray& response) const {
     return response == 0xFC;
 }

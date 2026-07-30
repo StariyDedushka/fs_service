@@ -81,8 +81,8 @@ Item {
                     id: deviceStatusIndicator
                     implicitWidth: 180; implicitHeight: 40
                     color: "#ffffff"
-                    enabled: device === "si3k"
-                    visible: enabled
+                    // enabled: device === "si3k"
+                    // visible: enabled
                     radius: 15
                 Text {
                     anchors.centerIn: parent
@@ -151,24 +151,34 @@ Item {
             BouncyButton {
                 id: readTableBtn
 
-                width: tableLeft.width / 4; height: 40
+                width: tableLeft.width / 2; height: 40
                 anchors.top: tableLeft.bottom
-                anchors.margins: 20
                 anchors.left: tableLeft.left
                 enabled: tableLeft.enabled
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomRightRadius: 0
                 visible: enabled
                 text: qsTr("Прочитать")
                 onClicked: {
                     SerialDispatcher.preloadTableData()
                 }
+            Rectangle {
+                id: tableBtnDivider
+                width: 2; height: readTableBtn.height
+                color: "#bbbbbb"
+                anchors.left: readTableBtn.right
+            }
             }
             BouncyButton {
                 id: writeTableBtn
 
-                width: tableLeft.width / 4; height: 40
+                width: tableLeft.width / 2; height: 40
                 anchors.top: tableLeft.bottom
+                topLeftRadius: 0
+                topRightRadius: 0
+                bottomLeftRadius: 0
                 anchors.left: readTableBtn.right
-                anchors.margins: 20
                 enabled: tableLeft.enabled
                 visible: enabled
                 text: qsTr("Записать")
@@ -182,6 +192,7 @@ Item {
                 enabled: tableRight.enabled
                 visible: enabled
                 anchors.top: tableRight.bottom
+                anchors.horizontalCenter: tableRight.horizontalCenter
                 anchors.margins: 20
                 width: tableRight.width / 2; height: 40
                 text: qsTr("Прочитать")
@@ -194,7 +205,7 @@ Item {
             TableIntervals {
                 id: tableLeft
                 implicitWidth: 400; implicitHeight: 400
-                isVisible: root.connected
+                isVisible: device === "si3k" && root.connected
                 y: isVisible ? parent.y + 90 : 0
                 x: parent.x + 50
 
@@ -204,7 +215,7 @@ Item {
             TableViolations {
                 id: tableRight
                 implicitWidth: 150; implicitHeight: 400
-                isVisible: root.dataReceived
+                isVisible: device === "si3k" && root.dataReceived
                 y: isVisible ? parent.y + 90 : 0
                 x: tableLeft.x + tableLeft.width + 50
 

@@ -160,6 +160,8 @@ Item {
         color: "#ABCeE6"
         border.color: "#a1baa7"
         radius: 15
+        enabled: DeviceInfo.device === "si3k" ? true : false
+        visible: enabled
 
 
         Column {
@@ -350,6 +352,7 @@ Popup {
         LabeledField {
             id: intervalInput
             property int interval: 1
+            labelText: qsTr("Интервал записей")
             onEdited: {
                 interval = contents
             }
@@ -357,6 +360,7 @@ Popup {
         LabeledCheckbox {
             id: includeHeadersInput
             property bool includeHeaders: checked ? true : false
+            labelText: qsTr("Заголовки на каждой странице")
         }
         }
     }

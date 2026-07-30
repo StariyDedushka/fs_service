@@ -9,6 +9,8 @@ SerialManager::SerialManager(UnifiedInfoStorage *storage, QObject *parent)
     , m_storage(storage)
 {
     connect(this, &SerialManager::connected, this, &SerialManager::setupPollTimer);
+    connect(this, &SerialManager::readingStarted, this, &SerialManager::stopPollTimer);
+    connect(this, &SerialManager::readingFinished, this, &SerialManager::setupPollTimer);
     initComPort();
 }
 
@@ -22,7 +24,7 @@ SerialManager::~SerialManager()
 void SerialManager::setupPollTimer()
 {
     m_pollTimer = new QTimer();
-    m_pollTimer->setInterval(8 * 1000); // 3 seconds
+    m_pollTimer->setInterval(8 * 1000); // 8 seconds
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::pollPorts);
@@ -31,9 +33,8 @@ void SerialManager::setupPollTimer()
     m_pollTimer->start();
 }
 
-void SerialManager::stopPollTimer(const QString& name)
+void SerialManager::stopPollTimer()
 {
-    Q_UNUSED(name)
     if(!m_pollTimer) return;
     m_pollTimer->stop();
     disconnect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
@@ -160,22 +161,46 @@ bool SerialManager::identifyDevice()
 {
     if (!m_serialPort->isOpen() || !m_protocol) return false;
 
-    QByteArray command = m_protocol->buildCommand(m_protocol->getHandshakeCommand(), 0x00, 0x00);
+    QByteArray command = m_protocol->buildHandshakeCommand();
     QByteArray response = requestData(command, 50, 1000);
     QByteArray stateRaw = requestData(m_protocol->buildReadStateCommand());
 
-    if (m_protocol->isValidHandshakeResponse(response)) {
-        QString deviceType = m_protocol->parseDeviceType(response);
-        m_storage->setModelDevice(deviceType);
-        Logger::logInfo(QString("Device identified: %1").arg(deviceType));
-
-        Device::DeviceState deviceState = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(stateRaw));
-        m_storage->setDeviceState(deviceState, m_storage->getDeviceState());
-        Logger::logInfo(QString("Device state: %1").arg(deviceState));
-        return true;
+    if (!m_protocol->isValidHandshakeResponse(response) && !tryRecoverFromSpeedConflict()) {
+        Logger::logWarning("Handshake failed");
+        return false;
     }
+    QString deviceType = m_protocol->parseDeviceType(response);
+    m_storage->setModelDevice(deviceType);
+    Logger::logInfo(QString("Device identified: %1").arg(deviceType));
 
-    Logger::logWarning("Handshake failed");
+    Device::DeviceState deviceState = static_cast<Device::DeviceState>(m_protocol->parseDeviceState(stateRaw));
+    m_storage->setDeviceState(deviceState, m_storage->getDeviceState());
+    Logger::logInfo(QString("Device state: %1").arg(deviceState));
+    return true;
+}
+
+bool SerialManager::tryRecoverFromSpeedConflict() {
+
+    Logger::logWarning("Found a possible speed conflict. Trying to recover...");
+    auto checkResponse = [=]() -> bool {
+        for(int i = 0; i < 3; i++) {
+            auto handshakeCommand = m_protocol->buildHandshakeCommand();
+            auto response = requestData(handshakeCommand, 50, 200);
+            if(m_protocol->isValidHandshakeResponse(response)) {
+                Logger::logInfo("Succesfully recovered.");
+                return true;
+            }
+        }
+        return false;
+    };
+
+    setHighBaudRate();
+    if(checkResponse())
+        return true;
+
+    resetSpeed();
+    if(checkResponse())
+        return true;
     return false;
 }
 
@@ -414,7 +439,7 @@ void SerialManager::readControlRanges()
     QByteArray buf;
     for (int i = 0; i < length; ++i) {
         QByteArray cmd = m_protocol->buildControlRangeReadCommand(i);
-        QByteArray response = requestData(cmd, 80, 6000);
+        QByteArray response = requestData(cmd, 60, 3000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read control range byte %1").arg(i));
             return;
@@ -477,7 +502,7 @@ void SerialManager::readTimezone()
     QByteArray allData;
     for (int i = 0; i < m_protocol->getTimezoneEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadEepromCommand(m_protocol->getTimezoneEepromStart() + i);
-        QByteArray response = requestData(cmd, 100, 2000);
+        QByteArray response = requestData(cmd, 50, 800);
         allData.append(response);
     }
 
@@ -493,7 +518,7 @@ void SerialManager::readInspectionDate()
     if (!m_protocol) return;
 
     QByteArray sizeCmd = m_protocol->buildReadInspectionSizeCommand();
-    QByteArray sizeResponse = requestData(sizeCmd, 100, 2000);
+    QByteArray sizeResponse = requestData(sizeCmd, 60, 1000);
 
     int size = m_protocol->parseInspectionSize(sizeResponse);
     if (size <= 0) {
@@ -505,7 +530,7 @@ void SerialManager::readInspectionDate()
     Logger::logInfo(QString("Inspections count: %1").arg(size));
 
     QByteArray cmd = m_protocol->buildReadInspectionCommand();
-    QByteArray response = requestData(cmd, 100, 3000);
+    QByteArray response = requestData(cmd, 60, 3000);
 
     if (response.isEmpty()) {
         Logger::logError("Received Inspection data is empty");
@@ -547,7 +572,7 @@ void SerialManager::readMeasureInterval()
         emit intervalReadFinished();
         return;
     }
-    QByteArray response = requestData(command, 100, 2000);
+    QByteArray response = requestData(command, 60, 1200);
 
     m_storage->setMeasureInterval(1);
     if (!response.isEmpty()) {
@@ -566,7 +591,7 @@ void SerialManager::readStartDelay()
         Logger::logInfo("Protocol doesn't support start delays");
         return;
     }
-    QByteArray response = requestData(command, 100, 2000);
+    QByteArray response = requestData(command, 50, 1000);
 
     if (!response.isEmpty()) {
         int delay = static_cast<uint8_t>(response[0]);
@@ -580,7 +605,7 @@ void SerialManager::readDateTimeFromDevice()
     if (!m_protocol) return;
 
     QByteArray command = m_protocol->buildCommand(m_protocol->getReadDateTimeCommand(), 0, 0);
-    QByteArray response = requestData(command, 100, 3000);
+    QByteArray response = requestData(command, 70, 1800);
 
     if (response.size() >= 5) {
         QDateTime dt = m_protocol->decodeDateTime(response);
@@ -597,7 +622,7 @@ void SerialManager::readFirmwareVersion()
     QByteArray allData;
     for (int i = 0; i < m_protocol->getFirmwareEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadFirmwareCommand(i);
-        QByteArray response = requestData(cmd, 100, 2000);
+        QByteArray response = requestData(cmd, 60, 1000);
         allData.append(response);
     }
 
@@ -623,7 +648,7 @@ void SerialManager::readSerialNumber()
 
     for (int i = 0; i < m_protocol->getSerialNumberEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadSerialNumberCommand(i);
-        QByteArray response = requestData(cmd, 200, 5000);
+        QByteArray response = requestData(cmd, 80, 2000);
         if (response.isEmpty()) {
             Logger::logError(QString("Failed to read serial number byte %1").arg(i));
             return;
@@ -717,7 +742,8 @@ void SerialManager::readLogs()
         m_storage->setLogData(logs);
         emit logDataReady(logs);
     }
-    resetSpeed();
+
+    resetSpeed(); // CRITICAL
 
     emit logsReadFinished();
 }
@@ -764,7 +790,7 @@ void SerialManager::setHighBaudRate()
         return;
     }
 
-    QByteArray response = requestData(cmd, 100, 3000);
+    QByteArray response = requestData(cmd, 80, 1000);
     if(response.isEmpty()) {
         Logger::logWarning("Couldn't negotiate a higher baud rate: no response");
         return;
@@ -779,7 +805,7 @@ void SerialManager::setHighBaudRate()
         m_serialPort->clear(QSerialPort::AllDirections);
 
         QByteArray testCmd = m_protocol->buildReadLogSizeCommand();
-        QByteArray testResponse = requestData(testCmd, 100, 1000);
+        QByteArray testResponse = requestData(testCmd, 100, 600);
 
         if(!testResponse.isEmpty()) {
             Logger::logInfo("Device confirmed working at 115200 baud rate");

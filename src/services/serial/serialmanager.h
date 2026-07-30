@@ -36,9 +36,10 @@ public:
 
     QByteArray requestData(const QByteArray &command,
                            int interPacketTimeoutMs = 50,
-                           int globalTimeoutMs = 1000);
+                           int globalTimeoutMs = 500);
     QList<QByteArray> splitCommands(const QByteArray& commands);
     void sendCommands(const QByteArray &commands);
+    bool tryRecoverFromSpeedConflict();
 
 public slots:
     void updateAllData();
@@ -87,7 +88,7 @@ signals:
 
 private slots:
     void setupPollTimer();
-    void stopPollTimer(const QString& name);
+    void stopPollTimer();
     void handleReadyRead();
     void handlePortError(QSerialPort::SerialPortError error);
 

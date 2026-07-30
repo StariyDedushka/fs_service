@@ -41,7 +41,6 @@ Window {
                     btnTextContent: qsTr("Журналы и графики")
                     onClicked: loadPage(1)
                     enabled: mainPage.dataReceived
-                    btnChecked: mainPage.dataReceived
                 }
 
                 // CustomTabButton {

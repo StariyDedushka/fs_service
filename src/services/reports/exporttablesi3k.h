@@ -27,6 +27,7 @@ private:
     uint m_row = 1;
     uint m_page = 0;
     bool m_headersOnEachPage = false;
+    const int m_maxPerPage = 41;
     QXlsx::Format m_fmtTitle;
 
     QXlsx::Format m_fmtLabel;

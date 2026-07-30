@@ -24,10 +24,12 @@ QByteArray Protocol102::buildCommand(uint8_t command, uint8_t data1, uint8_t dat
 bool Protocol102::isValidHandshakeResponse(const QByteArray &response) const
 {
     if (response.size() < 3) return false;
-    return (response.size() >= 3 &&
-            static_cast<uint8_t>(response[0]) == 1 &&
-            static_cast<uint8_t>(response[1]) == 0 &&
-            static_cast<uint8_t>(response[2]) == 2);
+
+    return response.left(3) == "102";
+}
+
+QByteArray Protocol102::buildHandshakeCommand() const {
+    return buildCommand(getHandshakeCommand(), 0, 0);
 }
 
 bool Protocol102::parseForError(const QByteArray& response) const {
@@ -91,12 +93,14 @@ QByteArray Protocol102::buildReadLogTimestampCommand(uint8_t shift) const
 
 QByteArray Protocol102::buildReadSerialNumberCommand(uint8_t shift)
 {
-    return buildCommand(getReadSerialNumberCommand(), 0, shift);
+    Q_UNUSED(shift)
+    return buildCommand(getReadSerialNumberCommand(), 0, 0);
 }
 
 QByteArray Protocol102::buildReadFirmwareCommand(uint8_t shift)
 {
-    return buildCommand(getReadFirmwareCommand(), 0, shift);
+    Q_UNUSED(shift)
+    return buildCommand(getReadFirmwareCommand(), 0, 0);
 }
 
 QByteArray Protocol102::buildWriteEepromCommand(uint8_t value, uint8_t shift) const
@@ -131,9 +135,105 @@ QByteArray Protocol102::buildGetTempHumidCommand() const
 
 QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int interval)
 {
-    Q_UNUSED(data)
-    Q_UNUSED(interval)
-    return QVector<Data::LogPoint>();
+    Q_UNUSED(interval);
+
+    QVector<Data::LogPoint> logPoints;
+
+    if (data.isEmpty() || data.size() < 27) { // Минимальный размер: заголовок (21 + 16 бит) + хотя бы одна запись (6 байт)
+        return logPoints;
+    }
+
+    // --- Извлечение базовой временной метки из заголовка блока ---
+    uint8_t from = 21;
+
+    // Копируем, так как selectBits модифицирует startBit
+    uint8_t startBit = from;
+    uint16_t DaysAfter2015 = selectBits(const_cast<QByteArray&>(data), startBit, 16, 0);
+    uint16_t Minutes = selectBits(const_cast<QByteArray&>(data), startBit, 11, 0);
+
+    // Базовая дата: 01.01.2015
+    QDate baseDate(2015, 1, 1);
+    QDate blockDate = baseDate.addDays(DaysAfter2015);
+
+    // Базовое время
+    QTime baseTime(0, 0, 0);
+    QTime blockTime = baseTime.addSecs(Minutes * 60);
+
+    // Время первой точки данных (на 1 минуту больше базового)
+    QTime pointTime = blockTime.addSecs(60);
+    QDateTime pointDateTime(blockDate, pointTime);
+
+    // --- Парсинг записей данных ---
+    for (int i = 0; i <= data.size() - 6; i += 6) {
+        uint8_t flags = data[i] >> 4;
+        bool flag1 = flags & 0x01;  // Запись данных
+        bool flag2 = flags & 0x02;  // Служебная запись
+        bool flag3 = flags & 0x04;
+        bool flag4 = flags & 0x08;
+
+        // Пропускаем служебные записи
+        if (flag2 || flag3) {
+            uint8_t startBit = 5;
+            auto tempIn = parseControlRange(Sensors::TemperatureIn, data);
+            auto tempOut = parseControlRange(Sensors::TemperatureOut, data);
+            auto humidityIn = parseControlRange(Sensors::HumidityIn, data);
+            auto humidityOut = parseControlRange(Sensors::HumidityOut, data);
+        }
+
+        // Обрабатываем только записи с флагом данных
+        if (!flag1) {
+            continue;
+        }
+
+        Data::LogPoint point;
+        point.interpolated = false;
+        point.invalid = false;
+
+        // Извлечение битовых полей из 6-байтовой записи
+        uint8_t bitPos = 4;  // Начинаем после флагов (4 бита)
+        // is the device controlling temperature/humidity ranges?
+        // UNUSED, checking the control status is moved to the serial manager class
+        bool rangeControl = selectBits(const_cast<QByteArray&>(data), bitPos, 1, i);
+        bitPos++;
+
+        // Биты 5-15: внешняя температура (11 бит)
+        int16_t tempOutRaw = selectBits(const_cast<QByteArray&>(data), bitPos, 11, i);
+
+        // Обработка отрицательных значений
+        if (tempOutRaw > 1023) {
+            tempOutRaw |= 0xF800;  // Устанавливаем старшие 5 бит для отрицательного числа
+        }
+
+        // Биты 16-25: внешняя влажность (10 бит)
+        uint16_t humidOutRaw = selectBits(const_cast<QByteArray&>(data), bitPos, 10, i);
+
+        // Биты 26-36: внутренняя температура (11 бит)
+        int16_t tempInRaw = selectBits(const_cast<QByteArray&>(data), bitPos, 11, i);
+
+        if (tempInRaw > 1023) {
+            tempInRaw |= 0xF800;
+        }
+
+        // Биты 37-46: внутренняя влажность (10 бит)
+        uint16_t humidInRaw = selectBits(const_cast<QByteArray&>(data), bitPos, 10, i);
+
+        // Заполнение структуры
+        point.tempCOut = static_cast<float>(tempOutRaw) / 10.0f;
+        point.humidityOut = static_cast<float>(humidOutRaw) / 10.0f;
+        point.tempCIn = static_cast<float>(tempInRaw) / 10.0f;
+        point.humidityIn = static_cast<float>(humidInRaw) / 10.0f;
+        point.amount = 1;  // Одна запись
+
+        // Временная метка
+        point.timestamp = static_cast<quint64>(pointDateTime.toSecsSinceEpoch());
+
+        logPoints.append(point);
+
+        // Следующая точка будет через 60 секунд
+        pointDateTime = pointDateTime.addSecs(60);
+    }
+
+    return logPoints;
 }
 
 uint32_t Protocol102::parseLogSize(const QByteArray &data) const
@@ -159,17 +259,13 @@ QByteArray Protocol102::buildWriteInspectionCommand(uint8_t shift) const
 
 QVector<std::pair<long, long>> Protocol102::parseInspectionDateTime(const QByteArray& data, long startTime)
 {
-    // QString year = QString::number(bcdToByte(data[28]))
-    // + QString::number(bcdToByte(data[29]));
-    // QString month = QString::number(bcdToByte(data[30]));
-    // QString day = QString::number(bcdToByte(data[31]));
-    // QDate date(year.toUInt(), month.toUInt(), day.toUInt());
-    // QTime time(0, 0, 0);
-    // QDateTime inspectionDate(date, time);
-    // if(!inspectionDate.isValid() || inspectionDate.isNull())
-    //     return {};
-    // // long startTime = QDateTime::toSecsSinceEpoch(inspectionDate);
-    // return {startTime, startTime};
+    QString year = QString::number(bcdToByte(data[28]))
+                 + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
+    QString month = QString::number(bcdToByte(data[30]));
+    QString day = QString::number(bcdToByte(data[31]));
+    QDate InspectionDate(year.toInt(), month.toInt(), day.toInt());
+    if(!InspectionDate.isValid() || InspectionDate.isNull())
+        return {};
     return {};
 }
 
@@ -195,9 +291,13 @@ QString Protocol102::parseFirmwareVersion(const QByteArray &data) const
 
 QString Protocol102::parseSerialNumber(const QByteArray &data) const
 {
+    if (data.size() < 16) {
+        qWarning() << "Protocol102::parseSerialNumber: data too short" << data.size();
+        return QString();
+    }
     QString sn;
-    for (char c : data) {
-        sn += QString::number(static_cast<uint8_t>(c));
+    for (int i = 10; i <= 15; ++i) {
+        sn += QString::number(static_cast<uint8_t>(data[i]));
     }
     return sn;
 }
@@ -216,30 +316,32 @@ QByteArray Protocol102::encodeTimezone(int timezone) const
 
 std::pair<QDateTime, QDateTime> Protocol102::parseLogStartEndTime(const QByteArray& data)
 {
-    auto unpackDateTime = [](quint32 pd) -> QDateTime {
-        int day   =  pd        & 0x1F;
-        int month = (pd >> 5)  & 0x0F;
-        int year  = (pd >> 9)  & 0x7F;
-        int hour  = (pd >> 16) & 0x1F;
-        int min   = (pd >> 21) & 0x3F;
-        return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
-    };
+    Q_UNUSED(data)
+    // auto unpackDateTime = [](quint32 pd) -> QDateTime {
+    //     int day   =  pd        & 0x1F;
+    //     int month = (pd >> 5)  & 0x0F;
+    //     int year  = (pd >> 9)  & 0x7F;
+    //     int hour  = (pd >> 16) & 0x1F;
+    //     int min   = (pd >> 21) & 0x3F;
+    //     return QDateTime(QDate(2000 + year, month, day), QTime(hour, min));
+    // };
 
-    auto readAndDecode = [&](int baseOffset) -> QDateTime {
-        QByteArray raw = data;
-        std::swap(raw[0], raw[1]);
-        std::swap(raw[2], raw[3]);
+    // auto readAndDecode = [&](int baseOffset) -> QDateTime {
+    //     QByteArray raw = data;
+    //     std::swap(raw[0], raw[1]);
+    //     std::swap(raw[2], raw[3]);
 
-        quint32 packed = qFromLittleEndian<quint32>(
-            reinterpret_cast<const quint8*>(raw.constData()));
-        return unpackDateTime(packed);
-    };
+    //     quint32 packed = qFromLittleEndian<quint32>(
+    //         reinterpret_cast<const quint8*>(raw.constData()));
+    //     return unpackDateTime(packed);
+    // };
 
-    auto startDt = readAndDecode(4);
-    auto endDt   = readAndDecode(8);
-    Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()));
-    Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()));
-    return {startDt, endDt};
+    // auto startDt = readAndDecode(4);
+    // auto endDt   = readAndDecode(8);
+    // Logger::logInfo(QString("Log start from device: %1").arg(startDt.toString()));
+    // Logger::logInfo(QString("Log end from device: %1").arg(endDt.toString()));
+    // return {startDt, endDt};
+    return {};
 }
 
 QByteArray Protocol102::buildControlRangeReadCommand(uint8_t shift) const
@@ -312,7 +414,7 @@ QByteArray Protocol102::buildControlRangeCommands(int lower, int upper, int shif
 {
     Q_UNUSED(lower)
     Q_UNUSED(shift)
-    return buildWriteEepromCommand(static_cast<uint8_t>(upper), getControlRangeEepromStart());
+    return QByteArray();
 }
 
 QByteArray Protocol102::buildSaveSettingsCommand() const
@@ -327,20 +429,21 @@ float Protocol102::parseTemperatureHumidity(Sensors::ReadingType type, const QBy
         return 0;
     switch(type) {
     case Sensors::TemperatureIn:
-        result = static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8);
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[0]) << 8)
+                  | static_cast<uint8_t>(data[1])) / 10.0;
         break;
     case Sensors::TemperatureOut:
-        result = static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8);
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[2]) << 8)
+                  | static_cast<uint8_t>(data[3])) / 10.0;
         break;
     case Sensors::HumidityIn:
-        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8))
-                 | static_cast<uint8_t>(data[5]);
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[4]) << 8)
+                  | static_cast<uint8_t>(data[5])) / 10.0;
         break;
     case Sensors::HumidityOut:
-        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8))
-                 | static_cast<uint8_t>(data[7]);
-        break;
-    case Sensors::Flags:
+        result = (static_cast<uint16_t>(static_cast<uint8_t>(data[6]) << 8)
+                  | static_cast<uint8_t>(data[7])) / 10.0;
+        break;    case Sensors::Flags:
         break;
     }
     return result;
@@ -450,7 +553,7 @@ bool Protocol102::supportsControlFlags() const
 
 bool Protocol102::supportsControlRanges() const
 {
-    return false;
+    return true;
 }
 
 uint8_t Protocol102::bcdToByte(uint8_t value)

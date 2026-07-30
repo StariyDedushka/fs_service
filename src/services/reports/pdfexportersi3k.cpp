@@ -128,15 +128,60 @@ void PdfExporterSi3k::drawStatPage(QPainter& painter) {
 }
 
 void PdfExporterSi3k::drawInspectionsPage(QPainter& painter) {
-    // Реализация будет добавлена позже
+    painter.save();
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+    const int pageWidth = m_writer.width();
+    const int pageHeight = m_writer.height();
+    const int leftColX = 70;
+    const int midColX = pageWidth / 2 - 100;
+    const int rightColX = pageWidth - 700;
+    int currentY = 60;
+
+    // --- Заголовок ---
+    QFont titleFont("Arial", 14, QFont::Bold);
+    painter.setFont(titleFont);
+
+    painter.drawText(QPoint(pageWidth / 2 - 300, currentY), "Данные об инспекциях");
+    currentY += 50;
+
+    // --- Тело (две колонки) ---
+    QFont numFont("Arial", 12, QFont::Bold);
+    QFont timeFont("Arial", 12);
+    QFont durationFont("Arial", 12);
+
+
+    int i = 0;
+    auto inspections = m_storage->getInspectionDateTimes();
+    for(auto& entry : inspections) {
+        i++;
+        painter.setFont(numFont);
+        QString num = QString::number(i);
+        QString numText = QString("Инспекция №") + num;
+        painter.drawText(QPoint(leftColX, currentY), numText);
+
+        painter.setFont(timeFont);
+        QString timeStart = QDateTime::fromSecsSinceEpoch(entry.first).toString("dd.MM.yyyy hh:mm:ss");
+        QString timeEnd = QDateTime::fromSecsSinceEpoch(entry.first).toString("dd.MM.yyyy hh:mm:ss");
+        QString fromTo = timeStart +  " по " + timeEnd;
+        painter.drawText(QPoint(midColX - 400, currentY), fromTo);
+        painter.setFont(durationFont);
+        long delta = (entry.second - entry.first) * 60;
+        QString duration = QString::number(delta) + " минут";
+            painter.drawText(QPoint(rightColX, currentY), duration);
+            currentY += painter.fontMetrics().height() + 2;
+    }
+
+
+    painter.restore();
 }
 
 void PdfExporterSi3k::createPdf()
 {
-    constexpr int dpi = 300;
     m_writer.setPageSize(QPageSize(QPageSize::A4));
     m_writer.setPageMargins(QMarginsF(10, 10, 10, 10), QPageLayout::Millimeter);
-    m_writer.setResolution(dpi);
+    m_writer.setResolution(m_dpi);
     m_writer.setTitle("Отчёт по циклу регистрации температуры");
 
     QPainter painter(&m_writer);
@@ -330,5 +375,5 @@ void PdfExporterSi3k::openPDF() const {
     }
     bool success = QDesktopServices::openUrl(fileUrl);
     if(!success)
-        Logger::logError("Couldn't open the 212 PDF file's URL");
+        Logger::logError("Couldn't open the si3k PDF file's URL");
 }

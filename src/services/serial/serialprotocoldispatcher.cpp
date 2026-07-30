@@ -75,12 +75,24 @@ void SerialProtocolDispatcher::searchNextProtocol()
 
     const QString type = m_pendingProtocols.takeFirst();
     setActiveProtocol(type);
+    connectWithRecovery();
 
+}
+
+void SerialProtocolDispatcher::connectWithRecovery() {
     QTimer::singleShot(150, this, [this]() {
-        QMetaObject::invokeMethod(m_manager, [this]() {
+        bool found = QMetaObject::invokeMethod(m_manager, [this]() {
             m_manager->autoSearchComPorts();
         }, Qt::QueuedConnection);
+        if(!found) {
+            bool recovered = m_manager->tryRecoverFromSpeedConflict();
+            if(!recovered) {
+                emit failedToConnect();
+                return;
+            }
+        }
     });
+
 }
 
 void SerialProtocolDispatcher::connectToDevice()
@@ -88,9 +100,7 @@ void SerialProtocolDispatcher::connectToDevice()
     if (m_activeProtocol.isEmpty())
         searchWithAllProtocols();
     else
-        QMetaObject::invokeMethod(m_manager, [this]() {
-            m_manager->autoSearchComPorts();
-        }, Qt::QueuedConnection);
+        connectWithRecovery();
 }
 
 void SerialProtocolDispatcher::closeActivePort()
@@ -141,6 +151,12 @@ void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType)
 
 void SerialProtocolDispatcher::onConnected()
 {
+    QMetaObject::invokeMethod(m_manager, [this]() {
+        m_manager->readTempHumid();
+    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(m_manager, [this] {
+            m_manager->readDateTimeFromDevice();
+        }, Qt::QueuedConnection);
     emit connected();
 }
 

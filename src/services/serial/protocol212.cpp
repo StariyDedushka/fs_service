@@ -37,6 +37,10 @@ bool Protocol212::isValidHandshakeResponse(const QByteArray &response) const
         //     static_cast<uint8_t>(response[2]) == 2);
 }
 
+QByteArray Protocol212::buildHandshakeCommand() const {
+    return buildCommand(getHandshakeCommand(), 0, 0);
+}
+
 bool Protocol212::parseForError(const QByteArray& response) const {
     return false;
 }

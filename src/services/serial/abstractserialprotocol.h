@@ -23,6 +23,7 @@ public:
 
     // Handshake
     virtual uint8_t getHandshakeCommand() const = 0;
+    virtual QByteArray buildHandshakeCommand() const = 0;
     virtual bool isValidHandshakeResponse(const QByteArray &response) const = 0;
     virtual QString parseDeviceType(const QByteArray &response) const = 0;
 

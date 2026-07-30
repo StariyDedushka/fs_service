@@ -6,28 +6,30 @@ ExportTableSi3k::ExportTableSi3k(UnifiedInfoStorage *storage)
 
 void ExportTableSi3k::generateTable() {
     initTable();
-    generateHeader();
     auto data = m_storage->getLogData();
     // Строки с данными
-    for (int i = 0; i < data.size() - (m_timeStep - 1); i += m_timeStep) {
+    for (int i = 0, k = 0; i < data.size() - (m_timeStep - 1); i += m_timeStep, k++) {
+        if(k % m_maxPerPage == 0)
+            generateHeader();
         auto entry = data.at(i);
         m_xlsx.write(m_row, 1,
-                   QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+               QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
+               m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         QString nonInspection = QString::number(entry.tempCIn, 'f', 1);
         QString inspection = "|" + nonInspection + "|";
         QString str = entry.isInspectionPoint ? inspection : nonInspection;
         m_xlsx.write(m_row, 2,
-                   str,
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+               str,
+               m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 3,
-                   entry.tooCold || entry.tooHot ? "Да" : "Нет",
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+               entry.tooCold || entry.tooHot ? "Да" : "Нет",
+               m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 4,
-                   "Да",
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+               "Да",
+               m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
-    }
+}
+
 
     if (!m_xlsx.saveAs(m_defaultPath)) {
         Logger::logError("Failed to save xlsx: " + m_defaultPath);

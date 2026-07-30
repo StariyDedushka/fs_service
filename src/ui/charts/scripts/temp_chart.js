@@ -352,44 +352,44 @@ function updateControlRanges(ranges) {
     chart.update({ duration: 0 });
 }
 
-function waitForPageAndSave(attempts = 0) {
-    const maxAttempts = 50;
+// function waitForPageAndSave(attempts = 0) {
+//     const maxAttempts = 50;
 
-    console.log('Waiting for page and canvas, attempt:', attempts + 1);
+//     console.log('Waiting for page and canvas, attempt:', attempts + 1);
 
-    if (!isPageVisible) {
-        console.log('Page not visible yet, waiting...');
-        setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-        return;
-    }
+//     if (!isPageVisible) {
+//         console.log('Page not visible yet, waiting...');
+//         setTimeout(() => waitForPageAndSave(attempts + 1), 100);
+//         return;
+//     }
 
-    updateCanvasSize();
+//     updateCanvasSize();
 
-    const canvas = document.getElementById('myChart');
-    if (!canvas || canvas.width === 0 || canvas.height === 0 || canvas.offsetParent === null) {
-        console.log('Canvas not ready, waiting...');
-        if (attempts < maxAttempts) {
-            setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-        } else {
-            console.error('Timeout waiting for canvas, forcing save');
-            forceSaveChart();
-        }
-        return;
-    }
+//     const canvas = document.getElementById('myChart');
+//     if (!canvas || canvas.width === 0 || canvas.height === 0 || canvas.offsetParent === null) {
+//         console.log('Canvas not ready, waiting...');
+//         if (attempts < maxAttempts) {
+//             setTimeout(() => waitForPageAndSave(attempts + 1), 100);
+//         } else {
+//             console.error('Timeout waiting for canvas, forcing save');
+//             forceSaveChart();
+//         }
+//         return;
+//     }
 
-    if (!chart) {
-        console.log('Chart not created yet, waiting...');
-        if (attempts < maxAttempts) {
-            setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-        }
-        return;
-    }
+//     if (!chart) {
+//         console.log('Chart not created yet, waiting...');
+//         if (attempts < maxAttempts) {
+//             setTimeout(() => waitForPageAndSave(attempts + 1), 100);
+//         }
+//         return;
+//     }
 
-    console.log('Page and canvas ready, proceeding with save');
-    setTimeout(() => {
-        saveChart();
-    }, 200);
-}
+//     console.log('Page and canvas ready, proceeding with save');
+//     setTimeout(() => {
+//         saveChart();
+//     }, 200);
+// }
 
 function forceSaveChart() {
     console.log('=== forceSaveChart START ===');

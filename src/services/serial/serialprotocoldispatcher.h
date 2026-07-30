@@ -113,6 +113,7 @@ private slots:
     void onFailedToConnect();
 
 private:
+    void connectWithRecovery();
     /**
      * @brief searches for a device trying a new protocol until it receives a valid answer
      */
