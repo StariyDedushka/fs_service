@@ -6,8 +6,8 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
     QVector<Data::LogPoint> decompressed;
     qint64 currentTime = compressed.first().timestamp;
 
-    Data::LogPoint prev = compressed.first();
-    Data::LogPoint point = compressed.first();
+    auto prev = compressed.first();
+    auto point = compressed.first();
     int timeDelta = 0;
     for(int i = 1; i < compressed.size(); i++) {
         point = compressed.at(i);
@@ -15,7 +15,7 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
         if(!point.interpolated) {
             int count = (point.amount == 0) ? 1 : point.amount;
             for (int i = 0; i < count; ++i) {
-                Data::LogPoint p = point;
+                auto p = point;
                 p.timestamp = currentTime;
                 p.amount = 1;
                 decompressed.append(p);
@@ -27,7 +27,7 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
             if (point.amount > 0) {
                 float step = (point.tempCIn - prev.tempCIn) / point.amount;
                 for (int i = 1; i < point.amount; ++i) {
-                    Data::LogPoint p = point;
+                    auto p = point;
                     p.tempCIn = prev.tempCIn + step * i;
                     p.timestamp = currentTime;
                     p.amount = 1;
@@ -36,7 +36,7 @@ QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoin
                 }
             }
             // Финальная точка
-            Data::LogPoint final = point;
+            auto final = point;
             final.timestamp = currentTime;
             final.amount = 1;
             decompressed.append(final);
@@ -73,11 +73,11 @@ void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSiz
     }
 }
 
-int LogProcessor::scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<std::pair<long, long>> inspectionDates) const {
+int LogProcessor::scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<Data::Inspection> inspectionDates) const {
     int count = 0;
     for(int i = 0; i < data.size(); i++) {
         for(int k = 0; k < inspectionDates.size(); k++) {
-            if(data.at(i).timestamp == inspectionDates.at(k).first) {
+            if(data.at(i).timestamp == inspectionDates.at(k).timeStart) {
                 data[i].isInspectionPoint = true;
             }
         }

@@ -15,23 +15,28 @@ DataBridge::DataBridge(QObject *parent)
 
 
 
-QVariantMap DataBridge::buildChartData(const QVector<Data::LogPoint>& data)
+QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
 {
     QVariantList labels;
     QVariantList temperatures;
     QVariantList humidities;
+    QVariantList inspections;
 
     for (const auto& point : data) {
         labels.append(QDateTime::fromSecsSinceEpoch(point.timestamp)
                           .toString("dd.MM.yyyy hh:mm"));
         temperatures.append(point.tempCIn);
         humidities.append(point.humidityIn);
+        if(point.isInspectionPoint)
+            inspections.append(point.timestamp);
     }
+
 
     QVariantMap result;
     result["labels"] = labels;
     result["temperature"] = temperatures;
     result["humidity"] = humidities;
+    result["inspections"] = inspections;
 
     return result;
 }
@@ -77,6 +82,10 @@ void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int u
     if (type != Sensors::TemperatureIn) return;
     m_lastRanges = {{"lower", lower}, {"upper", upper}};
     emit controlRangesUpdated(m_lastRanges);
+}
+
+void DataBridge::onInspectionsReady(const QVector<std::pair<long, long>>& data) {
+    // m_inspections = { "time", data } ;
 }
 
 QVariantMap DataBridge::getChartData()

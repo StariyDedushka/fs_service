@@ -3,10 +3,12 @@
 #include <QtCore>
 #include <QtQml>
 
+
 namespace Data {
 Q_NAMESPACE
 QML_ELEMENT
      struct LogPoint {
+        QVariantMap parameters;
         quint64 timestamp;
         float tempCIn;
         float humidityIn;
@@ -21,7 +23,19 @@ QML_ELEMENT
         bool tooHumid;
         bool isInspectionPoint;
     };
+         struct Inspection {
+             long timeStart;
+             long timeEnd;
+         };
+     // struct ChartData {
+
+
+     //     QVector<Data::LogPoint> points;
+     //     // QVector<Inspection> inspections;
+     // };
 }
+using ProcessedLogBatch = QVector<Data::LogPoint>;
+
 namespace TableIntervals {
 Q_NAMESPACE
 QML_ELEMENT

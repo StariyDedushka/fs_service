@@ -232,7 +232,7 @@ Item {
                         id: temperatureSliderColumn
                         spacing: 20
                         width: parent.width
-                        enabled: DeviceInfo.modelDevice === "102" ? true : false
+                        enabled: DeviceInfo.modelDevice !== "212" ? true : false
                         visible: enabled
                         CustomComboBox {
                             id: tempCombo

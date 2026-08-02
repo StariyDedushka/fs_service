@@ -160,9 +160,6 @@ Item {
         color: "#ABCeE6"
         border.color: "#a1baa7"
         radius: 15
-        enabled: DeviceInfo.device === "si3k" ? true : false
-        visible: enabled
-
 
         Column {
             id: controlCol

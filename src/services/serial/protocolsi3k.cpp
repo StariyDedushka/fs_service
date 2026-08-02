@@ -90,9 +90,12 @@ QByteArray ProtocolSi3k::buildReadLogTimestampCommand(uint8_t shift) const
     return buildCommand(getReadEepromCommand(), 0, getLogTimestampEepromStart() + shift);
 }
 
-QByteArray ProtocolSi3k::buildControlRangeReadCommand(uint8_t shift) const
+QByteArray ProtocolSi3k::buildControlRangeReadCommand() const
 {
-    return buildCommand(getReadControlRangeCommand(), 0, getControlRangeEepromStart() + shift);
+    QByteArray commands;
+    for(int i = 0; i < getControlRangeEepromLength(); i++)
+        commands.append(buildCommand(getReadControlRangeCommand(), 0, getControlRangeEepromStart() + i));
+    return commands;
 }
 
 QByteArray ProtocolSi3k::buildReadEepromCommand(uint8_t shift) const
@@ -130,7 +133,7 @@ QByteArray ProtocolSi3k::buildReadStartDelayCommand() const
     return buildCommand(getReadEepromCommand(), 0, getStartDelayEeprom());
 }
 
-QVector<Data::LogPoint> ProtocolSi3k::parseLogs(const QByteArray &data, int interval)
+ProcessedLogBatch ProtocolSi3k::parseLogs(const QByteArray &data, int interval)
 {
     return decodeWithAutoAlign(data, interval, -40, 50);
 }
@@ -248,7 +251,7 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     for (int i = 0; i < m; ++i) {
         quint8 b0 = quint8(logs[byteOffset + 2*i]);
         quint8 b1 = quint8(logs[byteOffset + 2*i + 1]);
-        Data::LogPoint record = decodeRecord(b1, b0, lower, upper);
+        auto record = decodeRecord(b1, b0, lower, upper);
         record.timestamp = startSecs + qint64(60) * i * measureInterval;
         out.push_back(record);
     }
@@ -385,12 +388,22 @@ std::pair<int, int> ProtocolSi3k::parseControlRange(Sensors::ReadingType type, c
         return {0, 0};
     }
 
-    qint16 lowerRaw = static_cast<qint16>(
-        (static_cast<quint8>(data[0]) << 8) |
-        static_cast<quint8>(data[1]));
-    qint16 upperRaw = static_cast<qint16>(
-        (static_cast<quint8>(data[2]) << 8) |
-        static_cast<quint8>(data[3]));
+    qint16 lowerRaw = 0;
+    qint16 upperRaw = 0;
+    switch(type) {
+    case Sensors::TemperatureIn:
+        lowerRaw = static_cast<qint16>(
+            (static_cast<quint8>(data[0]) << 8) |
+            static_cast<quint8>(data[1]));
+        upperRaw = static_cast<qint16>(
+            (static_cast<quint8>(data[2]) << 8) |
+            static_cast<quint8>(data[3]));
+    break;
+    default:
+        return {};
+}
+
+
 
     int lower = lowerRaw / 10;
     int upper = upperRaw / 10;
@@ -403,11 +416,15 @@ QByteArray ProtocolSi3k::buildControlRangeCommands(int lower, int upper, int shi
     QByteArray commands;
     int16_t lowerRaw = lower * 10;
     int16_t upperRaw = upper * 10;
+    const uint8_t baseAddr = getControlRangeEepromStart() + shift * 4;
 
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw >> 8),
-                                            getControlRangeEepromStart() + shift));
-    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw >> 8),
-                                            getControlRangeEepromStart() + shift + 1));
+    // lower: 2 байта
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>((lowerRaw >> 8) & 0xFF), baseAddr));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(lowerRaw & 0xFF), baseAddr + 1));
+    // upper: 2 байта
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>((upperRaw >> 8) & 0xFF), baseAddr + 2));
+    commands.append(buildWriteEepromCommand(static_cast<uint8_t>(upperRaw & 0xFF), baseAddr + 3));
+
     return commands;
 }
 

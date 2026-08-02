@@ -133,14 +133,13 @@ QByteArray Protocol102::buildGetTempHumidCommand() const
     return buildCommand(getReadTempHumidCommand(), 0, 0);
 }
 
-QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int interval)
+ProcessedLogBatch Protocol102::parseLogs(const QByteArray &data, int interval)
 {
     Q_UNUSED(interval);
 
-    QVector<Data::LogPoint> logPoints;
-
+    ProcessedLogBatch result;
     if (data.isEmpty() || data.size() < 27) { // Минимальный размер: заголовок (21 + 16 бит) + хотя бы одна запись (6 байт)
-        return logPoints;
+        return {};
     }
 
     // --- Извлечение базовой временной метки из заголовка блока ---
@@ -171,13 +170,9 @@ QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int inter
         bool flag3 = flags & 0x04;
         bool flag4 = flags & 0x08;
 
-        // Пропускаем служебные записи
+        // служебные записи
         if (flag2 || flag3) {
-            uint8_t startBit = 5;
-            auto tempIn = parseControlRange(Sensors::TemperatureIn, data);
-            auto tempOut = parseControlRange(Sensors::TemperatureOut, data);
-            auto humidityIn = parseControlRange(Sensors::HumidityIn, data);
-            auto humidityOut = parseControlRange(Sensors::HumidityOut, data);
+            continue;
         }
 
         // Обрабатываем только записи с флагом данных
@@ -227,13 +222,13 @@ QVector<Data::LogPoint> Protocol102::parseLogs(const QByteArray &data, int inter
         // Временная метка
         point.timestamp = static_cast<quint64>(pointDateTime.toSecsSinceEpoch());
 
-        logPoints.append(point);
+        result.append(point);
 
         // Следующая точка будет через 60 секунд
         pointDateTime = pointDateTime.addSecs(60);
     }
 
-    return logPoints;
+    return result;
 }
 
 uint32_t Protocol102::parseLogSize(const QByteArray &data) const
@@ -344,69 +339,72 @@ std::pair<QDateTime, QDateTime> Protocol102::parseLogStartEndTime(const QByteArr
     return {};
 }
 
-QByteArray Protocol102::buildControlRangeReadCommand(uint8_t shift) const
+QByteArray Protocol102::buildControlRangeReadCommand() const
 {
-    Q_UNUSED(shift)
     return buildCommand(getReadControlRangeCommand(), getControlRangeEepromLength(), getControlRangeEepromStart());
 }
 
-std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type, const QByteArray &data) const
+std::pair<int, int> Protocol102::parseControlRange(Sensors::ReadingType type,
+                                                   const QByteArray &data) const
 {
-    if (data.size() < 2) {
-        qWarning() << "Protocol102::parseControlRange: not enough data" << data.size();
+    // Запись архива: минимум 6 байт
+    if (data.size() < 6) {
+        qWarning() << "Protocol102::parseControlRange: need 6 bytes, got" << data.size();
         return {0, 0};
     }
 
-    uint8_t flags = static_cast<uint8_t>(data[1]);
-
-    const uint8_t tempArray[]{0, 2, 8, 15, 25, 30};
-    const uint8_t humidArray[]{0, 20, 30, 50, 65, 80};
-
-    bool settings[9] = {false};
-    int count = 0;
-    for (int it = 1; it <= 128; it <<= 1) {
-        ++count;
-        settings[count] = (flags & it) != 0;
+    // Получаем флаги и проверяем, что это служебная запись
+    const uint8_t flags = static_cast<uint8_t>(data[0]) >> 4;
+    if (flags != 0x2 && flags != 0x3) {
+        qWarning() << "Protocol102::parseControlRange: not a service record, flags="
+                   << Qt::hex << flags;
+        return {0, 0};
     }
 
-    if (type == Sensors::TemperatureIn) {
-        int startTemp = 0;
-        int endTemp = 0;
-        for (int it = 1; it <= 4; ++it) {
-            if (settings[it]) {
-                if (startTemp == 0) {
-                    startTemp = it;
-                }
-                endTemp = it;
+    // Парсим 16-битное слово R из записи (как в ExportServiceAndDataPoints)
+    uint8_t startBit = 4;
+    const uint16_t cntrl = selectBits(data, startBit, 1, 0);  // бит контроля
+    const uint16_t R     = selectBits(data, startBit, 16, 0); // само слово
+
+    Q_UNUSED(cntrl);
+
+    // Для 102: младшие 4 бита — температура, старшие 4 — влажность
+    const uint8_t tempMask  = R & 0x0F;
+    const uint8_t humidMask = (R >> 4) & 0x0F;
+
+    qDebug() << "Protocol102: R=" << Qt::hex << R
+             << "tempMask=" << Qt::hex << tempMask
+             << "humidMask=" << Qt::hex << humidMask;
+
+    static const int8_t tempBounds[]  = {2, 8, 15, 25, 30};
+    static const uint8_t humidBounds[] = {20, 30, 50, 65, 80};
+
+    if (type == Sensors::TemperatureIn || type == Sensors::TemperatureOut) {
+        int8_t lo = 0, hi = 0;
+        bool found = false;
+        for (int b = 0; b < 4; ++b) {
+            if (tempMask & (1 << b)) {
+                if (!found) { lo = tempBounds[b]; found = true; }
+                hi = tempBounds[b + 1];
             }
         }
-
-        int lower = (startTemp > 0) ? tempArray[startTemp] : 0;
-        int upper = (endTemp > 0) ? tempArray[endTemp + 1] : 0;
-
-        qDebug() << "Protocol102::parseControlRange temperature:" << lower << ".." << upper;
-        return {lower, upper};
+        qDebug() << "Protocol102 temperature range:" << lo << ".." << hi;
+        return {lo, hi};
     }
     else if (type == Sensors::HumidityIn || type == Sensors::HumidityOut) {
-        int startHumid = 0;
-        int endHumid = 0;
-        for (int it = 5; it <= 8; ++it) {
-            if (settings[it]) {
-                if (startHumid == 0) {
-                    startHumid = it - 4;
-                }
-                endHumid = it - 4;
+        uint8_t lo = 0, hi = 0;
+        bool found = false;
+        for (int b = 0; b < 4; ++b) {
+            if (humidMask & (1 << b)) {
+                if (!found) { lo = humidBounds[b]; found = true; }
+                hi = humidBounds[b + 1];
             }
         }
-
-        int lower = (startHumid > 0) ? humidArray[startHumid] : 0;
-        int upper = (endHumid > 0) ? humidArray[endHumid + 1] : 0;
-
-        qDebug() << "Protocol102::parseControlRange humidity:" << lower << ".." << upper;
-        return {lower, upper};
+        qDebug() << "Protocol102 humidity range:" << lo << ".." << hi;
+        return {lo, hi};
     }
 
-    qWarning() << "Protocol102::parseControlRange: unknown sensor type" << static_cast<int>(type);
+    qWarning() << "Protocol102::parseControlRange: unknown sensor type";
     return {0, 0};
 }
 

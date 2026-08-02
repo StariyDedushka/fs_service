@@ -75,7 +75,7 @@ signals:
     void readingFinished();
     void logsReadStarted();
     void logsReadFinished();
-    void logDataReady(const QVector<Data::LogPoint> &logs);
+    void logDataReady(const ProcessedLogBatch& data);
     void dateTimeReadFinished();
     void firmwareVersionReadFinished(const QString &version);
     void serialNumberReadFinished(const QString &sn);

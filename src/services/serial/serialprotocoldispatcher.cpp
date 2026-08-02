@@ -80,16 +80,18 @@ void SerialProtocolDispatcher::searchNextProtocol()
 }
 
 void SerialProtocolDispatcher::connectWithRecovery() {
+    // garbage recovery is currently unsupported hence the commented code
     QTimer::singleShot(150, this, [this]() {
         bool found = QMetaObject::invokeMethod(m_manager, [this]() {
             m_manager->autoSearchComPorts();
         }, Qt::QueuedConnection);
         if(!found) {
-            bool recovered = m_manager->tryRecoverFromSpeedConflict();
-            if(!recovered) {
-                emit failedToConnect();
-                return;
-            }
+            // bool recovered = m_manager->tryRecoverFromSpeedConflict();
+            // if(!recovered) {
+            //     emit failedToConnect();
+            //     return;
+            // }
+            emit failedToConnect();
         }
     });
 
@@ -154,9 +156,11 @@ void SerialProtocolDispatcher::onConnected()
     QMetaObject::invokeMethod(m_manager, [this]() {
         m_manager->readTempHumid();
     }, Qt::QueuedConnection);
+
     QMetaObject::invokeMethod(m_manager, [this] {
             m_manager->readDateTimeFromDevice();
         }, Qt::QueuedConnection);
+
     emit connected();
 }
 

@@ -165,7 +165,7 @@ bool SerialManager::identifyDevice()
     QByteArray response = requestData(command, 50, 1000);
     QByteArray stateRaw = requestData(m_protocol->buildReadStateCommand());
 
-    if (!m_protocol->isValidHandshakeResponse(response) && !tryRecoverFromSpeedConflict()) {
+    if (!m_protocol->isValidHandshakeResponse(response) /*&& !tryRecoverFromSpeedConflict()*/) {
         Logger::logWarning("Handshake failed");
         return false;
     }
@@ -185,7 +185,7 @@ bool SerialManager::tryRecoverFromSpeedConflict() {
     auto checkResponse = [=]() -> bool {
         for(int i = 0; i < 3; i++) {
             auto handshakeCommand = m_protocol->buildHandshakeCommand();
-            auto response = requestData(handshakeCommand, 50, 200);
+            auto response = requestData(handshakeCommand, 70, 200);
             if(m_protocol->isValidHandshakeResponse(response)) {
                 Logger::logInfo("Succesfully recovered.");
                 return true;
@@ -193,10 +193,8 @@ bool SerialManager::tryRecoverFromSpeedConflict() {
         }
         return false;
     };
-
     setHighBaudRate();
-    if(checkResponse())
-        return true;
+    checkResponse();
 
     resetSpeed();
     if(checkResponse())
@@ -255,16 +253,17 @@ QByteArray SerialManager::requestData(const QByteArray &commands,
 QList<QByteArray> SerialManager::splitCommands(const QByteArray& commands)
 {
     QList<QByteArray> commandList;
-    int start = 0;
-    while (start < commands.size()) {
-        int next = commands.indexOf(0xF0, start + 1);
-        if (next == -1) {
-            commandList.append(commands.mid(start));
+    const int commandSize = 9;  // фиксированный размер команды: F0 00 00 EA E5 CMD D1 D2 CS
+
+    for (int i = 0; i < commands.size(); i += commandSize) {
+        int remaining = commands.size() - i;
+        if (remaining < commandSize) {
+            Logger::logWarning(QString("splitCommands: partial command at offset %1, size %2").arg(i).arg(remaining));
             break;
         }
-        commandList.append(commands.mid(start, next - start));
-        start = next;
+        commandList.append(commands.mid(i, commandSize));
     }
+
     return commandList;
 }
 
@@ -434,17 +433,15 @@ void SerialManager::readControlRanges()
 {
     if (!m_protocol) return;
 
-    const uint8_t length = m_protocol->getControlRangeEepromLength();
+    QByteArray cmd = m_protocol->buildControlRangeReadCommand();
+    Logger::logInfo(QString("ControlRange cmd hex: %1").arg(QString(cmd.toHex(' '))));
 
-    QByteArray buf;
-    for (int i = 0; i < length; ++i) {
-        QByteArray cmd = m_protocol->buildControlRangeReadCommand(i);
-        QByteArray response = requestData(cmd, 60, 3000);
-        if (response.isEmpty()) {
-            Logger::logError(QString("Failed to read control range byte %1").arg(i));
-            return;
-        }
-        buf.append(response);
+    QByteArray response = requestData(cmd, 60, 2000);
+    Logger::logInfo(QString("ControlRange response hex: %1 (size=%2)").arg(QString(response.toHex(' '))).arg(response.size()));
+
+    if (response.isEmpty()) {
+        Logger::logError("Reading control ranges failed: empty");
+        return;
     }
 
     QList<Sensors::ReadingType> types {
@@ -457,7 +454,7 @@ void SerialManager::readControlRanges()
     uint8_t counter = 0;
     for(const auto type : types) {
         if(m_protocol->hasControlRange(type)) {
-            auto [lower, upper] = m_protocol->parseControlRange(type, buf);
+            auto [lower, upper] = m_protocol->parseControlRange(type, response);
             m_storage->setControlRange(type, lower, upper);
             m_storage->setControlStatus(true);
             if(lower == 0 && upper == 0)
@@ -710,15 +707,29 @@ void SerialManager::readLogs()
     QByteArray timestampData;
     for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadLogTimestampCommand(i);
-        QByteArray r = requestData(cmd, 70, 2000);
+        QByteArray r = requestData(cmd, 70, 800);
         timestampData.append(r.isEmpty() ? QByteArray(1, 0) : r);
     }
     response.append(timestampData);
 
-    dumpLogsRaw(response);
+    // dumpLogsRaw(response);
 
-    QVector<Data::LogPoint> logs = m_protocol->parseLogs(response, m_storage->getMeasureInterval());
+    if(m_protocol->integratedControlRange()) {
+        auto range1 = m_protocol->parseControlRange(Sensors::TemperatureIn, response);
+        m_storage->setControlRange(Sensors::TemperatureIn, range1.first, range1.second);
+
+        auto range2 = m_protocol->parseControlRange(Sensors::TemperatureOut, response);
+        m_storage->setControlRange(Sensors::TemperatureOut, range2.first, range2.second);
+
+        auto range3 = m_protocol->parseControlRange(Sensors::HumidityIn, response);
+        m_storage->setControlRange(Sensors::HumidityIn, range3.first, range3.second);
+
+        auto range4 = m_protocol->parseControlRange(Sensors::HumidityOut, response);
+        m_storage->setControlRange(Sensors::HumidityOut, range4.first, range4.second);
+    }
+
     int measureInterval = m_storage->getMeasureInterval();
+    auto logs = m_protocol->parseLogs(response, m_storage->getMeasureInterval());
 
     for (int i = 1; i < logs.size(); i++) {
         qint64 gap = logs[i].timestamp - logs[i-1].timestamp;
@@ -769,7 +780,7 @@ void SerialManager::resetSpeed()
         Logger::logInfo("Protocol doesn't support changing the baud rate");
         return;
     }
-    QByteArray response = requestData(cmd, 100, 3000);
+    QByteArray response = requestData(cmd, 100, 2000);
     if(response.isEmpty()) {
         Logger::logWarning("Couldn't reset baud rate: no response");
         return;
@@ -790,7 +801,8 @@ void SerialManager::setHighBaudRate()
         return;
     }
 
-    QByteArray response = requestData(cmd, 80, 1000);
+    m_serialPort->clear(QSerialPort::AllDirections);
+    QByteArray response = requestData(cmd, 80, 600);
     if(response.isEmpty()) {
         Logger::logWarning("Couldn't negotiate a higher baud rate: no response");
         return;
@@ -800,7 +812,7 @@ void SerialManager::setHighBaudRate()
         m_serialPort->setBaudRate(115200);
         Logger::logInfo("Baud rate changed on PC to 115200");
 
-        QThread::msleep(200);
+        QThread::msleep(120);
 
         m_serialPort->clear(QSerialPort::AllDirections);
 

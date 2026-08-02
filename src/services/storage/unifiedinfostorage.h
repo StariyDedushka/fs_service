@@ -79,7 +79,7 @@ public:
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
 
-    QVector<std::pair<long, long>> getInspectionDateTimes() const { return m_inspectionDates; }
+    QVector<Data::Inspection> getInspectionDateTimes() const { return m_inspectionDates; }
     QString getModelDevice() const { return m_modelDevice; }
     QString getFwVersion() const { return m_fwVersion; }
     QString getSn() const { return m_serialNumber; }
@@ -251,7 +251,7 @@ private:
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsCut;
-    QVector<std::pair<long, long>> m_inspectionDates;
+    QVector<Data::Inspection> m_inspectionDates;
     QString m_modelDevice;
     QString m_fwVersion;
     QString m_serialNumber;

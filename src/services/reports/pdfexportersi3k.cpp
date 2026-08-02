@@ -162,12 +162,12 @@ void PdfExporterSi3k::drawInspectionsPage(QPainter& painter) {
         painter.drawText(QPoint(leftColX, currentY), numText);
 
         painter.setFont(timeFont);
-        QString timeStart = QDateTime::fromSecsSinceEpoch(entry.first).toString("dd.MM.yyyy hh:mm:ss");
-        QString timeEnd = QDateTime::fromSecsSinceEpoch(entry.first).toString("dd.MM.yyyy hh:mm:ss");
+        QString timeStart = QDateTime::fromSecsSinceEpoch(entry.timeStart).toString("dd.MM.yyyy hh:mm:ss");
+        QString timeEnd = QDateTime::fromSecsSinceEpoch(entry.timeStart).toString("dd.MM.yyyy hh:mm:ss");
         QString fromTo = timeStart +  " по " + timeEnd;
         painter.drawText(QPoint(midColX - 400, currentY), fromTo);
         painter.setFont(durationFont);
-        long delta = (entry.second - entry.first) * 60;
+        long delta = (entry.timeEnd - entry.timeStart) * 60;
         QString duration = QString::number(delta) + " минут";
             painter.drawText(QPoint(rightColX, currentY), duration);
             currentY += painter.fontMetrics().height() + 2;

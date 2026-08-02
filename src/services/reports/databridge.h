@@ -22,7 +22,8 @@ public slots:
     QVariantMap getControlRanges();
     QVariantMap getValueRanges();
 
-    void onLogDataReady(const QVector<Data::LogPoint>& data);
+    void onInspectionsReady(const QVector<std::pair<long, long>>& data);
+    void onLogDataReady(const ProcessedLogBatch& data);
     void onControlRangeReady(Sensors::ReadingType type, int lower, int upper);
 
 signals:
@@ -34,9 +35,10 @@ private:
     QVariantMap m_lastChartData;
     QVariantMap m_lastRanges;
     QVariantMap m_valueRanges;
+    QVariantMap m_inspections;
 
-    static QVariantMap buildChartData(const QVector<Data::LogPoint>& data);
-    void updateValueRanges(const QVector<Data::LogPoint>& data);
+    QVariantMap buildChartData(const ProcessedLogBatch& data);
+    void updateValueRanges(const ProcessedLogBatch& data);
 };
 
 #endif

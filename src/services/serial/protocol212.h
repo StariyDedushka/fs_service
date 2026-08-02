@@ -53,9 +53,10 @@ public:
     uint8_t getReadLogSizeCommand() const override { return 0x37; }
     QByteArray buildReadLogsCommand() const override;
     QByteArray buildReadLogSizeCommand() const override;
-    QVector<Data::LogPoint> parseLogs(const QByteArray &data, int interval) override;
+    ProcessedLogBatch parseLogs(const QByteArray &data, int interval) override;
     uint32_t parseLogSize(const QByteArray &data) const override;
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
+    bool integratedControlRange() const override { return false; }
 
     // Инспекции
     uint8_t getInspectionEepromStart() const override { return 0x12; }
@@ -89,7 +90,7 @@ public:
     QByteArray encodeTimezone(int timezone) const override;
 
     // Control Range
-    QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
+    QByteArray buildControlRangeReadCommand() const override;
     uint8_t getReadControlRangeCommand() const override { return 0x0A; }
     uint8_t getControlRangeEepromStart() const override { return 0x44; }
     uint8_t getControlRangeEepromLength() const override { return 8; }

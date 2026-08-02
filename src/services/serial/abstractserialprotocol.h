@@ -57,12 +57,13 @@ public:
     virtual uint8_t getReadLogSizeCommand() const = 0;
     virtual QByteArray buildReadLogsCommand() const = 0;
     virtual QByteArray buildReadLogSizeCommand() const = 0;
-    virtual QVector<Data::LogPoint> parseLogs(const QByteArray& raw, int interval) = 0;
+    virtual ProcessedLogBatch parseLogs(const QByteArray& raw, int interval) = 0;
     virtual uint32_t parseLogSize(const QByteArray &data) const = 0;
     virtual std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) = 0;
+    virtual bool integratedControlRange() const = 0;
 
-    virtual QByteArray buildReadFirmwareCommand(uint8_t address) = 0;
 
+    // Настройки
     virtual QByteArray buildSaveSettingsCommand() const = 0;
     virtual uint8_t getSaveSettingsCommand() const = 0;
 
@@ -80,6 +81,7 @@ public:
 
     // Firmware
     virtual uint8_t getReadFirmwareCommand() const = 0;
+    virtual QByteArray buildReadFirmwareCommand(uint8_t address) = 0;
     virtual uint8_t getFirmwareEepromStart() const = 0;
     virtual uint8_t getFirmwareEepromLength() const = 0;
     virtual QString parseFirmwareVersion(const QByteArray &data) const = 0;
@@ -102,7 +104,7 @@ public:
     virtual uint8_t getControlRangeEepromStart() const = 0;
     virtual uint8_t getControlRangeEepromLength() const = 0;
     virtual std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const = 0;
-    virtual QByteArray buildControlRangeReadCommand(uint8_t address) const = 0;
+    virtual QByteArray buildControlRangeReadCommand() const = 0;
     virtual QByteArray buildControlRangeCommands(int lower, int upper, int shift) const = 0;
 
     // Control Flags
@@ -160,7 +162,7 @@ protected:
         return command + data1 + data2;
     }
 
-    uint16_t selectBits(const QByteArray& data, uint8_t& startBit, uint8_t length, uint32_t iter) {
+    uint16_t selectBits(const QByteArray& data, uint8_t& startBit, uint8_t length, uint32_t iter) const {
         uint16_t value = 0;
         for(int i = 0; i < length; ++i){
             uint32_t byteIndex = (startBit + i) / 8 + iter;

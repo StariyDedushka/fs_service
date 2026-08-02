@@ -39,7 +39,7 @@ public:
     long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
     long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
 
-    int scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<std::pair<long, long>> inspectionPoints) const;
+    int scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<Data::Inspection> inspectionPoints) const;
 
 
     int calculateIntervalViolationTime(const QVector<TableIntervals::RangeTableEntry>& data, double min, double max, int timeStep) const;

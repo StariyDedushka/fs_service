@@ -45,9 +45,10 @@ public:
     uint8_t getReadLogSizeCommand() const override { return 55; }
     QByteArray buildReadLogsCommand() const override;
     QByteArray buildReadLogSizeCommand() const override;
-    QVector<Data::LogPoint> parseLogs(const QByteArray &data, int interval) override;
+    ProcessedLogBatch parseLogs(const QByteArray &data, int interval) override;
     uint32_t parseLogSize(const QByteArray &data) const override;
     std::pair<QDateTime, QDateTime> parseLogStartEndTime(const QByteArray& data) override;
+    bool integratedControlRange() const override { return false; }
 
     // Состояние устройства
     uint8_t getStateCommand() const override { return 0xF0; }
@@ -90,9 +91,9 @@ public:
     QByteArray encodeTimezone(int timezone) const override;
 
     // Control Range (контрольные интервалы для отслеживания нарушений)
-    QByteArray buildControlRangeReadCommand(uint8_t shift) const override;
+    QByteArray buildControlRangeReadCommand() const override;
     uint8_t getReadControlRangeCommand() const override { return getReadEepromCommand(); }
-    uint8_t getControlRangeEepromStart() const override { return 0x24; }
+    uint8_t getControlRangeEepromStart() const override { return 0x26; }
     uint8_t getControlRangeEepromLength() const override { return 4; }
     std::pair<int, int> parseControlRange(Sensors::ReadingType type, const QByteArray &data) const override;
     QByteArray buildControlRangeCommands(int lower, int upper, int shift) const override;

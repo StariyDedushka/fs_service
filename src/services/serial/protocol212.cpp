@@ -134,14 +134,14 @@ QByteArray Protocol212::buildReadStartDelayCommand() const {
     return QByteArray();
 }
 
-QVector<Data::LogPoint> Protocol212::parseLogs(const QByteArray &data, int interval)
+ProcessedLogBatch Protocol212::parseLogs(const QByteArray &data, int interval)
 {
     Q_UNUSED(interval);
 
     QVector<Data::LogPoint> logPoints;
 
     if (data.isEmpty() || data.size() < 27) { // Минимальный размер: заголовок (21 + 16 бит) + хотя бы одна запись (6 байт)
-        return logPoints;
+        return {};
     }
 
     // --- Извлечение базовой временной метки из заголовка блока ---
@@ -358,8 +358,7 @@ std::pair<int, int> Protocol212::parseControlRange(Sensors::ReadingType type, co
     }
 }
 
-QByteArray Protocol212::buildControlRangeReadCommand(uint8_t shift) const {
-    Q_UNUSED(shift)
+QByteArray Protocol212::buildControlRangeReadCommand() const {
     return buildCommand(getReadControlRangeCommand(), 8, getControlRangeEepromStart());
 }
 
