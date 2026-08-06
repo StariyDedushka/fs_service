@@ -194,6 +194,8 @@ Item {
                 anchors.top: tableRight.bottom
                 anchors.horizontalCenter: tableRight.horizontalCenter
                 anchors.margins: 20
+                topLeftRadius: 0
+                topRightRadius: 0
                 width: tableRight.width / 2; height: 40
                 text: qsTr("Прочитать")
                 onClicked: {

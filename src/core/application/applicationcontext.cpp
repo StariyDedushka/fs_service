@@ -13,10 +13,10 @@
 #include "unifiedinfostorage.h"
 #include <QtWebChannel/QWebChannel>
 
-ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
+ApplicationContext::ApplicationContext(QObject *parent, QMap<QString, QString> options)
     : QObject(parent)
-    , m_daemonMode(daemonMode)
 {
+
     m_logger = std::make_unique<Logger>();
     m_unifiedStorage = std::make_unique<UnifiedInfoStorage>();
     m_sdReader = std::make_unique<SDReader>(m_unifiedStorage.get());
@@ -39,10 +39,24 @@ ApplicationContext::ApplicationContext(QObject *parent, bool daemonMode)
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
     // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
 
-    if (!m_daemonMode)
+    parseOptions(options);
+    if (!m_nogui)
         initializeQmlTypes();
     else
         m_daemon = std::make_unique<DaemonCore>(m_serialDispatcher.get(), this);
+}
+
+void ApplicationContext::parseOptions(const QMap<QString, QString>& options) {
+    if(options.contains("device") && !options.value("device").isEmpty()) {
+        QStringList protocols = m_serialDispatcher->availableProtocols();
+        QString protocolName = options.value("device");
+        m_serialDispatcher->setActiveProtocol(protocolName);
+    }
+
+    if(options.contains("nogui") && options.value("nogui") == "true")
+        m_nogui = true;
+    else
+        m_nogui = false;
 }
 
 void ApplicationContext::initSerialManager()
@@ -188,7 +202,7 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 {
     m_engine = &engine;
 
-    if (!m_daemonMode) {
+    if (!m_nogui) {
         engine.rootContext()->setContextProperty("cppWebChannel", &m_webChannel);
         engine.rootContext()->setContextProperty("appContext", &context);
         engine.rootContext()->setContextProperty("tableIntervals", m_tableIntervals.get());

@@ -32,14 +32,25 @@ int main(int argc, char *argv[])
   QCommandLineOption reportOption("report", "Run program with only the report function");
   parser.addOption(reportOption);
 
+  parser.addPositionalArgument("device", "Launch the application assuming the specified device is already found");
+
   parser.process(a);
 
 
-  if (parser.isSet(daemonOption))
-      daemonMode = true;
 
-    ApplicationContext appContext(nullptr, daemonMode);
-    QQmlApplicationEngine engine;
+  std::pair<QString, QString> daemonModeArg;
+  bool daemonMode = parser.isSet(daemonOption);
+
+
+  QString deviceType;
+  if(!parser.positionalArguments().isEmpty())
+      deviceType = parser.positionalArguments().first();
+
+  QMap<QString,QString> args;
+  args["daemon"] = daemonMode ? "true" : "false";
+  args["device"] = deviceType;
+  ApplicationContext appContext(nullptr);
+  QQmlApplicationEngine engine;
 
   appContext.registerContextToQml(engine, appContext);
 

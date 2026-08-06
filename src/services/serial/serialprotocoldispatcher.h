@@ -44,6 +44,7 @@ public:
 
     QStringList availableProtocols() const { return m_protocolTypes; }
     QString activeProtocol() const { return m_activeProtocol; }
+    // std::shared_ptr<AbstractSerialProtocol> getProtocol { return m_}
     SerialManager *manager() const { return m_manager; }
 
     void registerProtocolFactory(const QString &type,
