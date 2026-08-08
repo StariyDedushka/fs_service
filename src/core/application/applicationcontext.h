@@ -48,7 +48,7 @@ public:
      * @param this object's Qt parent used for automatic memory management
      * @param this parameter determines whether the application is launched in daemon mode (no UI)
      */
-    ApplicationContext(QObject *parent = nullptr, QMap<QString, QString> options = {});
+    ApplicationContext(QObject *parent = nullptr, const QMap<QString, bool>& options = {});
     ~ApplicationContext();
 
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
@@ -67,6 +67,10 @@ public:
      * That bridge needs to be registered in a WebChannel object to be used by the browser emulator
      */
     void setupDataBridge();
+    void parseArguments(const QMap<QString, QString>& args);
+
+signals:
+    void daemonFoundDevice(const QString& device, const QString& port);
 
 private:
     /**
@@ -94,7 +98,7 @@ private:
      */
     void initSerialManager();
 
-    void parseOptions(const QMap<QString, QString>& options);
+    void parseOptions(const QMap<QString, bool>& options);
 
     std::unique_ptr<UnifiedInfoStorage> m_unifiedStorage;
     std::unique_ptr<SDReader> m_sdReader;

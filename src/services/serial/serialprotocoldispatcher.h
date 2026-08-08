@@ -78,6 +78,7 @@ public slots:
     Q_INVOKABLE void preloadTableData();
     Q_INVOKABLE void readViolationCounters();
     Q_INVOKABLE void writeDataToTable();
+    void onDeviceFound(const QString &deviceType, const QString& port);
 
 signals:
     void availableProtocolsChanged();
@@ -108,8 +109,6 @@ signals:
     void violationCountersReady();
 
 private slots:
-    void onDeviceFound(const QString &deviceType);
-    void onConnected();
     void onDisconnected();
     void onFailedToConnect();
 

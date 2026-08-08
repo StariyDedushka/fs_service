@@ -27,6 +27,7 @@ public:
     uint8_t portNumber() const;
     void clear() { m_serialPort->clear(); }
     void flush() { m_serialPort->flush(); }
+    void setPortOpen(const QString& port);
 
     void initComPort();
     bool autoSearchComPorts();
@@ -66,11 +67,11 @@ public slots:
     void writeAllSettings();
 
 signals:
-    void connected();
+    // void connected();
     void disconnected();
     void failedToConnect();
-    void deviceFound(const QString &type);
-    void deviceDisconnected(const QString &type);
+    void deviceFound(const QString &type, const QString& port);
+    // void deviceDisconnected(const QString &type);
     void readingStarted();
     void readingFinished();
     void logsReadStarted();

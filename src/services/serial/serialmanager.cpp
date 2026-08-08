@@ -8,10 +8,11 @@ SerialManager::SerialManager(UnifiedInfoStorage *storage, QObject *parent)
     , m_serialPort(nullptr)
     , m_storage(storage)
 {
-    connect(this, &SerialManager::connected, this, &SerialManager::setupPollTimer);
+    connect(this, &SerialManager::deviceFound, this, [this](const QString&) {
+        setupPollTimer();
+    });
     connect(this, &SerialManager::readingStarted, this, &SerialManager::stopPollTimer);
     connect(this, &SerialManager::readingFinished, this, &SerialManager::setupPollTimer);
-    initComPort();
 }
 
 SerialManager::~SerialManager()
@@ -23,13 +24,15 @@ SerialManager::~SerialManager()
 
 void SerialManager::setupPollTimer()
 {
+    if(m_pollTimer)
+        return;
     m_pollTimer = new QTimer();
     m_pollTimer->setInterval(8 * 1000); // 8 seconds
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::pollPorts);
 
-    connect(this, &SerialManager::deviceDisconnected, this, &SerialManager::stopPollTimer);
+    connect(this, &SerialManager::disconnected, this, &SerialManager::stopPollTimer);
     m_pollTimer->start();
 }
 
@@ -112,6 +115,14 @@ void SerialManager::initComPort()
     Logger::logInfo("Initialized COM port");
 }
 
+void SerialManager::setPortOpen(const QString& port) {
+    m_serialPort->setPortName(port);
+    if(!m_serialPort->open(QIODevice::ReadWrite)) {
+        Logger::logError("Couldn't force open serial port in SerialManager");
+    }
+    Logger::logInfo("Force opened a serial port with an id of " + port);
+}
+
 bool SerialManager::autoSearchComPorts()
 {
     if (!m_protocol) {
@@ -124,8 +135,8 @@ bool SerialManager::autoSearchComPorts()
         m_serialPort->setPortName(info.portName());
         if (m_serialPort->open(QIODevice::ReadWrite)) {
             if (identifyDevice()) {
-                emit deviceFound(m_protocol->type());
-                emit connected();
+                emit deviceFound(m_protocol->type(), info.portName());
+                // emit connected();
                 return true;
             }
             m_serialPort->close();
@@ -152,7 +163,6 @@ void SerialManager::closeSerialPort()
         resetSpeed();
         m_serialPort->clear(QSerialPort::AllDirections);
         m_serialPort->close();
-        emit deviceDisconnected(m_protocol ? m_protocol->type() : QString());
         emit disconnected();
     }
 }

@@ -145,14 +145,15 @@ void SerialProtocolDispatcher::downloadData()
     }, Qt::QueuedConnection);
 }
 
-void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType)
+void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QString& port)
 {
     m_isSearching = false;
-    emit deviceFound(deviceType);
-}
+    if(!m_manager->isConnected()) {
+        QMetaObject::invokeMethod(m_manager, [=] {
+            m_manager->setPortOpen(port);
+        }, Qt::QueuedConnection);
+    }
 
-void SerialProtocolDispatcher::onConnected()
-{
     QMetaObject::invokeMethod(m_manager, [this]() {
         m_manager->readTempHumid();
     }, Qt::QueuedConnection);
@@ -161,7 +162,9 @@ void SerialProtocolDispatcher::onConnected()
             m_manager->readDateTimeFromDevice();
         }, Qt::QueuedConnection);
 
-    emit connected();
+    // setActiveProtocol(deviceType);
+    emit deviceFound(deviceType);
+
 }
 
 
@@ -187,9 +190,6 @@ void SerialProtocolDispatcher::connectManagerSignals()
 {
     connect(m_manager, &SerialManager::deviceFound,
             this, &SerialProtocolDispatcher::onDeviceFound,
-            Qt::QueuedConnection);
-    connect(m_manager, &SerialManager::connected,
-            this, &SerialProtocolDispatcher::onConnected,
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::disconnected,
             this, &SerialProtocolDispatcher::onDisconnected,

@@ -51,8 +51,10 @@ Item {
                 rectBorderColor: "#cccccc"
                 rectColor: "#ffffff"
                 rectRadius: 15
-                contentsText: {
+                Component.onCompleted: {
                     var device = root.device
+                }
+                contentsText: {
                     if(device === "si3k")
                         return qsTr("СИ-3К")
                     else if(device === "102")
@@ -60,7 +62,8 @@ Item {
                     else if(device === "212")
                         return qsTr("212")
                     else return " "
-                    }
+                }
+
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.rightMargin: width + 10
@@ -88,16 +91,18 @@ Item {
                     anchors.centerIn: parent
                     font.pointSize: 14
                     verticalAlignment: Text.AlignVCenter
-                    text: {
-
-                    var state = DeviceInfo.deviceState
+                    Component.onCompleted: {
+                        var state = DeviceInfo.deviceState
                         if(state === DeviceState.WaitingForCalibration)
                             return qsTr("Ожидание/настройка")
                         else if(state === DeviceState.Measurement)
                             return qsTr("Измерение")
                         else
                             return qsTr("Нет подключения")
+                        }
+                    text: state
                     }
+
                 }
 
                 }
@@ -207,7 +212,10 @@ Item {
             TableIntervals {
                 id: tableLeft
                 implicitWidth: 400; implicitHeight: 400
-                isVisible: device === "si3k" && root.connected
+                Component.onCompleted: {
+                    isVisible: device === "si3k" && root.connected
+                }
+
                 y: isVisible ? parent.y + 90 : 0
                 x: parent.x + 50
 
@@ -470,4 +478,3 @@ Item {
             }
             }
         }
-    }

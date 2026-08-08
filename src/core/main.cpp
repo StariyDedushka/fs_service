@@ -6,8 +6,6 @@
 #include "logging.h"
 
 
-bool daemonMode = false;
-
 class Logger;
 class ApplicationContext;
 
@@ -26,33 +24,45 @@ int main(int argc, char *argv[])
   parser.setApplicationDescription("The application for downloading and parsing data from 102/212/SI-3K TMFC devices.");
   parser.addHelpOption();
 
-  QCommandLineOption daemonOption("daemon", "Run program in noGUI daemon mode");
-  parser.addOption(daemonOption);
+
+  QCommandLineOption noGuiOption("nogui", "Run program in noGUI mode");
+  parser.addOption(noGuiOption);
 
   QCommandLineOption reportOption("report", "Run program with only the report function");
   parser.addOption(reportOption);
 
   parser.addPositionalArgument("device", "Launch the application assuming the specified device is already found");
+  parser.addPositionalArgument("port", "Port that the found device communicates on");
 
   parser.process(a);
 
 
-
-  std::pair<QString, QString> daemonModeArg;
-  bool daemonMode = parser.isSet(daemonOption);
+  bool noGuiMode = parser.isSet(noGuiOption);
 
 
   QString deviceType;
-  if(!parser.positionalArguments().isEmpty())
-      deviceType = parser.positionalArguments().first();
+  QString port;
+  if(parser.positionalArguments().count() >= 2) {
+    deviceType = parser.positionalArguments().at(0);
+    port = parser.positionalArguments().at(1);
+  }
 
+
+  QMap<QString, bool> options;
   QMap<QString,QString> args;
-  args["daemon"] = daemonMode ? "true" : "false";
+  options["daemon"] = noGuiMode;
   args["device"] = deviceType;
-  ApplicationContext appContext(nullptr);
+  args["port"] = port;
+  ApplicationContext appContext(nullptr, options);
   QQmlApplicationEngine engine;
 
   appContext.registerContextToQml(engine, appContext);
+
+  // delay emitting the daemonFoundDevice(name) signal in the ApplicationContext until QML has loaded completely
+  // this is needed because the signal is sent immediately after creating ApplicationContext, but before the UI is initialized
+  QTimer::singleShot(50, &appContext, [&appContext, args]() {
+      appContext.parseArguments(args);
+  });
 
   return a.exec();
 }

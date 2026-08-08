@@ -1,9 +1,7 @@
 let chart = null;
 let controlRanges = { lower: 0, upper: 0 };
 let dataBridgeGlobal = null;
-let isPageVisible = false;
 let isCanvasReady = false;
-let saveTimeout = null;
 
 function makeConstantArray(length, value) {
     return Array(length).fill(value);
@@ -25,14 +23,6 @@ function initWebChannel() {
         }
 
         console.log('dataBridge obtained successfully');
-
-        document.addEventListener('visibilitychange', function() {
-            isPageVisible = !document.hidden;
-            console.log('Page visibility changed:', isPageVisible);
-            if (isPageVisible && chart) {
-                updateCanvasSize();
-            }
-        });
 
         dataBridgeGlobal.dataUpdated.connect(function(data) {
             console.log('dataUpdated signal received');
@@ -57,7 +47,7 @@ function initWebChannel() {
 
         dataBridgeGlobal.saveChartRequested.connect(function() {
             console.log('saveChartRequested signal received');
-            forceSaveChart();
+            saveChart();
         });
 
         dataBridgeGlobal.getChartData(function(data) {
@@ -77,7 +67,6 @@ function initWebChannel() {
 
         window.addEventListener('load', function() {
             console.log('Window fully loaded');
-            isPageVisible = true;
             updateCanvasSize();
         });
 
@@ -90,10 +79,6 @@ function initWebChannel() {
             observer.observe(canvas);
         }
     });
-}
-
-function getInspectionPoint() {
-
 }
 
 function updateCanvasSize() {
@@ -125,19 +110,18 @@ function createChart(data, ranges, valRanges) {
     const length = data.labels.length;
 
     // Создаем данные для инспекций на основе температуры, смещенные вниз на 5%
-    const inspectionData = [];
-    const tempRange = Math.max(...data.temperature) - Math.min(...data.temperature);
-    const offset = tempRange * 0.05; // 5% от диапазона температур
+    let inspectionData = [];
+    if (data.temperature && data.temperature.length > 0) {
+        const tempRange = Math.max(...data.temperature) - Math.min(...data.temperature);
+        const offset = tempRange * 0.05; // 5% от диапазона температур
 
-    if (data.inspections && data.inspections.length > 0) {
-        for (let i = 0; i < data.labels.length; i++) {
-            // Проверяем, есть ли инспекция для этой временной метки
-            if (data.inspections.includes(data.labels[i])) {
-                // Смещаем значение температуры вниз на 5%
-                inspectionData.push(data.temperature[i] - offset);
-            } else {
-                inspectionData.push(null); // null для точек без инспекций
-            }
+        if (data.inspections && data.inspections.length > 0) {
+            inspectionData = data.temperature.map((temp, index) => {
+                if (data.inspections.includes(data.labels[index])) {
+                    return temp - offset;
+                }
+                return null;
+            });
         }
     }
 
@@ -205,7 +189,7 @@ function createChart(data, ranges, valRanges) {
         ];
 
         // Добавляем инспекции если они есть
-        if (inspectionData.length > 0) {
+        if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
             datasets.push({
                 label: 'Инспекция',
                 data: inspectionData,
@@ -214,7 +198,7 @@ function createChart(data, ranges, valRanges) {
                 backgroundColor: 'rgb(255, 0, 0)',
                 pointRadius: 6,
                 pointStyle: 'triangle',
-                showLine: false, // Только точки, без соединительных линий
+                showLine: false,
                 order: 2,
                 fill: false
             });
@@ -302,14 +286,11 @@ function createChart(data, ranges, valRanges) {
             }
         });
 
-        console.log('Chart created, points: ' + length);
+        console.log('Chart created with ' + length + ' points');
+        if (inspectionData.some(v => v !== null)) {
+            console.log('Inspection points added: ' + inspectionData.filter(v => v !== null).length);
+        }
         isCanvasReady = true;
-
-        setTimeout(() => {
-            if (isPageVisible) {
-                saveChart();
-            }
-        }, 500);
     });
 }
 
@@ -351,7 +332,6 @@ function updateChart(data) {
             });
         }
     } else if (inspectionDataset) {
-        // Удаляем датасет инспекций если их больше нет
         const index = chart.data.datasets.indexOf(inspectionDataset);
         if (index > -1) {
             chart.data.datasets.splice(index, 1);
@@ -379,17 +359,7 @@ function updateChart(data) {
     }
 
     chart.update({ duration: 0 });
-
-    console.log('Data updated, auto-saving...');
-    if (saveTimeout) {
-        clearTimeout(saveTimeout);
-    }
-    saveTimeout = setTimeout(() => {
-        updateCanvasSize();
-        if (isPageVisible && isCanvasReady) {
-            saveChart();
-        }
-    }, 500);
+    console.log('Chart updated with new data');
 }
 
 function updateControlRanges(ranges) {
@@ -402,54 +372,6 @@ function updateControlRanges(ranges) {
     chart.data.datasets[2].data = makeConstantArray(length, ranges.lower);
 
     chart.update({ duration: 0 });
-}
-
-// function waitForPageAndSave(attempts = 0) {
-//     const maxAttempts = 50;
-
-//     console.log('Waiting for page and canvas, attempt:', attempts + 1);
-
-//     if (!isPageVisible) {
-//         console.log('Page not visible yet, waiting...');
-//         setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-//         return;
-//     }
-
-//     updateCanvasSize();
-
-//     const canvas = document.getElementById('myChart');
-//     if (!canvas || canvas.width === 0 || canvas.height === 0 || canvas.offsetParent === null) {
-//         console.log('Canvas not ready, waiting...');
-//         if (attempts < maxAttempts) {
-//             setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-//         } else {
-//             console.error('Timeout waiting for canvas, forcing save');
-//             forceSaveChart();
-//         }
-//         return;
-//     }
-
-//     if (!chart) {
-//         console.log('Chart not created yet, waiting...');
-//         if (attempts < maxAttempts) {
-//             setTimeout(() => waitForPageAndSave(attempts + 1), 100);
-//         }
-//         return;
-//     }
-
-//     console.log('Page and canvas ready, proceeding with save');
-//     setTimeout(() => {
-//         saveChart();
-//     }, 200);
-// }
-
-function forceSaveChart() {
-    console.log('=== forceSaveChart START ===');
-    updateCanvasSize();
-
-    setTimeout(() => {
-        saveChart();
-    }, 300);
 }
 
 function saveChart() {
@@ -465,6 +387,8 @@ function saveChart() {
         console.error('Canvas element not found!');
         return;
     }
+
+    updateCanvasSize();
 
     const rect = canvas.getBoundingClientRect();
     console.log('Canvas display size:', rect.width, 'x', rect.height);
@@ -490,20 +414,27 @@ function saveChart() {
         })
         .catch(function(err) {
             console.error('html2canvas error:', err);
-            const imageData = canvas.toDataURL('image/png', 1.0);
-            if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
-                dataBridgeGlobal.saveChartImage(imageData);
+            // Fallback: пробуем сохранить напрямую с canvas
+            try {
+                const imageData = canvas.toDataURL('image/png', 1.0);
+                if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
+                    dataBridgeGlobal.saveChartImage(imageData);
+                }
+            } catch (e) {
+                console.error('Fallback save also failed:', e);
             }
         });
 }
 
+// Инициализация при загрузке страницы
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWebChannel);
 } else {
     initWebChannel();
 }
 
+// Ручной вызов сохранения скриншота
 window.manualSaveImage = function() {
     console.log('Manual save triggered');
-    forceSaveChart();
+    saveChart();
 };

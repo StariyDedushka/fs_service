@@ -13,7 +13,8 @@
 #include "unifiedinfostorage.h"
 #include <QtWebChannel/QWebChannel>
 
-ApplicationContext::ApplicationContext(QObject *parent, QMap<QString, QString> options)
+ApplicationContext::ApplicationContext(QObject *parent, const QMap<QString, bool>& options)
+
     : QObject(parent)
 {
 
@@ -36,27 +37,32 @@ ApplicationContext::ApplicationContext(QObject *parent, QMap<QString, QString> o
     m_tableViolations = std::make_unique<TableModelViolations>(m_tableIntervals.get(), m_unifiedStorage.get(), this);
 
     initSerialManager();  // ← async call
+    initConnections();
     registerExporters();  // ← can be done immediately since exportDispatcher already exists
-    // registerProtocols() and initConnections() are now inside initSerialManager() after dispatcher creation
 
     parseOptions(options);
+    // QML needs to be initialized only when the application is launched with GUI enabled
     if (!m_nogui)
         initializeQmlTypes();
     else
         m_daemon = std::make_unique<DaemonCore>(m_serialDispatcher.get(), this);
+
 }
 
-void ApplicationContext::parseOptions(const QMap<QString, QString>& options) {
-    if(options.contains("device") && !options.value("device").isEmpty()) {
-        QStringList protocols = m_serialDispatcher->availableProtocols();
-        QString protocolName = options.value("device");
-        m_serialDispatcher->setActiveProtocol(protocolName);
+void ApplicationContext::parseArguments(const QMap<QString, QString>& args) {
+    if(args.contains("device") && !args.value("device").isEmpty()
+        && args.contains("port") && !args.value("port").isEmpty()) {
+        QString protocolName = args.value("device");
+        QString port = args.value("port");
+        emit daemonFoundDevice(protocolName, port);
     }
 
-    if(options.contains("nogui") && options.value("nogui") == "true")
-        m_nogui = true;
-    else
-        m_nogui = false;
+}
+
+void ApplicationContext::parseOptions(const QMap<QString, bool>& options) {
+
+    if(options.contains("nogui"))
+        m_nogui = options.value("nogui");
 }
 
 void ApplicationContext::initSerialManager()
@@ -90,7 +96,6 @@ void ApplicationContext::initSerialManager()
 
     // Register protocols and connections
     registerProtocols();
-    initConnections();
 }
 
 ApplicationContext::~ApplicationContext()
@@ -134,7 +139,6 @@ void ApplicationContext::registerProtocols()
         return protocol;
     });
 
-    m_serialDispatcher->setActiveProtocol("si3k");
 }
 
 void ApplicationContext::registerExporters()
@@ -172,7 +176,6 @@ void ApplicationContext::initConnections()
             m_dataBridge.get(), &DataBridge::onControlRangeReady);
 
     // === Active protocol change ===
-    // applicationcontext.cpp - add inside initConnections()
     connect(m_serialDispatcher.get(), &SerialProtocolDispatcher::deviceFound,
             this, [this](const QString& type) {
                 // Ensure active protocol matches the found device
@@ -182,6 +185,13 @@ void ApplicationContext::initConnections()
                 m_exportDispatcher->setActiveExporter(type);
                 m_pdfExportDispatcher->setActiveExporter(type);
             });
+    // === interface through the dispatcher when daemon
+    // passed a device argument ===
+    connect(this, &ApplicationContext::daemonFoundDevice,
+            m_serialDispatcher.get(), &SerialProtocolDispatcher::setActiveProtocol);
+    connect(this, &ApplicationContext::daemonFoundDevice,
+            m_serialDispatcher.get(), &SerialProtocolDispatcher::onDeviceFound);
+
     connect(m_unifiedStorage.get(), &UnifiedInfoStorage::presetIndexChanged,
             m_tableIntervals.get(), &TableModelIntervals::fillWithPresetValues);
 
