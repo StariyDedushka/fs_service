@@ -1,7 +1,8 @@
 #include "sdreader.h"
 
-SDReader::SDReader(UnifiedInfoStorage *storage)
-    : m_storage(storage) {
+SDReader::SDReader(UnifiedInfoStorage *storage, QObject *parent)
+    : QObject(parent)
+    , m_storage(storage) {
 
 }
 

@@ -135,6 +135,7 @@ public:
 
     // Baud rate
     virtual QByteArray buildSetBaudRateCommand(uint32_t baud) = 0;
+    virtual QByteArray buildResetBaudRateCommand() = 0;
     virtual bool parseBaudRateResponse(const QByteArray& data) = 0;
 
     // ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================

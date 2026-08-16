@@ -1,31 +1,30 @@
+// exporttable212.h
 #ifndef EXPORTTABLE212_H
 #define EXPORTTABLE212_H
 
 #include "abstractexporttable.h"
+#include <xlsxdocument.h>
+#include <xlsxformat.h>
 
-
-class ExportTable212: public AbstractExportTable
+class ExportTable212 : public AbstractExportTable
 {
     Q_OBJECT
 
 public:
-    ExportTable212(UnifiedInfoStorage *storage);
-
+    explicit ExportTable212(IExportDataProvider *dataProvider, QObject *parent = nullptr);
 
 public slots:
-    Q_INVOKABLE void generateTable() override;
-    Q_INVOKABLE void setTableSettings(uint timeStep, bool headersOnEachPage) override { return; }
-
+    void generateTable() override;
+    void setTableSettings(uint timeStep, bool headersOnEachPage) override;
 
 private:
     void initTable();
-    void generateHeader() override;
-    bool createFile() override;
+    void generateHeader();
+    bool createFile();
+
     QString m_defaultPath = "table_212.xlsx";
-    UnifiedInfoStorage *m_storage;
     uint m_timeStep = 1;
     uint m_row = 1;
-    uint m_page = 0;
     bool m_headersOnEachPage = false;
 
     QXlsx::Format m_fmtTitle;
@@ -37,4 +36,4 @@ private:
     QXlsx::Document m_xlsx;
 };
 
-#endif // ExportTable_H
+#endif

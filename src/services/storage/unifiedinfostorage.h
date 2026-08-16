@@ -67,7 +67,7 @@ class UnifiedInfoStorage : public QObject
 
 public:
     UnifiedInfoStorage();
-    explicit UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor);
+    explicit UnifiedInfoStorage(QObject* parent = nullptr);
     ~UnifiedInfoStorage() = default;
 
     void setLogProcessor(std::unique_ptr<LogProcessor> processor);
@@ -210,7 +210,6 @@ signals:
     void intervalChanged();
     void startDelayChanged();
     void fwVersionChanged();
-    void inspectionDatesChanged();
     void logsDataChanged(const QVector<Data::LogPoint>& logs);
     void logsTimePeriodChanged();
     void logsStartTimeChanged(const QString& start);
@@ -222,6 +221,7 @@ signals:
     void presetIndexChanged(int index);
     void tableIntervalsDataModelChanged(const QVector<TableIntervals::RangeTableEntry>& data);
     void violationsDataChanged(const QVector<TableViolations::ViolationCounters>& data);
+    void inspectionDatesChanged(QVector<Data::Inspection> inspections);
     void criticalViolationFound();
 
 private:

@@ -162,9 +162,7 @@ void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QS
             m_manager->readDateTimeFromDevice();
         }, Qt::QueuedConnection);
 
-    // setActiveProtocol(deviceType);
     emit deviceFound(deviceType);
-
 }
 
 

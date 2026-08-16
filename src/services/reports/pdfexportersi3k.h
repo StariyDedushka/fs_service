@@ -1,45 +1,36 @@
 #ifndef PDFEXPORTERSI3K_H
 #define PDFEXPORTERSI3K_H
 
-
 #include "abstractpdfexporter.h"
-/**
-* @brief The PdfExporter class
-*
-* @details The PdfExporter class is responsible for analyzing temperature and humidityIn data by calculating the middle values for specific periods of the day.
-* It aggregates this processed data and generates a detailed PDF journal, providing an insightful summary of daily environmental conditions.
-* This class ensures precise data handling and offers an easy-to-read report format for comprehensive review.
-*/
+#include <QPdfWriter>
+#include <QPainter>
+
 class PdfExporterSi3k : public AbstractPdfExporter
 {
-  Q_OBJECT
+    Q_OBJECT
 
 public:
-    explicit PdfExporterSi3k(UnifiedInfoStorage *storage);
+    explicit PdfExporterSi3k(IExportDataProvider *dataProvider, QObject *parent = nullptr);
 
 public slots:
     void createPdf() override;
     QString createHeader() override;
-    void setInspectionsIncluded(bool included) override { m_inspectionIncluded = included; }
-    void setTableIncluded(bool included) override { m_dataTableIncluded = included; }
+    void setInspectionsIncluded(bool included) override;
+    void setTableIncluded(bool included) override;
+    void setHeaderIncluded(bool included) override;
 
-
-signals:
-    void pdfCreated();
 private:
+    void drawStatPage(QPainter &painter);
+    void drawInspectionsPage(QPainter &painter);
+    void drawTablePage(QPainter &painter);
+    void drawTableHeader(QPainter &painter, int &currentY, bool fullHeader);
+
     const int m_dpi = 300;
-    void drawStatPage(QPainter& painter);
-    void attachPage();
-    void drawTablePage(QPainter& painter);
-    void drawInspectionsPage(QPainter& painter);
-    void attachXlsxFile();
     QString m_filePath = "report_si3k.pdf";
-    QPdfWriter m_writer;
-    void openPDF() const override;
-    UnifiedInfoStorage *m_storage;
+    QPdfWriter m_writer{m_filePath};   // создаётся в конструкторе
     bool m_inspectionIncluded = false;
     bool m_dataTableIncluded = false;
-
+    bool m_headerIncluded = false;      // отображение заголовка на каждой странице
 };
 
-#endif // PDFEXPORTER_H
+#endif // PDFEXPORTERSI3K_H

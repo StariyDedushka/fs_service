@@ -1,69 +1,76 @@
-
 #include "pdfexporter102.h"
+#include <QPainter>
+#include <QImage>
+#include <QPdfWriter>
+#include <QPageSize>
+#include <QPageLayout>
+#include <QDebug>
 
-PdfExporter102::PdfExporter102(UnifiedInfoStorage *storage)
-    : m_storage(storage) {
-
+PdfExporter102::PdfExporter102(IExportDataProvider *dataProvider, QObject *parent)
+    : AbstractPdfExporter(dataProvider, parent)
+{
 }
 
 void PdfExporter102::createPdf()
 {
-    QPdfWriter m_writer(m_filePath);
-    m_writer.setPageSize(QPageSize(QPageSize::A4));
-    m_writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
-    m_writer.setResolution(96); // DPI
+    if (!m_dataProvider) {
+        qWarning("PdfExporter102: data provider is null");
+        emit generationError();
+        return;
+    }
 
-    QPainter painter(&m_writer);
+    QPdfWriter writer(m_filePath);
+    writer.setPageSize(QPageSize(QPageSize::A4));
+    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
+    writer.setResolution(96);
+
+    QPainter painter(&writer);
 
     const int pageWidth = painter.viewport().width();
 
-    // --- Заголовок ---
+    // Заголовок
     QFont titleFont("Arial", 24, QFont::Bold);
     painter.setFont(titleFont);
     painter.drawText(QRect(0, 0, pageWidth, 200), Qt::AlignHCenter, createHeader());
 
-    // --- Изображение ---
-    QImage image(":/path/to/image.png"); // или абсолютный путь
+    // Изображение (если есть)
+    QImage image(":/path/to/image.png");
     if (!image.isNull()) {
-        // Масштабируем под ширину страницы с сохранением пропорций
         QImage scaled = image.scaledToWidth(pageWidth, Qt::SmoothTransformation);
         painter.drawImage(QPoint(0, 900), scaled);
     }
-    // --- Тело ---
+
+    // Тело
     QFont bodyFont("Arial", 12);
     painter.setFont(bodyFont);
-
     QString bodyText =
         "Это основной текст документа. Здесь может быть любое содержимое: "
         "описание, данные, результаты. Qt автоматически выводит текст в "
         "указанном прямоугольнике.";
-
     QRect bodyRect(0, 250, pageWidth, 600);
     painter.drawText(bodyRect, Qt::AlignLeft | Qt::TextWordWrap, bodyText);
 
-
-    openPDF();
     painter.end();
+
+    openPDF(m_filePath);
     emit generated();
 }
 
-QString PdfExporter102::createHeader() {
-    QString text = "Изделие %1\tОрганизация\nМесторасположение изделия\t%2\n"
-                   "%3\tОтветственное лицо\n%4\n"
-                   "Серийный номер\t_______________\n"
-                   "%5\n";
+QString PdfExporter102::createHeader()
+{
+    // Используем данные из IExportDataProvider
+    QString text = QString(
+                       "Изделие: %1\n"
+                       "Организация: %2\n"
+                       "Месторасположение изделия: %3\n"
+                       "Ответственное лицо: %4\n"
+                       "Серийный номер: %5\n"
+                       "Подпись: ______________\n")
+                       .arg(m_dataProvider ? m_dataProvider->getModelDevice() : QString())
+                       .arg(m_dataProvider ? m_dataProvider->getCompany() : QString())
+                       .arg(m_dataProvider ? m_dataProvider->getLocation() : QString())
+                       .arg(m_dataProvider ? m_dataProvider->getResponsible() : QString())
+                       .arg(m_dataProvider ? m_dataProvider->getSn() : QString());
 
     return text;
-}
-
-void PdfExporter102::openPDF() const {
-    QUrl fileUrl = QUrl::fromLocalFile(m_filePath);
-    QFileInfo fileInfo(m_filePath);
-    if(!fileInfo.exists()) {
-        Logger::logError("Couldn't find PDF file to open");
-        return;
-    }
-    bool success = QDesktopServices::openUrl(fileUrl);
-    if(!success)
-        Logger::logError("Couldn't open the 212 PDF file's URL");
 }

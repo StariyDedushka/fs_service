@@ -20,15 +20,13 @@ QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
     QVariantList labels;
     QVariantList temperatures;
     QVariantList humidities;
-    QVariantList inspections;
 
     for (const auto& point : data) {
-        labels.append(QDateTime::fromSecsSinceEpoch(point.timestamp)
-                          .toString("dd.MM.yyyy hh:mm"));
+        QString label = QDateTime::fromSecsSinceEpoch(point.timestamp)
+                            .toString("dd.MM.yyyy hh:mm");
+        labels.append(label);
         temperatures.append(point.tempCIn);
         humidities.append(point.humidityIn);
-        if(point.isInspectionPoint)
-            inspections.append(point.timestamp);
     }
 
 
@@ -36,7 +34,7 @@ QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
     result["labels"] = labels;
     result["temperature"] = temperatures;
     result["humidity"] = humidities;
-    result["inspections"] = inspections;
+    result["inspections"] = m_inspections;
 
     return result;
 }
@@ -84,8 +82,14 @@ void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int u
     emit controlRangesUpdated(m_lastRanges);
 }
 
-void DataBridge::onInspectionsReady(const QVector<std::pair<long, long>>& data) {
-    // m_inspections = { "time", data } ;
+void DataBridge::onInspectionsReady(const QVector<Data::Inspection>& data) {
+    Logger::logInfo("Data bridge received inspections data, size: " + QString::number(data.size()));
+    for(auto& point : data) {
+        QVariant start = QVariant::fromValue( point.timeStart);
+        QVariant end = QVariant::fromValue(point.timeEnd);
+        m_inspections.append(start);
+        m_inspections.append(end);
+    }
 }
 
 QVariantMap DataBridge::getChartData()
@@ -113,8 +117,7 @@ void DataBridge::saveChartImage(const QString &imageData) {
 
     QString base64Data = imageData;
     if (base64Data.startsWith("data:image/png;base64,")) {
-        base64Data = base64Data.mid(22);
-    }
+        base64Data = base64Data.mid(22); }
 
     QByteArray imageBytes = QByteArray::fromBase64(base64Data.toLatin1());
     qDebug() << "Image bytes size:" << imageBytes.size();

@@ -212,9 +212,7 @@ Item {
             TableIntervals {
                 id: tableLeft
                 implicitWidth: 400; implicitHeight: 400
-                Component.onCompleted: {
-                    isVisible: device === "si3k" && root.connected
-                }
+                isVisible: device === "si3k" && root.connected
 
                 y: isVisible ? parent.y + 90 : 0
                 x: parent.x + 50

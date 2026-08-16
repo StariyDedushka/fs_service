@@ -1,35 +1,38 @@
+// abstractexporttable.h
 #ifndef ABSTRACTEXPORTTABLE_H
 #define ABSTRACTEXPORTTABLE_H
 
-#include <QUrl>
-#include <QLocale>
-#include <QDesktopServices>
-#include "logging.h"
-#include <QDateTime>
+#include <QObject>
 #include <QtQml/QtQml>
-#include "unifiedinfostorage.h"
+#include "logging.h"
 #include "xlsxdocument.h"
-#include <xlsxformat.h>
+#include "xlsxformat.h"
+#include "iexportdataprovider.h"
 
-
-class AbstractExportTable: public QObject
+class AbstractExportTable : public QObject
 {
     Q_OBJECT
     QML_INTERFACE
-    QML_UNCREATABLE("This is an interface for table exporters")
+    QML_UNCREATABLE("Interface for table exporters")
+
+public:
+    explicit AbstractExportTable(IExportDataProvider *dataProvider, QObject *parent = nullptr)
+        : QObject(parent), m_dataProvider(dataProvider) {}
+    virtual ~AbstractExportTable() = default;
 
 public slots:
     virtual void generateTable() = 0;
-    virtual void setTableSettings(uint timeStep, bool headersOnEachPage) = 0;
+    virtual void setTableSettings(uint timeStep, bool headersOnEachPage) {
+        Q_UNUSED(timeStep)
+        Q_UNUSED(headersOnEachPage)
+    }
 
 signals:
     void generated();
     void generationError();
 
-private:
-    virtual bool createFile() = 0;
-    virtual void generateHeader() = 0;
-
+protected:
+    IExportDataProvider *m_dataProvider = nullptr;
 };
 
-#endif // ABSTRACTEXPORTTABLE_H
+#endif

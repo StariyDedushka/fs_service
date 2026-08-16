@@ -1,111 +1,91 @@
+// exporttable212.cpp
 #include "exporttable212.h"
+#include <QDir>
+#include <QDateTime>
+#include "logging.h"
 
-ExportTable212::ExportTable212(UnifiedInfoStorage *storage)
-    : m_storage(storage) {
+ExportTable212::ExportTable212(IExportDataProvider *dataProvider, QObject *parent)
+    : AbstractExportTable(dataProvider, parent)
+{
 }
 
-void ExportTable212::generateTable() {
+void ExportTable212::generateTable()
+{
+    if (!m_dataProvider) {
+        Logger::logError("ExportTable212: data provider is null");
+        emit generationError();
+        return;
+    }
 
     initTable();
+    createFile();
     generateHeader();
-    // Строки с данными
-    for (const auto& entry : m_storage->getLogData()) {
+
+    const auto data = m_dataProvider->getLogData();
+    for (const auto &entry : data) {
         m_xlsx.write(m_row, 1,
-                   QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+                     QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 2,
-                   QString::number(entry.tempCIn, 'f', 1),
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+                     QString::number(entry.tempCIn, 'f', 1),
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 3,
-                   QString::number(entry.humidityIn, 'f', 1),
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+                     QString::number(entry.humidityIn, 'f', 1),
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 4,
-                   entry.tooCold || entry.tooHot ? "Да" : "Нет",
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+                     entry.tooCold || entry.tooHot ? "Да" : "Нет",
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx.write(m_row, 5,
-                   "Да",
-                   m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+                     "Да",
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
     }
 
     if (!m_xlsx.saveAs(m_defaultPath)) {
-        Logger::logError("Failed to save m_xlsx: " + m_defaultPath);
+        Logger::logError("ExportTable212: Failed to save xlsx: " + m_defaultPath);
+        emit generationError();
         return;
     }
 
-    Logger::logInfo("Finished generating report: " + m_defaultPath);
+    Logger::logInfo("ExportTable212: Finished generating report: " + m_defaultPath);
     m_row = 0;
+    emit generated();
 }
 
-
-bool ExportTable212::createFile() {
-    m_defaultPath = QDir::currentPath() + "/temperature_report_212.m_xlsx";
-    Logger::logInfo("Set report path: " + m_defaultPath);
+bool ExportTable212::createFile()
+{
+    m_defaultPath = QDir::currentPath() + "/temperature_report_212.xlsx";
+    Logger::logInfo("ExportTable212: Set report path: " + m_defaultPath);
     return true;
 }
 
-void ExportTable212::initTable() {
-    // --- Форматы ---
-    m_fmtTitle.setFontBold(true);
-    m_fmtTitle.setFontSize(14);
-    m_fmtTitle.setPatternBackgroundColor(QColor(210, 210, 210));
-    m_fmtTitle.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-    m_fmtTitle.setVerticalAlignment(QXlsx::Format::AlignVCenter);
-    m_fmtTitle.setBorderStyle(QXlsx::Format::BorderThin);
-
-    m_fmtLabel.setFontBold(true);
-    m_fmtLabel.setFontSize(12);
-    m_fmtLabel.setPatternBackgroundColor(QColor(225, 225, 225));
-    m_fmtLabel.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-    m_fmtLabel.setBorderStyle(QXlsx::Format::BorderThin);
-
-    m_fmtHeader.setFontBold(true);
-    m_fmtHeader.setFontSize(12);
-    m_fmtHeader.setPatternBackgroundColor(QColor(225, 225, 225));
-    m_fmtHeader.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-    m_fmtHeader.setBorderStyle(QXlsx::Format::BorderThin);
-
-    m_fmtCell.setBorderStyle(QXlsx::Format::BorderThin);
-    m_fmtCell.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-    m_fmtCell.setFontSize(12);
-    m_fmtCell.setPatternBackgroundColor(QColor(225, 225, 225));
-
-    m_fmtCellOdd.setFontSize(12);
-    m_fmtCellOdd.setBorderStyle(QXlsx::Format::BorderThin);
-    m_fmtCellOdd.setPatternBackgroundColor(QColor(255, 255, 255));
-    m_fmtCellOdd.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-
-    m_fmtCellEven.setFontSize(12);
-    m_fmtCellEven.setBorderStyle(QXlsx::Format::BorderThin);
-    m_fmtCellEven.setPatternBackgroundColor(QColor(235, 235, 235));
-    m_fmtCellEven.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
-
-    // --- Ширина колонок ---
-    m_xlsx.setColumnWidth(1, 22); // Дата/время
-    m_xlsx.setColumnWidth(2, 12); // T,°C
-    m_xlsx.setColumnWidth(3, 14); // Нарушение
-    m_xlsx.setColumnWidth(4, 12); // Контроль
-
+void ExportTable212::setTableSettings(uint timeStep, bool headersOnEachPage)
+{
+    m_timeStep = timeStep;
+    m_headersOnEachPage = headersOnEachPage;
 }
 
-void ExportTable212::generateHeader() {
+void ExportTable212::generateHeader()
+{
+    if (!m_dataProvider) return;
+
     // Строка 1: Заголовок
     m_xlsx.mergeCells(QXlsx::CellRange(m_row, 1, m_row, 5), m_fmtTitle);
-    m_xlsx.write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", m_fmtTitle);
+    m_xlsx.write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ И ВЛАЖНОСТИ ТЕРМОРЕГИСТРАТОРА", m_fmtTitle);
     ++m_row;
 
     // Строка 2: Серийный номер
     m_xlsx.write(m_row, 1, "Серийный №", m_fmtLabel);
     m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
-    m_xlsx.write(m_row, 2, m_storage->getSn(), m_fmtCell);
+    m_xlsx.write(m_row, 2, m_dataProvider->getSn(), m_fmtCell);
     ++m_row;
 
     // Строка 3: Период
     m_xlsx.write(m_row, 1, "Промежуток", m_fmtLabel);
     const QString period = "с " +
-                           m_storage->getLogStartTimeString() +
+                           m_dataProvider->getLogStartTimeString() +
                            " по " +
-                           m_storage->getLogEndTimeString();
+                           m_dataProvider->getLogEndTimeString();
     m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
     m_xlsx.write(m_row, 2, period, m_fmtCell);
     ++m_row;
@@ -113,19 +93,81 @@ void ExportTable212::generateHeader() {
     // Строка 4: Заголовки колонок
     m_xlsx.write(m_row, 1, "Дата/время",  m_fmtHeader);
     m_xlsx.write(m_row, 2, "T,°С",        m_fmtHeader);
-    m_xlsx.write(m_row, 3, "Влажность",   m_fmtHeader);
+    m_xlsx.write(m_row, 3, "Влажность, %", m_fmtHeader);
     m_xlsx.write(m_row, 4, "Нарушение",   m_fmtHeader);
     m_xlsx.write(m_row, 5, "Контроль",    m_fmtHeader);
     ++m_row;
 
-    // Строка 5: Норма
-    m_xlsx.write(m_row, 1, "Норма", m_fmtLabel);
-    const QString norm = "с " +
-                         QString::number(m_storage->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
-                         " до " +
-                         QString::number(m_storage->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1);
-    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
-    m_xlsx.write(m_row, 2, norm, m_fmtCell);
-    ++m_row;
+    // Строка 5: Норма температуры
+    m_xlsx.write(m_row, 1, "Норма T", m_fmtLabel);
+    const QString normTemp = "с " +
+                             QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
+                             " до " +
+                             QString::number(m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1) +
+                             " °C";
+    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 2), m_fmtCell);
+    m_xlsx.write(m_row, 2, normTemp, m_fmtCell);
 
+    // Норма влажности
+    const QString normHum = "с " +
+                            QString::number(m_dataProvider->getControlRangeLower(Sensors::HumidityIn), 'f', 1) +
+                            " до " +
+                            QString::number(m_dataProvider->getControlRangeUpper(Sensors::HumidityIn), 'f', 1) +
+                            " %";
+    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 3, m_row, 3), m_fmtCell);
+    m_xlsx.write(m_row, 3, normHum, m_fmtCell);
+
+    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 4, m_row, 5), m_fmtCell);
+    m_xlsx.write(m_row, 4, "", m_fmtCell);
+    ++m_row;
+}
+
+void ExportTable212::initTable()
+{
+    // Формат заголовка таблицы
+    m_fmtTitle.setFontBold(true);
+    m_fmtTitle.setFontSize(14);
+    m_fmtTitle.setPatternBackgroundColor(QColor(210, 210, 210));
+    m_fmtTitle.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    m_fmtTitle.setVerticalAlignment(QXlsx::Format::AlignVCenter);
+    m_fmtTitle.setBorderStyle(QXlsx::Format::BorderThin);
+
+    // Формат подписей параметров устройства
+    m_fmtLabel.setFontBold(true);
+    m_fmtLabel.setFontSize(12);
+    m_fmtLabel.setPatternBackgroundColor(QColor(225, 225, 225));
+    m_fmtLabel.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    m_fmtLabel.setBorderStyle(QXlsx::Format::BorderThin);
+
+    // Формат заголовков колонок
+    m_fmtHeader.setFontBold(true);
+    m_fmtHeader.setFontSize(12);
+    m_fmtHeader.setPatternBackgroundColor(QColor(225, 225, 225));
+    m_fmtHeader.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    m_fmtHeader.setBorderStyle(QXlsx::Format::BorderThin);
+
+    // Формат ячеек (общий)
+    m_fmtCell.setBorderStyle(QXlsx::Format::BorderThin);
+    m_fmtCell.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+    m_fmtCell.setFontSize(12);
+    m_fmtCell.setPatternBackgroundColor(QColor(225, 225, 225));
+
+    // Формат нечётных строк
+    m_fmtCellOdd.setFontSize(12);
+    m_fmtCellOdd.setBorderStyle(QXlsx::Format::BorderThin);
+    m_fmtCellOdd.setPatternBackgroundColor(QColor(255, 255, 255));
+    m_fmtCellOdd.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+
+    // Формат чётных строк
+    m_fmtCellEven.setFontSize(12);
+    m_fmtCellEven.setBorderStyle(QXlsx::Format::BorderThin);
+    m_fmtCellEven.setPatternBackgroundColor(QColor(235, 235, 235));
+    m_fmtCellEven.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
+
+    // Ширина колонок
+    m_xlsx.setColumnWidth(1, 22); // Дата/время
+    m_xlsx.setColumnWidth(2, 14); // T,°C
+    m_xlsx.setColumnWidth(3, 16); // Влажность, %
+    m_xlsx.setColumnWidth(4, 16); // Нарушение
+    m_xlsx.setColumnWidth(5, 14); // Контроль
 }

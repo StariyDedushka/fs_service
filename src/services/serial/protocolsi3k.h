@@ -128,6 +128,7 @@ public:
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;
+    QByteArray buildResetBaudRateCommand() override;
 
     // ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================
     uint8_t getRangeTableTempStart() const override { return 0x24; }

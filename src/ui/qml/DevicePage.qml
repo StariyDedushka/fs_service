@@ -232,12 +232,12 @@ Item {
                         id: temperatureSliderColumn
                         spacing: 20
                         width: parent.width
-                        enabled: DeviceInfo.modelDevice !== "212" ? true : false
-                        visible: enabled
                         CustomComboBox {
                             id: tempCombo
                             width: 250
                             height: 30
+                            enabled: DeviceInfo.modelDevice !== "212"
+                            visible: enabled
                             dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
                             onSelectedItemChanged: {
                                 switch(tempCombo.currentIndex) {
@@ -261,12 +261,7 @@ Item {
                             id: sliderTemperature
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
-                            threeHandleMode: {
-                                var device = DeviceInfo.modelDevice
-                                if(device === "212")
-                                    return true
-                                else return false
-                            }
+                            threeHandleMode: DeviceInfo.modelDevice === "212"
 
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
@@ -289,13 +284,13 @@ Item {
                     Column {
                         id: humiditySliderColumn
                         spacing: 20
-                        enabled: DeviceInfo.modelDevice === "si3k" ? false : true
+                        enabled: DeviceInfo.modelDevice !== "si3k"
                         visible: enabled
                         width: parent.width
 
                         SnapSlider {
                             id: sliderHumidity
-                            enabled: DeviceInfo.modelDevice === "si3k" ? false : true
+                            enabled: DeviceInfo.modelDevice !== "si3k"
                             threeHandleMode: {
                                 var device = DeviceInfo.modelDevice
                                 if(device === "102")

@@ -58,9 +58,15 @@ Window {
                 }
 
                 CustomTabButton {
+                    id: btnDaemon
+                    btnTextContent: qsTr("Автозапуск")
+                    onClicked: loadPage(3)
+                }
+
+                CustomTabButton {
                     id: btnHelp
                     btnTextContent: qsTr("Помощь")
-                    onClicked: loadPage(3)
+                    onClicked: loadPage(4)
                 }
             }
 
@@ -84,6 +90,7 @@ Window {
             ChartsPage { id: chartsPage }
             // ReportsPage { id: reportsPage }
             DevicePage { id: devicePage }
+            DaemonPage { id: daemonPage }
             HelpPage { id: helpPage }
         }
     }
@@ -101,6 +108,8 @@ Window {
             case 2:
                 break
             case 3:
+                break
+            case 4:
                 break
         }
     }

@@ -47,6 +47,13 @@ qt_add_executable(${PROJECT_NAME}
     src/core/main.cpp
 )
 
+target_link_options(${PROJECT_NAME} PRIVATE "LINKER:-fuse-ld=mold")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pipe")
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+    message(STATUS "Using ccache for builds")
+endif()
 
 # Устанавливаем свойства для правильной работы в Qt Creator
 set_target_properties(${PROJECT_NAME} PROPERTIES

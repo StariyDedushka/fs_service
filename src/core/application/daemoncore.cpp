@@ -4,11 +4,6 @@ DaemonCore::DaemonCore(SerialProtocolDispatcher *factory, QObject *parent)
     : QObject(parent)
     , factory(factory)
 {
-    // Коннекты один раз — оба менеджера сигнализируют в одни слоты
-    // connect(factory->manager("si3k"), &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
-    // connect(factory->manager("si3k"), &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
-    // connect(factory->manager("102"),  &AbstractSerialManager::deviceFound,        this, &DaemonCore::deviceConnected);
-    // connect(factory->manager("102"),  &AbstractSerialManager::deviceDisconnected, this, &DaemonCore::deviceDisconnected);
 
     // activeManagerChanged намеренно НЕ подключаем к scanForDevices — это создаёт петлю
     scanTimer.setInterval(10000);

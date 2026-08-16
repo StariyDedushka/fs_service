@@ -1,19 +1,14 @@
 // unifiedinfostorage.cpp
 #include "unifiedinfostorage.h"
 
-UnifiedInfoStorage::UnifiedInfoStorage()
-    : m_processor(std::make_unique<LogProcessor>())
+UnifiedInfoStorage::UnifiedInfoStorage(QObject* parent)
+    : QObject(parent)
+    , m_processor(std::make_unique<LogProcessor>())
 {
     m_dateTime.setDate(QDate(2015, 1 ,1));
     m_dateTime.setTime(QTime(30, 30, 2));
 }
 
-UnifiedInfoStorage::UnifiedInfoStorage(std::unique_ptr<LogProcessor> processor)
-    : m_processor(std::move(processor))
-{
-    m_dateTime.setDate(QDate(2015, 1 ,1));
-    m_dateTime.setTime(QTime(30, 30, 2));
-}
 
 void UnifiedInfoStorage::setLogProcessor(std::unique_ptr<LogProcessor> processor)
 {
@@ -301,7 +296,7 @@ void UnifiedInfoStorage::addInspectionDateTime(long start, long end)
 
     Logger::logInfo(QString("Set Inspection date in storage: "));
     m_inspectionDates.push_back({start, end});
-    emit inspectionDatesChanged();
+    emit inspectionDatesChanged(m_inspectionDates);
 }
 
 void UnifiedInfoStorage::setModelDevice(const QString& deviceModel)
@@ -468,10 +463,6 @@ void UnifiedInfoStorage::setTableIntervalsDataIndex(int index) {
 void UnifiedInfoStorage::setTableIntervalsData(const QVector<TableIntervals::RangeTableEntry>& preset) {
     m_currentPreset = preset;
     Logger::logInfo("Set new table intervals data model in storage");
-    for(auto& entry : preset) {
-        Logger::logInfo("At index" + QString::number(entry.index)
-                        + " " + QString::number(entry.allowedDuration));
-    }
     emit tableIntervalsDataModelChanged(preset);
 }
 

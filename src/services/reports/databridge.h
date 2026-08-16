@@ -7,6 +7,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <QDateTime>
 #include "data_structures.h"
+#include "logging.h"
 
 class DataBridge : public QObject
 {
@@ -22,7 +23,7 @@ public slots:
     QVariantMap getControlRanges();
     QVariantMap getValueRanges();
 
-    void onInspectionsReady(const QVector<std::pair<long, long>>& data);
+    void onInspectionsReady(const QVector<Data::Inspection>& data);
     void onLogDataReady(const ProcessedLogBatch& data);
     void onControlRangeReady(Sensors::ReadingType type, int lower, int upper);
 
@@ -35,7 +36,7 @@ private:
     QVariantMap m_lastChartData;
     QVariantMap m_lastRanges;
     QVariantMap m_valueRanges;
-    QVariantMap m_inspections;
+    QVariantList m_inspections;
 
     QVariantMap buildChartData(const ProcessedLogBatch& data);
     void updateValueRanges(const ProcessedLogBatch& data);

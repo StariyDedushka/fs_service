@@ -126,6 +126,7 @@ public:
     bool hasControlRange(Sensors::ReadingType range) override;
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
+    QByteArray buildResetBaudRateCommand() override;
     bool parseBaudRateResponse(const QByteArray& data) override;
 
 private:

@@ -310,74 +310,57 @@ Item {
         }
     }
 
+    Popup {
+        id: settingsPopup
+        width: 350; height: 250
+        anchors.centerIn: root
+        Rectangle {
+            id: settingsPopupRect
+            anchors.fill: parent
+            Column {
+                id: col
+                anchors.left: parent.left
+                anchors.top: parent.top
+                width: 200; height: 40 * 4
+                anchors.margins: 10
+                LabeledCheckbox {
+                    id: setInspectionsOn
+                    labelText: qsTr("Включить инспекции в отчёт")
+                }
+                LabeledCheckbox {
+                    id: setTableOn
+                    labelText: qsTr("Включить таблицу в отчёт")
+                }
 
-Popup {
-    id: settingsPopup
-    width: 350; height: 250
-    anchors.centerIn: root
-    Rectangle {
-        id: settingsPopupRect
-        anchors.fill: parent
-    Column {
-        id: col
-        anchors.left: parent.left
-        anchors.top: parent.top
-        width: 200; height: 40 * 4
-        anchors.margins: 10
-        LabeledCheckbox {
-            id: setInspectionsOn
-            labelText: qsTr("Включить инспекции в отчёт")
-            property bool activated: checked
-            onActive: {
-                if(active)
-                PdfExportDispatcher.exporter.setInspectionsIncluded(true)
-                else
-                PdfExportDispatcher.exporter.setInspetionsIncluded(false)
+                LabeledField {
+                    id: intervalInput
+                    property int interval: 1
+                    labelText: qsTr("Интервал записей")
+                    onEdited: {
+                        interval = contents
+                    }
+                }
+                LabeledCheckbox {
+                    id: includeHeadersInput
+                    property bool includeHeaders: checked ? true : false
+                    labelText: qsTr("Заголовки на каждой странице")
+                }
             }
         }
-        LabeledCheckbox {
-            id: setTableOn
-            labelText: qsTr("Включить таблицу в отчёт")
-            onActive: {
-                if(active)
-                PdfExportDispatcher.exporter.setTableIncluded(true)
-                else
-                PdfExportDispatcher.exporter.setTableIncluded(false)
+        BouncyButton {
+            id: generateReportBtn
+            text: qsTr("Сгенерировать")
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            anchors.margins: 10
+            width: 150
+            onClicked: {
+                settingsPopup.close()
+                ExportManager.setPdfSettings(setInspectionsOn.checked, setTableOn.checked, includeHeadersInput.checked)
+                ExportManager.setTableSettings(intervalInput.interval, includeHeadersInput.checked)
+                ExportManager.generateTable()
+                ExportManager.generatePdf()
             }
         }
-
-        LabeledField {
-            id: intervalInput
-            property int interval: 1
-            labelText: qsTr("Интервал записей")
-            onEdited: {
-                interval = contents
-            }
-        }
-        LabeledCheckbox {
-            id: includeHeadersInput
-            property bool includeHeaders: checked ? true : false
-            labelText: qsTr("Заголовки на каждой странице")
-        }
-        }
-    }
-    BouncyButton {
-    id: generateReportBtn
-    text: qsTr("Сгенерировать")
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    anchors.margins: 10
-    width: 150
-    onClicked: {
-        popup.open()
-        settingsPopup.close()
-        TableExportDispatcher.exporter.setTableSettings(
-                    intervalInput.interval,
-                    includeHeadersInput.includeHeaders)
-        TableExportDispatcher.exporter.generateTable()
-        PdfExportDispatcher.exporter.createPdf()
-        }
-
-    }
     }
 }

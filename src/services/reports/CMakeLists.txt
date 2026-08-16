@@ -6,8 +6,8 @@ add_library(reports STATIC
     pdfexporter102.h
     pdfexporter212.cpp
     pdfexporter212.h
-    pdfexporterdispatcher.cpp
-    pdfexporterdispatcher.h
+
+
     databridge.h
     databridge.cpp
     abstractexporttable.h
@@ -17,9 +17,12 @@ add_library(reports STATIC
     exporttable212.h
     exporttablesi3k.cpp
     exporttablesi3k.h
-    exportdispatcher.cpp
-    exportdispatcher.h
+
+
     exportersignalproxy.h
+    iexportdataprovider.h
+    exportmanager.h exportmanager.cpp
+    storageexportadapter.h storageexportadapter.cpp
 )
 
 # === Путь к собранной статической библиотеке QXlsx ===

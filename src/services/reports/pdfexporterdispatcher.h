@@ -61,6 +61,8 @@ public:
 
     // void onActiveStorageChanged(UnifiedInfoStorage *storage);
 
+public slots:
+    void onGenerationRequested(const QString& exporter);
 
 signals:
     void exporterRegistered(const QString& exporterId);

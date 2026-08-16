@@ -10,16 +10,14 @@ ProtocolSi3k::ProtocolSi3k(QObject *parent)
 QByteArray ProtocolSi3k::buildCommand(uint8_t command, uint8_t data1, uint8_t data2) const
 {
     QByteArray cmd;
-    cmd.resize(9);
+    cmd.resize(7);
     cmd[0] = 0xF0;
-    cmd[1] = 0x00;
-    cmd[2] = 0x00;
-    cmd[3] = 0xEA;
-    cmd[4] = 0xE5;
-    cmd[5] = static_cast<char>(command);
-    cmd[6] = static_cast<char>(data1);
-    cmd[7] = static_cast<char>(data2);
-    cmd[8] = static_cast<char>(calculateChecksum(command, data1, data2));
+    cmd[1] = 0xEA;
+    cmd[2] = 0xE5;
+    cmd[3] = static_cast<char>(command);
+    cmd[4] = static_cast<char>(data1);
+    cmd[5] = static_cast<char>(data2);
+    cmd[6] = static_cast<char>(calculateChecksum(command, data1, data2));
     return cmd;
 }
 
@@ -443,6 +441,9 @@ QByteArray ProtocolSi3k::buildWriteControlSettingsCommand(
 QByteArray ProtocolSi3k::buildSetBaudRateCommand(uint32_t baud)
 {
     Q_UNUSED(baud)
+    return QByteArray();
+}
+QByteArray ProtocolSi3k::buildResetBaudRateCommand() {
     return QByteArray();
 }
 

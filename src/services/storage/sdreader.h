@@ -9,8 +9,8 @@ class SDReader : public QObject {
     Q_OBJECT
 
 public:
-    SDReader() = default;
-    SDReader(UnifiedInfoStorage *storage);
+    SDReader();
+    explicit SDReader(UnifiedInfoStorage *storage, QObject *parent = nullptr);
     Q_INVOKABLE void readLogs();
 
 signals:

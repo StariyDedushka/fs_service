@@ -501,6 +501,10 @@ QByteArray Protocol102::buildSetBaudRateCommand(uint32_t baud)
     return buildCommand(230, arg1, arg2);
 }
 
+QByteArray Protocol102::buildResetBaudRateCommand() {
+    return buildCommand(0x3C, 0x00, 0x60);
+}
+
 bool Protocol102::parseBaudRateResponse(const QByteArray& data)
 {
     if(data.contains(static_cast<char>(230)))

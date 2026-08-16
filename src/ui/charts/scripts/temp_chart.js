@@ -2,9 +2,106 @@ let chart = null;
 let controlRanges = { lower: 0, upper: 0 };
 let dataBridgeGlobal = null;
 let isCanvasReady = false;
+let saveTimeout = null;
 
 function makeConstantArray(length, value) {
     return Array(length).fill(value);
+}
+
+function createInspectionData(data) {
+    if (!data.temperature || !data.temperature.length || !data.inspections || !data.inspections.length) {
+        console.log('No temperature or inspection data');
+        return [];
+    }
+
+    console.log('Raw inspections:', data.inspections);
+    console.log('First 5 labels:', data.labels.slice(0, 5));
+
+    const actualMinTemp = Math.min(...data.temperature);
+    const actualMaxTemp = Math.max(...data.temperature);
+    const actualTempRange = actualMaxTemp - actualMinTemp;
+    const offset = actualTempRange * 0.05;
+
+    console.log('Temperature range:', actualMinTemp, 'to', actualMaxTemp, 'range:', actualTempRange);
+    console.log('Inspection offset:', offset);
+
+    // Преобразуем labels обратно в timestamp'ы для сравнения
+    const labelTimestamps = data.labels.map(label => {
+        const parts = label.split(' ');
+        const dateParts = parts[0].split('.');
+        const timeParts = parts[1].split(':');
+
+        const day = parseInt(dateParts[0]);
+        const month = parseInt(dateParts[1]) - 1;
+        const year = parseInt(dateParts[2]);
+        const hours = parseInt(timeParts[0]);
+        const minutes = parseInt(timeParts[1]);
+
+        return Math.floor(new Date(year, month, day, hours, minutes, 0).getTime() / 1000);
+    });
+
+    // Создаем данные для инспекций
+    const inspectionData = new Array(data.temperature.length).fill(null);
+
+    // Обрабатываем пары инспекций [начало, конец]
+    for (let i = 0; i < data.inspections.length; i += 2) {
+        const startTimestamp = data.inspections[i];
+        const endTimestamp = data.inspections[i + 1];
+
+        if (endTimestamp === undefined) {
+            console.warn('Odd number of inspection timestamps, skipping last one');
+            break;
+        }
+
+        console.log(`Inspection pair: start=${startTimestamp}, end=${endTimestamp}`);
+
+        // Находим все точки, попадающие в интервал инспекции
+        for (let j = 0; j < labelTimestamps.length; j++) {
+            if (labelTimestamps[j] >= startTimestamp && labelTimestamps[j] <= endTimestamp) {
+                inspectionData[j] = data.temperature[j] - offset;
+            }
+        }
+    }
+
+    const inspectionCount = inspectionData.filter(v => v !== null).length;
+    console.log(`Created ${inspectionCount} inspection points`);
+
+    return inspectionData;
+}
+
+// Функция для поиска датасета по ключу
+function findDataset(label) {
+    if (!chart) return null;
+    return chart.data.datasets.find(ds => ds.label === label);
+}
+
+// Функция для удаления датасета по ключу
+function removeDataset(label) {
+    if (!chart) return;
+    const dataset = findDataset(label);
+    if (dataset) {
+        const index = chart.data.datasets.indexOf(dataset);
+        if (index > -1) {
+            chart.data.datasets.splice(index, 1);
+        }
+    }
+}
+
+// Функция для добавления или обновления датасета
+function upsertDataset(config, data) {
+    if (!chart) return;
+
+    const existingDataset = findDataset(config.label);
+    if (existingDataset) {
+        // Обновляем существующий датасет
+        existingDataset.data = data;
+    } else {
+        // Создаем новый датасет
+        chart.data.datasets.push({
+            ...config,
+            data: data
+        });
+    }
 }
 
 function initWebChannel() {
@@ -37,12 +134,14 @@ function initWebChannel() {
                 });
             } else {
                 updateChart(data);
+                scheduleSave();
             }
         });
 
         dataBridgeGlobal.controlRangesUpdated.connect(function(ranges) {
             console.log('controlRangesUpdated signal received');
             updateControlRanges(ranges);
+            scheduleSave();
         });
 
         dataBridgeGlobal.saveChartRequested.connect(function() {
@@ -81,6 +180,18 @@ function initWebChannel() {
     });
 }
 
+function scheduleSave() {
+    if (saveTimeout) {
+        clearTimeout(saveTimeout);
+    }
+    saveTimeout = setTimeout(() => {
+        updateCanvasSize();
+        if (isCanvasReady) {
+            saveChart();
+        }
+    }, 500);
+}
+
 function updateCanvasSize() {
     const canvas = document.getElementById('myChart');
     if (!canvas) return;
@@ -99,6 +210,42 @@ function updateCanvasSize() {
     }
 }
 
+function buildDatasets(data, ranges, length, inspectionData) {
+    const datasets = [
+        {
+            ...getTemperatureDatasetConfig(),
+            data: data.temperature
+        },
+        {
+            ...getUpperBoundDatasetConfig(),
+            data: makeConstantArray(length, ranges.upper)
+        },
+        {
+            ...getLowerBoundDatasetConfig(),
+            data: makeConstantArray(length, ranges.lower)
+        }
+    ];
+
+    // Добавляем инспекции если они есть
+    if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
+        datasets.push({
+            ...getInspectionDatasetConfig(),
+            data: inspectionData
+        });
+        console.log('Inspection dataset added to chart');
+    }
+
+    // Добавляем влажность только если есть ненулевые данные
+    if (data.humidity && data.humidity.some(v => v > 0)) {
+        datasets.push({
+            ...getHumidityDatasetConfig(),
+            data: data.humidity
+        });
+    }
+
+    return datasets;
+}
+
 function createChart(data, ranges, valRanges) {
     const canvas = document.getElementById('myChart');
     if (!canvas) {
@@ -108,22 +255,7 @@ function createChart(data, ranges, valRanges) {
 
     controlRanges = ranges;
     const length = data.labels.length;
-
-    // Создаем данные для инспекций на основе температуры, смещенные вниз на 5%
-    let inspectionData = [];
-    if (data.temperature && data.temperature.length > 0) {
-        const tempRange = Math.max(...data.temperature) - Math.min(...data.temperature);
-        const offset = tempRange * 0.05; // 5% от диапазона температур
-
-        if (data.inspections && data.inspections.length > 0) {
-            inspectionData = data.temperature.map((temp, index) => {
-                if (data.inspections.includes(data.labels[index])) {
-                    return temp - offset;
-                }
-                return null;
-            });
-        }
-    }
+    const inspectionData = createInspectionData(data);
 
     const waitForSize = function(callback, attempts = 0) {
         const rect = canvas.getBoundingClientRect();
@@ -150,74 +282,14 @@ function createChart(data, ranges, valRanges) {
             chart.destroy();
         }
 
-        const datasets = [
-            {
-                label: 'Температура (°C)',
-                data: data.temperature,
-                yAxisID: 'y',
-                borderColor: 'rgb(75, 192, 192)',
-                backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                tension: 0.1,
-                fill: true,
-                pointRadius: 2,
-                order: 1
-            },
-            {
-                label: 'Верхняя граница',
-                data: makeConstantArray(length, ranges.upper),
-                borderColor: 'rgba(255, 99, 132, 0.8)',
-                borderWidth: 2,
-                borderDash: [6, 4],
-                backgroundColor: 'transparent',
-                pointRadius: 0,
-                fill: false,
-                order: 0,
-                yAxisID: 'y'
-            },
-            {
-                label: 'Нижняя граница',
-                data: makeConstantArray(length, ranges.lower),
-                borderColor: 'rgba(255, 159, 64, 0.8)',
-                borderWidth: 2,
-                borderDash: [6, 4],
-                backgroundColor: 'transparent',
-                pointRadius: 0,
-                fill: false,
-                order: 0,
-                yAxisID: 'y'
-            }
-        ];
+        const datasets = buildDatasets(data, ranges, length, inspectionData);
 
-        // Добавляем инспекции если они есть
-        if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
-            datasets.push({
-                label: 'Инспекция',
-                data: inspectionData,
-                yAxisID: 'y',
-                borderColor: 'rgb(255, 0, 0)',
-                backgroundColor: 'rgb(255, 0, 0)',
-                pointRadius: 6,
-                pointStyle: 'triangle',
-                showLine: false,
-                order: 2,
-                fill: false
-            });
-        }
-
-        // Добавляем влажность только если есть ненулевые данные
-        if (data.humidity && data.humidity.some(v => v > 0)) {
-            datasets.push({
-                label: 'Влажность (%)',
-                data: data.humidity,
-                yAxisID: 'yRight',
-                borderColor: 'rgb(54, 162, 235)',
-                backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                tension: 0.1,
-                fill: true,
-                pointRadius: 2,
-                order: 2
-            });
-        }
+        // Используем реальные мин/макс для оси Y
+        const actualMinTemp = Math.min(...data.temperature);
+        const actualMaxTemp = Math.max(...data.temperature);
+        const actualTempRange = actualMaxTemp - actualMinTemp;
+        const yMin = valRanges && valRanges.temperature ? valRanges.temperature.lower : actualMinTemp - actualTempRange * 0.1;
+        const yMax = valRanges && valRanges.temperature ? valRanges.temperature.upper : actualMaxTemp + actualTempRange * 0.1;
 
         chart = new Chart(ctx, {
             type: 'line',
@@ -233,13 +305,13 @@ function createChart(data, ranges, valRanges) {
                     intersect: false
                 },
                 layout: {
-                    padding: { left: 10, right: 30, top: 10, bottom: 10 }
+                    padding: { left: 10, right: 30, top: 10, bottom: 20 }
                 },
                 scales: {
                     y: {
                         position: 'left',
-                        min: valRanges ? valRanges.temperature.lower : undefined,
-                        max: valRanges ? valRanges.temperature.upper : undefined,
+                        min: yMin,
+                        max: yMax,
                         border: { display: true, color: '#bbbbbb', width: 2 },
                         title: {
                             display: true,
@@ -287,10 +359,12 @@ function createChart(data, ranges, valRanges) {
         });
 
         console.log('Chart created with ' + length + ' points');
-        if (inspectionData.some(v => v !== null)) {
-            console.log('Inspection points added: ' + inspectionData.filter(v => v !== null).length);
-        }
+        console.log('Y-axis range:', yMin, 'to', yMax);
         isCanvasReady = true;
+
+        setTimeout(() => {
+            saveChart();
+        }, 500);
     });
 }
 
@@ -298,68 +372,39 @@ function updateChart(data) {
     if (!chart) return;
 
     chart.data.labels = data.labels;
-    chart.data.datasets[0].data = data.temperature;
-    chart.data.datasets[1].data = makeConstantArray(data.labels.length, controlRanges.upper);
-    chart.data.datasets[2].data = makeConstantArray(data.labels.length, controlRanges.lower);
+
+    // Обновляем основные датасеты используя централизованные ключи
+    const tempDataset = findDataset(DATASET_KEYS.TEMPERATURE);
+    if (tempDataset) tempDataset.data = data.temperature;
+
+    const upperBoundDataset = findDataset(DATASET_KEYS.UPPER_BOUND);
+    if (upperBoundDataset) upperBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.upper);
+
+    const lowerBoundDataset = findDataset(DATASET_KEYS.LOWER_BOUND);
+    if (lowerBoundDataset) lowerBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.lower);
 
     // Обновляем инспекции
-    const inspectionDataset = chart.data.datasets.find(ds => ds.label === 'Инспекция');
-    if (data.inspections && data.inspections.length > 0) {
-        const tempRange = Math.max(...data.temperature) - Math.min(...data.temperature);
-        const offset = tempRange * 0.05;
-
-        const inspectionData = data.temperature.map((temp, index) => {
-            if (data.inspections.includes(data.labels[index])) {
-                return temp - offset;
-            }
-            return null;
-        });
-
-        if (inspectionDataset) {
-            inspectionDataset.data = inspectionData;
-        } else {
-            chart.data.datasets.push({
-                label: 'Инспекция',
-                data: inspectionData,
-                yAxisID: 'y',
-                borderColor: 'rgb(255, 0, 0)',
-                backgroundColor: 'rgb(255, 0, 0)',
-                pointRadius: 6,
-                pointStyle: 'triangle',
-                showLine: false,
-                order: 2,
-                fill: false
-            });
-        }
-    } else if (inspectionDataset) {
-        const index = chart.data.datasets.indexOf(inspectionDataset);
-        if (index > -1) {
-            chart.data.datasets.splice(index, 1);
-        }
+    const inspectionData = createInspectionData(data);
+    if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
+        upsertDataset(getInspectionDatasetConfig(), inspectionData);
+    } else {
+        removeDataset(DATASET_KEYS.INSPECTION);
     }
 
-    // Обновляем или добавляем влажность
+    // Обновляем влажность
     if (data.humidity && data.humidity.some(v => v > 0)) {
-        const humidityDataset = chart.data.datasets.find(ds => ds.label === 'Влажность (%)');
-        if (humidityDataset) {
-            humidityDataset.data = data.humidity;
-        } else {
-            chart.data.datasets.push({
-                label: 'Влажность (%)',
-                data: data.humidity,
-                yAxisID: 'yRight',
-                borderColor: 'rgb(54, 162, 235)',
-                backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                tension: 0.1,
-                fill: true,
-                pointRadius: 2,
-                order: 2
-            });
-        }
+        upsertDataset(getHumidityDatasetConfig(), data.humidity);
     }
+
+    // Обновляем диапазон оси Y
+    const actualMinTemp = Math.min(...data.temperature);
+    const actualMaxTemp = Math.max(...data.temperature);
+    const actualTempRange = actualMaxTemp - actualMinTemp;
+    chart.options.scales.y.min = actualMinTemp - actualTempRange * 0.1;
+    chart.options.scales.y.max = actualMaxTemp + actualTempRange * 0.1;
 
     chart.update({ duration: 0 });
-    console.log('Chart updated with new data');
+    console.log('Chart updated');
 }
 
 function updateControlRanges(ranges) {
@@ -368,8 +413,11 @@ function updateControlRanges(ranges) {
     if (!chart) return;
 
     const length = chart.data.labels.length;
-    chart.data.datasets[1].data = makeConstantArray(length, ranges.upper);
-    chart.data.datasets[2].data = makeConstantArray(length, ranges.lower);
+    const upperDataset = findDataset(DATASET_KEYS.UPPER_BOUND);
+    const lowerDataset = findDataset(DATASET_KEYS.LOWER_BOUND);
+
+    if (upperDataset) upperDataset.data = makeConstantArray(length, ranges.upper);
+    if (lowerDataset) lowerDataset.data = makeConstantArray(length, ranges.lower);
 
     chart.update({ duration: 0 });
 }
@@ -390,10 +438,6 @@ function saveChart() {
 
     updateCanvasSize();
 
-    const rect = canvas.getBoundingClientRect();
-    console.log('Canvas display size:', rect.width, 'x', rect.height);
-    console.log('Canvas buffer size:', canvas.width, 'x', canvas.height);
-
     html2canvas(canvas, {
         scale: 2,
         backgroundColor: '#FFFFFF',
@@ -402,11 +446,7 @@ function saveChart() {
         allowTaint: false
     })
         .then(function(renderedCanvas) {
-            console.log('html2canvas result size:', renderedCanvas.width, 'x', renderedCanvas.height);
-
             const imageData = renderedCanvas.toDataURL('image/png', 1.0);
-            console.log('Image data length:', imageData.length);
-
             if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
                 dataBridgeGlobal.saveChartImage(imageData);
                 console.log('saveChartImage called successfully');
@@ -414,7 +454,6 @@ function saveChart() {
         })
         .catch(function(err) {
             console.error('html2canvas error:', err);
-            // Fallback: пробуем сохранить напрямую с canvas
             try {
                 const imageData = canvas.toDataURL('image/png', 1.0);
                 if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
@@ -426,14 +465,12 @@ function saveChart() {
         });
 }
 
-// Инициализация при загрузке страницы
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWebChannel);
 } else {
     initWebChannel();
 }
 
-// Ручной вызов сохранения скриншота
 window.manualSaveImage = function() {
     console.log('Manual save triggered');
     saveChart();

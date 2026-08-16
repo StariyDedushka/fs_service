@@ -1,35 +1,34 @@
+// exporttablesi3k.h
 #ifndef EXPORTTABLESI3K_H
 #define EXPORTTABLESI3K_H
 
 #include "abstractexporttable.h"
+#include <xlsxdocument.h>
+#include <xlsxformat.h>
 
-
-class ExportTableSi3k: public AbstractExportTable
+class ExportTableSi3k : public AbstractExportTable
 {
     Q_OBJECT
 
 public:
-    ExportTableSi3k(UnifiedInfoStorage *storage);
-
+    explicit ExportTableSi3k(IExportDataProvider *dataProvider, QObject *parent = nullptr);
 
 public slots:
-    Q_INVOKABLE void generateTable() override;
-    Q_INVOKABLE void setTableSettings(uint timeStep, bool headersOnEachPage) override;
-
+    void generateTable() override;
+    void setTableSettings(uint timeStep, bool headersOnEachPage) override;
 
 private:
     void initTable();
-    void generateHeader() override;
-    bool createFile() override;
+    void generateHeader();
+    bool createFile();
+
     QString m_defaultPath = "table_si3k.xlsx";
-    UnifiedInfoStorage *m_storage;
     uint m_timeStep = 1;
     uint m_row = 1;
-    uint m_page = 0;
     bool m_headersOnEachPage = false;
-    const int m_maxPerPage = 41;
-    QXlsx::Format m_fmtTitle;
+    static constexpr int m_maxPerPage = 41;
 
+    QXlsx::Format m_fmtTitle;
     QXlsx::Format m_fmtLabel;
     QXlsx::Format m_fmtHeader;
     QXlsx::Format m_fmtCell;
@@ -38,4 +37,4 @@ private:
     QXlsx::Document m_xlsx;
 };
 
-#endif // ExportTable_H
+#endif

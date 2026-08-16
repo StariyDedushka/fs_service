@@ -116,10 +116,14 @@ void SerialManager::initComPort()
 }
 
 void SerialManager::setPortOpen(const QString& port) {
+    if(!m_protocol)
+        return;
     m_serialPort->setPortName(port);
     if(!m_serialPort->open(QIODevice::ReadWrite)) {
         Logger::logError("Couldn't force open serial port in SerialManager");
+        return;
     }
+    emit deviceFound(m_protocol->type(), port);
     Logger::logInfo("Force opened a serial port with an id of " + port);
 }
 
@@ -136,7 +140,6 @@ bool SerialManager::autoSearchComPorts()
         if (m_serialPort->open(QIODevice::ReadWrite)) {
             if (identifyDevice()) {
                 emit deviceFound(m_protocol->type(), info.portName());
-                // emit connected();
                 return true;
             }
             m_serialPort->close();
@@ -172,7 +175,7 @@ bool SerialManager::identifyDevice()
     if (!m_serialPort->isOpen() || !m_protocol) return false;
 
     QByteArray command = m_protocol->buildHandshakeCommand();
-    QByteArray response = requestData(command, 50, 1000);
+    QByteArray response = requestData(command, 70, 600);
     QByteArray stateRaw = requestData(m_protocol->buildReadStateCommand());
 
     if (!m_protocol->isValidHandshakeResponse(response) /*&& !tryRecoverFromSpeedConflict()*/) {
@@ -195,7 +198,7 @@ bool SerialManager::tryRecoverFromSpeedConflict() {
     auto checkResponse = [=]() -> bool {
         for(int i = 0; i < 3; i++) {
             auto handshakeCommand = m_protocol->buildHandshakeCommand();
-            auto response = requestData(handshakeCommand, 70, 200);
+            auto response = requestData(handshakeCommand, 70, 400);
             if(m_protocol->isValidHandshakeResponse(response)) {
                 Logger::logInfo("Succesfully recovered.");
                 return true;
@@ -263,7 +266,7 @@ QByteArray SerialManager::requestData(const QByteArray &commands,
 QList<QByteArray> SerialManager::splitCommands(const QByteArray& commands)
 {
     QList<QByteArray> commandList;
-    const int commandSize = 9;  // фиксированный размер команды: F0 00 00 EA E5 CMD D1 D2 CS
+    const int commandSize = 7;  // фиксированный размер команды: F0 EA E5 CMD D1 D2 CS
 
     for (int i = 0; i < commands.size(); i += commandSize) {
         int remaining = commands.size() - i;
@@ -558,15 +561,14 @@ void SerialManager::readInspectionDate()
 
 void SerialManager::writeInspectionDate()
 {
-    // if (!m_protocol) return;
+    if (!m_protocol) return;
 
-    // auto InspectionDate = m_storage->getInspectionDateTimes();
+    auto inspectionDate = m_storage->getInspectionDateTimes();
 
-    // for(uint8_t i = 0; i < m_protocol->getInspectionEepromLength(); ++i){
-    //     sendCommands(m_protocol->buildWriteInspectionCommand(i));
-    // }
-    // // m_storage->addInspectionDateTime(InspectionDate.first());
-    // Logger::logWarning("Set new Inspection date from storage");
+    for(uint8_t i = 0; i < m_protocol->getInspectionEepromLength(); ++i){
+        sendCommands(m_protocol->buildWriteInspectionCommand(i));
+    }
+    Logger::logWarning("Set new Inspection date from storage");
 }
 
 void SerialManager::readMeasureInterval()
@@ -754,17 +756,17 @@ void SerialManager::readLogs()
     Logger::logInfo(QString("Parsed %1 log points").arg(logs.size()));
 
     qint64 elapsed = timer.elapsed();
-    int bytes = logs.size() * 31;
-    float speed_mbps = (bytes * 8.0f) / (elapsed / 1000.0f) / 1000000.0f;
+    int bytes = logs.size() * sizeof(logs.first());
+    float speed_kbps = (bytes * 8.0f) / (elapsed / 1000.0f) / 1000.0f;
 
-    Logger::logInfo(QString("Block transfer: %1 bytes in %2 ms = %3 Mbps")
-                        .arg(bytes).arg(elapsed).arg(speed_mbps, 0, 'f', 2));
+    Logger::logInfo(QString("Block transfer: %1 bytes in %2 ms = %3 Kbps")
+                        .arg(bytes).arg(elapsed).arg(speed_kbps, 0, 'f', 2));
     if (!logs.isEmpty()) {
         m_storage->setLogData(logs);
         emit logDataReady(logs);
     }
 
-    resetSpeed(); // CRITICAL
+    resetSpeed(); // CRITICAL: without this a deadlock is possible
 
     emit logsReadFinished();
 }
@@ -785,7 +787,7 @@ void SerialManager::readDeviceState()
 void SerialManager::resetSpeed()
 {
     if(!m_protocol) return;
-    QByteArray cmd = m_protocol->buildSetBaudRateCommand(9600);
+    QByteArray cmd = m_protocol->buildResetBaudRateCommand();
     if(cmd.isEmpty()) {
         Logger::logInfo("Protocol doesn't support changing the baud rate");
         return;

@@ -32,7 +32,9 @@ qt_add_qml_module(ui
         qml/LcdSign2.qml
         qml/DateTimeInput.qml
         qml/DateInput.qml
+        QML_FILES qml/DaemonPage.qml
 )
+
 
 qt_add_resources(ui "sound_resources"
     PREFIX "/"
@@ -48,6 +50,7 @@ qt_add_resources(ui "chart_resources"
     FILES
         charts/page.html
         charts/scripts/temp_chart.js
+        charts/scripts/chart-datasets.js
         charts/lib/chart.umd.min.js
         charts/lib/qwebchannel.js
         charts/lib/html2canvas.min.js

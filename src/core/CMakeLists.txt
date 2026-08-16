@@ -2,14 +2,12 @@ add_library(core STATIC
     # Application
     application/applicationcontext.cpp
     application/applicationcontext.h
-    # application/applicationconfiguration.cpp
-    # application/applicationconfiguration.h
-    application/daemoncore.cpp
-    application/daemoncore.h
+    # application/daemoncore.cpp
+    # application/daemoncore.h
+    application/settings.cpp
+    application/settings.h
 
     # ViewModels
-    viewmodels/viewmodelbase.cpp
-    viewmodels/viewmodelbase.h
     viewmodels/tablemodelintervals.cpp
     viewmodels/tablemodelintervals.h
     viewmodels/tablemodelviolations.cpp
@@ -18,9 +16,9 @@ add_library(core STATIC
     viewmodels/presets.h
 
     main.cpp
-    ini.h
+    application/ini.h
+    application/isettings.h
 )
-
 
 
 target_include_directories(core

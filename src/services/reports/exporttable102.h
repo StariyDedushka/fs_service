@@ -1,36 +1,30 @@
-#ifndef EXPORTTABLE1X02H_H
-#define EXPORTTABLE1X02H_H
+// exporttable102.h
+#ifndef EXPORTTABLE102_H
+#define EXPORTTABLE102_H
 
 #include "abstractexporttable.h"
+#include <xlsxdocument.h>
+#include <xlsxformat.h>
 
-
-class ExportTable102: public AbstractExportTable
+class ExportTable102 : public AbstractExportTable
 {
     Q_OBJECT
 
 public:
-    ExportTable102(UnifiedInfoStorage *storage);
-
+    explicit ExportTable102(IExportDataProvider *dataProvider, QObject *parent = nullptr);
 
 public slots:
-    /**
-     * @brief generates an m_xlsx table from the device's received data
-     * @details uses an QXlsx-1.5.0 library to generate a table of data received from the 102 device:
-     * temperature and humidity data points
-     */
-    Q_INVOKABLE void generateTable() override;
-    void setTableSettings(uint timeStep, bool headersOnEachPage) override { return; }
-
+    void generateTable() override;
+    void setTableSettings(uint timeStep, bool headersOnEachPage) override;
 
 private:
     void initTable();
-    void generateHeader() override;
-    bool createFile() override;
-    QString m_defaultPath = "table_212.xlsx";
-    UnifiedInfoStorage *m_storage;
+    void generateHeader();
+    bool createFile();
+
+    QString m_defaultPath = "table_102.xlsx";
     uint m_timeStep = 1;
     uint m_row = 1;
-    uint m_page = 0;
     bool m_headersOnEachPage = false;
 
     QXlsx::Format m_fmtTitle;
@@ -42,4 +36,4 @@ private:
     QXlsx::Document m_xlsx;
 };
 
-#endif // ExportTable_H
+#endif

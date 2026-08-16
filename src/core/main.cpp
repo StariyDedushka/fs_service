@@ -19,14 +19,16 @@ int main(int argc, char *argv[])
   // Web Engine is used for Canvas.js to render charts in a web browser environment
   QtWebEngineQuick::initialize();
   QApplication a(argc, argv);
+  QApplication::setOrganizationName("fs_corp");
+  QApplication::setApplicationName("FS Service");
 
   QCommandLineParser parser;
   parser.setApplicationDescription("The application for downloading and parsing data from 102/212/SI-3K TMFC devices.");
   parser.addHelpOption();
 
 
-  QCommandLineOption noGuiOption("nogui", "Run program in noGUI mode");
-  parser.addOption(noGuiOption);
+  // QCommandLineOption noGuiOption("nogui", "Run program in noGUI mode");
+  // parser.addOption(noGuiOption);
 
   QCommandLineOption reportOption("report", "Run program with only the report function");
   parser.addOption(reportOption);
@@ -37,7 +39,7 @@ int main(int argc, char *argv[])
   parser.process(a);
 
 
-  bool noGuiMode = parser.isSet(noGuiOption);
+  // bool noGuiMode = parser.isSet(noGuiOption);
 
 
   QString deviceType;
@@ -48,11 +50,14 @@ int main(int argc, char *argv[])
   }
 
 
-  QMap<QString, bool> options;
   QMap<QString,QString> args;
-  options["daemon"] = noGuiMode;
   args["device"] = deviceType;
   args["port"] = port;
+
+  QMap<QString, bool> options;
+  // options["nogui"] = noGuiMode;
+  options["daemonlaunch"] = !deviceType.isEmpty() && !port.isEmpty();
+
   ApplicationContext appContext(nullptr, options);
   QQmlApplicationEngine engine;
 

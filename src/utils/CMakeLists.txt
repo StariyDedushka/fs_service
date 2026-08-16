@@ -1,7 +1,6 @@
 add_library(utils
     logging.cpp
     logging.h
-    globaldefines.h
     data_structures.h
 )
 
