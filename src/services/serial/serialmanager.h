@@ -86,6 +86,7 @@ signals:
     void inspectionDatesReadFinished();
     void controlRangeReadFinished(Sensors::ReadingType type, int lower, int upper);
     void allControlRangesReadFinished();
+    void settingsWriteFinished();
 
 private slots:
     void setupPollTimer();

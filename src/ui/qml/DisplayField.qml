@@ -15,19 +15,21 @@ Item {
             id: label
             width: 120
             font.pixelSize: 16
+            color: AppTheme.textSecondary
             anchors.verticalCenter: contentsArea.verticalCenter
             text: "placeholder"
         }
         Rectangle {
             id: contentsArea
-            color: "#FFFFFF"
+            color: AppTheme.surface
             height: root.height
             width: root.width
-            border.color: "#999999"
+            border.color: AppTheme.border
             radius: 8
             Text {
                 id: contents
                 font.pointSize: 14
+                color: AppTheme.textPrimary
                 anchors.centerIn: parent
                 text: "placeholder"
             }

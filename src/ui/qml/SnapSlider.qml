@@ -95,14 +95,14 @@ Item {
         }
         height: 12
         radius: 3
-        color: "#ddd"
+        color: AppTheme.border
 
         Rectangle {
             x: root.xForIndex(root.currentIndex)
             width: root.xForIndex(root.rightIndex) - root.xForIndex(root.currentIndex)
             height: parent.height
             radius: parent.radius
-            color: "#4a90d9"
+            color: AppTheme.accent
             visible: root.checkpoints.length > 1 && root.currentIndex < root.rightIndex
         }
 
@@ -118,9 +118,9 @@ Item {
                 radius: 4
                 color: {
                     if (root.threeHandleMode) {
-                        return (index >= root.currentIndex && index <= root.rightIndex) ? "#2a70b9" : "#aaa"
+                        return (index >= root.currentIndex && index <= root.rightIndex) ? AppTheme.accentDark : AppTheme.border
                     } else {
-                        return (index === root.currentIndex || index === root.rightIndex) ? "#2a70b9" : "#aaa"
+                        return (index === root.currentIndex || index === root.rightIndex) ? AppTheme.accentDark : AppTheme.border
                     }
                 }
 
@@ -132,7 +132,7 @@ Item {
                     }
                     text: modelData
                     font.pixelSize: 14
-                    color: "#666"
+                    color: AppTheme.textSecondary
                 }
             }
         }
@@ -145,7 +145,7 @@ Item {
         width: 14
         height: track.height + 10
         radius: 5
-        color: leftMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        color: leftMouseArea.pressed ? AppTheme.accentDark : AppTheme.accent
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
 
@@ -193,7 +193,7 @@ Item {
         width: 14
         height: track.height + 10
         radius: 5
-        color: rightMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        color: rightMouseArea.pressed ? AppTheme.accentDark : AppTheme.accent
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
 
@@ -246,7 +246,7 @@ Item {
         radius: 5
         color: {
             if (root.isFullRange) return "#999"
-            return centerMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+            return centerMouseArea.pressed ? AppTheme.accentDark : AppTheme.accent
         }
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
@@ -336,7 +336,7 @@ Item {
         width: root.xForIndex(root.rightIndex) - root.xForIndex(root.currentIndex)
         height: track.height + 10
         radius: 5
-        color: origMouseArea.pressed ? "#2a70b9" : "#4a90d9"
+        color: origMouseArea.pressed ? AppTheme.accentDark : AppTheme.accent
         border { color: "white"; width: 2 }
         anchors.verticalCenter: track.verticalCenter
 

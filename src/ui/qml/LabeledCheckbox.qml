@@ -21,6 +21,7 @@ Row {
         id: label
         text: "example"
         font.pixelSize: 16
+        color: AppTheme.textPrimary
         anchors.verticalCenter: parent.verticalCenter
     }
 }

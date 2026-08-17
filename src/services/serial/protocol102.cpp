@@ -512,6 +512,15 @@ bool Protocol102::parseBaudRateResponse(const QByteArray& data)
     return false;
 }
 
+bool Protocol102::parseResetBaudRateResponse(const QByteArray& data)
+{
+    // buildResetBaudRateCommand() uses command byte 0x3C, distinct from the
+    // set-baud command's 230 — the ack needs to be checked against that byte instead.
+    if(data.contains(static_cast<char>(0x3C)))
+        return true;
+    return false;
+}
+
 uint8_t Protocol102::rangesToFlags(
     const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
 {

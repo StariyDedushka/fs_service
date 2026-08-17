@@ -28,6 +28,7 @@ class SerialProtocolDispatcher : public QObject
     Q_OBJECT
     Q_PROPERTY(QStringList availableProtocols READ availableProtocols NOTIFY availableProtocolsChanged)
     Q_PROPERTY(QString activeProtocol READ activeProtocol NOTIFY activeProtocolChanged)
+    Q_PROPERTY(QString activePort READ activePort NOTIFY activePortChanged)
     Q_PROPERTY(SerialManager* manager READ manager CONSTANT)
     // Q_PROPERTY(Si3kRangeTableHandler* si3kHandler READ si3kHandler CONSTANT)
     QML_ELEMENT
@@ -44,6 +45,7 @@ public:
 
     QStringList availableProtocols() const { return m_protocolTypes; }
     QString activeProtocol() const { return m_activeProtocol; }
+    QString activePort() const { return m_activePort; }
     // std::shared_ptr<AbstractSerialProtocol> getProtocol { return m_}
     SerialManager *manager() const { return m_manager; }
 
@@ -83,10 +85,12 @@ public slots:
 signals:
     void availableProtocolsChanged();
     void activeProtocolChanged(const QString &type);
+    void activePortChanged(const QString &port);
     void deviceFound(const QString &type);
     void failedToConnect();
     void connected();
     void disconnected();
+    void settingsWriteFinished();
 
     // Прокси-сигналы от менеджера
     void readingStarted();
@@ -138,6 +142,7 @@ private:
     QStringList m_protocolTypes;
 
     QString m_activeProtocol;
+    QString m_activePort;
     QStringList m_pendingProtocols;
     // multithreading protection variable
     bool m_isSearching = false;

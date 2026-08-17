@@ -14,7 +14,7 @@ Item {
 
     signal rangeChanged()
 
-    height: 12
+    height: 20
 
     // Трек
     Rectangle {
@@ -24,9 +24,9 @@ Item {
             right: parent.right
             verticalCenter: parent.verticalCenter
         }
-        height: 12
-        radius: 3
-        color: "#ddd"
+        height: 4
+        radius: 2
+        color: AppTheme.border
 
         // Выделенный диапазон
         Rectangle {
@@ -34,19 +34,31 @@ Item {
             width: rightHandle.x - leftHandle.x
             height: parent.height
             radius: parent.radius
-            color: "#4a90d9"
+            color: AppTheme.accent
         }
     }
 
     // Левая ручка
     Rectangle {
         id: leftHandle
-        width: 16; height: track.height + 30
-        radius: 5
-        color: leftDrag.pressed ? "#2a70b9" : "#4a90d9"
-        border { color: "white"; width: 2 }
+        width: 18; height: 18
+        radius: width / 2
+        color: AppTheme.surface
+        border.color: leftDrag.active ? AppTheme.accentDark : AppTheme.accent
+        border.width: 2
         anchors.verticalCenter: track.verticalCenter
-        x: root.fromValue * (root.width - width)
+
+        // A plain `x: root.fromValue * (...)` binding gets permanently severed the
+        // first time DragHandler writes to x directly. A Binding element re-applies
+        // itself every time `when` becomes true again, so external resets of
+        // fromValue (e.g. when new log data loads) keep moving the handle correctly
+        // even after the user has dragged it before.
+        Binding {
+            target: leftHandle
+            property: "x"
+            value: root.fromValue * (root.width - leftHandle.width)
+            when: !leftDrag.active
+        }
 
         DragHandler {
             id: leftDrag
@@ -66,12 +78,19 @@ Item {
     // Правая ручка
     Rectangle {
         id: rightHandle
-        width: 16; height: track.height + 30
-        radius: 5
-        color: rightDrag.pressed ? "#2a70b9" : "#4a90d9"
-        border { color: "white"; width: 2 }
+        width: 18; height: 18
+        radius: width / 2
+        color: AppTheme.surface
+        border.color: rightDrag.active ? AppTheme.accentDark : AppTheme.accent
+        border.width: 2
         anchors.verticalCenter: track.verticalCenter
-        x: root.toValue * (root.width - width)
+
+        Binding {
+            target: rightHandle
+            property: "x"
+            value: root.toValue * (root.width - rightHandle.width)
+            when: !rightDrag.active
+        }
 
         DragHandler {
             id: rightDrag
@@ -85,5 +104,6 @@ Item {
         onXChanged: {
             if (rightDrag.active)
                 root.toValue = x / (root.width - width)
-        } }
+        }
+    }
 }

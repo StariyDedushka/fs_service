@@ -100,8 +100,8 @@ public:
     QString getLogCutStartTimeString();
     QString getLogCutEndTimeString();
 
-    long getLogsStartTime() { return m_logStartTime; }
-    long getLogsEndTime() { return m_logEndTime; }
+    Q_INVOKABLE long getLogsStartTime() { return m_logStartTime; }
+    Q_INVOKABLE long getLogsEndTime() { return m_logEndTime; }
 
     float getMinTemperature();
     float getMaxTemperature();

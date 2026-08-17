@@ -453,6 +453,12 @@ bool ProtocolSi3k::parseBaudRateResponse(const QByteArray& data)
     return false;
 }
 
+bool ProtocolSi3k::parseResetBaudRateResponse(const QByteArray& data)
+{
+    Q_UNUSED(data)
+    return false;
+}
+
 float ProtocolSi3k::parseTemperatureHumidity(Sensors::ReadingType type, const QByteArray& data) const
 {
     Q_UNUSED(type)

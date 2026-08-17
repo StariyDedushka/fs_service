@@ -131,6 +131,7 @@ public:
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;
     QByteArray buildResetBaudRateCommand() override;
+    bool parseResetBaudRateResponse(const QByteArray& data) override;
 
 private:
     uint8_t calculateChecksum(uint8_t cmd, uint8_t data1, uint8_t data2) const;

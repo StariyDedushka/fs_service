@@ -34,77 +34,79 @@ Item {
     Rectangle {
         id: contentRect
         anchors.fill: parent
-        color: "#f2f5f7"
+        color: AppTheme.surfaceMuted
 
         Rectangle {
             id: mainContent
             anchors.fill: parent
             anchors.margins: 10
-            color: "#f2f5f7"
-            radius: 10
-
-            DisplayField {
-                id: deviceNameIndicator
-                labelText: qsTr("Устройство")
-                implicitWidth: 100; implicitHeight: 40
-                labelWidth: 90
-                rectBorderColor: "#cccccc"
-                rectColor: "#ffffff"
-                rectRadius: 15
-                Component.onCompleted: {
-                    var device = root.device
-                }
-                contentsText: {
-                    if(device === "si3k")
-                        return qsTr("СИ-3К")
-                    else if(device === "102")
-                        return qsTr("102")
-                    else if(device === "212")
-                        return qsTr("212")
-                    else return " "
-                }
-
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.rightMargin: width + 10
-                anchors.topMargin: 30
-            }
+            color: AppTheme.surfaceMuted
+            radius: AppTheme.radiusCard
 
             Column {
-                anchors.top: deviceNameIndicator.bottom
+                id: statusPanel
+                anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.rightMargin: 20
-                anchors.topMargin: 30
-                Text {
-                    text: qsTr("Состояние")
-                    width: 70
+                anchors.margins: AppTheme.spacingLarge
+                spacing: AppTheme.spacingMedium
+
+                DisplayField {
+                    id: deviceNameIndicator
+                    labelText: qsTr("Устройство")
+                    implicitWidth: 100; implicitHeight: 40
+                    labelWidth: 90
+                    rectBorderColor: AppTheme.border
+                    rectColor: AppTheme.surface
+                    rectRadius: AppTheme.radiusControl
+                    contentsText: {
+                        if(device === "si3k")
+                            return qsTr("СИ-3К")
+                        else if(device === "102")
+                            return qsTr("102")
+                        else if(device === "212")
+                            return qsTr("212")
+                        else return " "
+                    }
                 }
 
-                Rectangle {
-                    id: deviceStatusIndicator
-                    implicitWidth: 180; implicitHeight: 40
-                    color: "#ffffff"
-                    // enabled: device === "si3k"
-                    // visible: enabled
-                    radius: 15
-                Text {
-                    anchors.centerIn: parent
-                    font.pointSize: 14
-                    verticalAlignment: Text.AlignVCenter
-                    Component.onCompleted: {
-                        var state = DeviceInfo.deviceState
-                        if(state === DeviceState.WaitingForCalibration)
-                            return qsTr("Ожидание/настройка")
-                        else if(state === DeviceState.Measurement)
-                            return qsTr("Измерение")
-                        else
-                            return qsTr("Нет подключения")
-                        }
-                    text: state
+                Column {
+                    spacing: AppTheme.spacingXSmall
+
+                    Text {
+                        text: qsTr("Состояние")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSecondary
+                        width: 70
                     }
 
-                }
+                    Rectangle {
+                        id: deviceStatusIndicator
+                        implicitWidth: 180; implicitHeight: 40
+                        color: AppTheme.surface
+                        border.width: 1
+                        border.color: AppTheme.border
+                        radius: AppTheme.radiusControl
 
+                        Text {
+                            anchors.centerIn: parent
+                            font.pointSize: 14
+                            color: AppTheme.textPrimary
+                            verticalAlignment: Text.AlignVCenter
+                            // NOTE: was previously computed inside Component.onCompleted
+                            // (a signal handler, not a binding) and bound to Text's own
+                            // built-in `state` property by mistake — the indicator always
+                            // rendered blank. Fixed to a real reactive property binding.
+                            text: {
+                                var st = DeviceInfo.deviceState
+                                if(st === DeviceState.WaitingForCalibration)
+                                    return qsTr("Ожидание/настройка")
+                                else if(st === DeviceState.Measurement)
+                                    return qsTr("Измерение")
+                                else
+                                    return qsTr("Нет подключения")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -112,10 +114,10 @@ Item {
                 id: screenOutline
                 width: display.width + 100; height: display.height + 45
                 anchors.centerIn: display
-                color: "#FFFFFF"
-                border.color: "#909090"
+                color: AppTheme.surface
+                border.color: AppTheme.surfaceAltBorder
                 border.width: 2
-                radius: 15
+                radius: AppTheme.radiusCard
                 visible: display.visible
             }
 
@@ -194,7 +196,7 @@ Item {
 
             BouncyButton {
                 id: readViolationsBtn
-                enabled: tableRight.enabled
+                enabled: tableRight.enabled && tableRight.rows !== 0
                 visible: enabled
                 anchors.top: tableRight.bottom
                 anchors.horizontalCenter: tableRight.horizontalCenter
@@ -234,6 +236,7 @@ Item {
                 id: btnConnect
                 height: 60
                 width: 140
+                accentStyle: true
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 40
@@ -321,14 +324,15 @@ Item {
 
             Popup {
                 id: loadingPopup
-                height: 175
-                width: 350
+                height: 230
+                width: 360
                 modal: true
                 focus: true
                 y: 0
                 x: parent.width / 2 - width / 2
                 closePolicy: Popup.NoAutoClose
                 property int counter: 0
+                readonly property int totalReadSteps: 9
                 opacity: 0
 
                 onOpened: {
@@ -420,38 +424,24 @@ Item {
 
                 Rectangle {
                     id: popupContent
-                    color: "#DDDDDD"
+                    color: AppTheme.surface
+                    border.width: 1
+                    border.color: AppTheme.border
+                    radius: AppTheme.radiusCard
+                    clip: true
                     anchors.centerIn: parent
                     width: parent.width; height: parent.height
+
                     Column {
                         anchors.centerIn: parent
-                        width: parent.width
-                        height: parent.height
-                        spacing: 15
-                        transform: Translate {
-                            y: progress.value === 1 ? 20 : 40
-                            Behavior on y {
-                                NumberAnimation {
-                                    duration: 300
-                                    easing.type: Easing.InOutCubic
-                                }
-                            }
-                        }
+                        width: parent.width - 48
+                        spacing: 16
 
-                        ProgressBar {
+                        ProgressIndicator {
                             id: progress
-                            implicitWidth: parent.width - 20
-                            height: 15
-
-                            x: 10
+                            width: parent.width
+                            value: loadingPopup.counter / loadingPopup.totalReadSteps
                             opacity: value === 1.0 ? 0 : 1
-                            value: loadingPopup.counter / 9.0	// !!! change the constant to the number of current info retrieval steps !!!
-                            Behavior on value {
-                                NumberAnimation {
-                                    duration: 250
-                                    easing.type: Easing.InOutCubic
-                                }
-                            }
                             Behavior on opacity {
                                 NumberAnimation {
                                     duration: 150
@@ -462,13 +452,17 @@ Item {
 
                         Text {
                             id: popupText
-                            font.pixelSize: 18
+                            font.pixelSize: 17
+                            color: AppTheme.textPrimary
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("Читаем часовой пояс...")
                         }
                         BusyIndicator {
                             id: busySpin
                             running: true
+                            width: 36; height: 36
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
@@ -476,3 +470,4 @@ Item {
             }
             }
         }
+}

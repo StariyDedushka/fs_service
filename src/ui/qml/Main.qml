@@ -13,7 +13,7 @@ Window {
 
     Rectangle {
         anchors.fill: parent
-        color: "#f0f0f0"
+        color: AppTheme.surfaceMuted
 
         // Верхняя панель с вкладками
         Rectangle {
@@ -22,7 +22,15 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             height: 45
-            color: "white" // Фон панели
+            color: AppTheme.surface // Фон панели
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: AppTheme.border
+            }
 
             // TabBar без фона
             TabBar {
@@ -68,6 +76,31 @@ Window {
                     btnTextContent: qsTr("Помощь")
                     onClicked: loadPage(4)
                 }
+
+                CustomTabButton {
+                    id: btnWizard
+                    btnTextContent: qsTr("Мастер настройки")
+                    onClicked: loadPage(5)
+                }
+            }
+
+            // Плавно скользящий индикатор активной вкладки
+            Rectangle {
+                id: tabIndicator
+                readonly property Item currentButton: topBar.itemAt(topBar.currentIndex)
+                height: 2
+                radius: 1
+                color: AppTheme.accent
+                y: topBar.height - height
+                x: currentButton ? currentButton.x : 0
+                width: currentButton ? currentButton.width : 0
+
+                Behavior on x {
+                    NumberAnimation { duration: AppTheme.animationNormal; easing.type: Easing.OutCubic }
+                }
+                Behavior on width {
+                    NumberAnimation { duration: AppTheme.animationNormal; easing.type: Easing.OutCubic }
+                }
             }
 
         }
@@ -92,6 +125,10 @@ Window {
             DevicePage { id: devicePage }
             DaemonPage { id: daemonPage }
             HelpPage { id: helpPage }
+            SetupWizardPage {
+                id: setupWizardPage
+                onFinished: loadPage(0)
+            }
         }
     }
 
@@ -110,6 +147,8 @@ Window {
             case 3:
                 break
             case 4:
+                break
+            case 5:
                 break
         }
     }

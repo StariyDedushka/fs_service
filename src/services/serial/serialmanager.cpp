@@ -406,6 +406,7 @@ void SerialManager::writeAllSettings()
     writeMeasureInterval();
     writeStartDelay();
     writeInspectionDate();
+    emit settingsWriteFinished();
 }
 
 void SerialManager::readControlFlags()
@@ -710,6 +711,7 @@ void SerialManager::readLogs()
 
     if (response.isEmpty()) {
         Logger::logWarning("Received empty log data");
+        resetSpeed(); // don't leave the link stuck at 115200 on a failed download
         emit logsReadFinished();
         return;
     }
@@ -794,14 +796,20 @@ void SerialManager::resetSpeed()
     }
     QByteArray response = requestData(cmd, 100, 2000);
     if(response.isEmpty()) {
-        Logger::logWarning("Couldn't reset baud rate: no response");
-        return;
-    }
-    if(m_protocol->parseBaudRateResponse(response)) {
+        Logger::logWarning("Couldn't reset baud rate: no response, forcing PC port back to 9600 anyway");
+    } else if(m_protocol->parseResetBaudRateResponse(response)) {
         Logger::logInfo("Succesfully negotiated a speed reset");
-        m_serialPort->setBaudRate(9600);
-    } else
-        Logger::logWarning("Couldn't reset baud rate to 9600: rejected");
+    } else {
+        Logger::logWarning("Couldn't reset baud rate to 9600: rejected, forcing PC port back to 9600 anyway");
+    }
+
+    // 9600 is the standard speed for everything except log transfer. Always resync the
+    // PC side back to it, even if the device's acknowledgment was lost or malformed —
+    // otherwise the QSerialPort object (created once in initComPort() and reused for
+    // every future reconnect attempt) stays stuck at 115200 and every subsequent
+    // handshake silently fails.
+    m_serialPort->setBaudRate(9600);
+    QThread::msleep(120);
 }
 
 void SerialManager::setHighBaudRate()

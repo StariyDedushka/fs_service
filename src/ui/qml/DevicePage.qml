@@ -15,11 +15,13 @@ Item {
 
         Rectangle {
             id: displayArea
-            color: "#C5E8FF"
+            color: AppTheme.surfaceAlt
+            border.width: 1
+            border.color: AppTheme.surfaceAltBorder
             implicitHeight: root.height - 60
             implicitWidth: 480
             z: -1
-            radius: 15
+            radius: AppTheme.radiusCard
 
             Column {
                 id: leftSide
@@ -31,8 +33,9 @@ Item {
                 Text {
                     id: headerDisplay
                     text: qsTr("Прочитанные параметры")
-                    color: "#777777"
-                    font.pixelSize: 16
+                    color: AppTheme.textSecondary
+                    font.pixelSize: AppTheme.fontSectionTitle
+                    font.weight: Font.DemiBold
                 }
 
                 DisplayField {
@@ -121,11 +124,13 @@ Item {
 
         Rectangle {
             id: settingsArea
-            color: "#C5E8FF"
+            color: AppTheme.surfaceAlt
+            border.width: 1
+            border.color: AppTheme.surfaceAltBorder
             implicitHeight: root.height - 60
             implicitWidth: 500
             z: -1
-            radius: 15
+            radius: AppTheme.radiusCard
 
             Flickable {
                 id: settingsFlickable
@@ -146,8 +151,9 @@ Item {
                     Text {
                         id: settingsHeader
                         text: qsTr("Настройки")
-                        color: "#777777"
-                        font.pixelSize: 16
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSectionTitle
+                        font.weight: Font.DemiBold
                     }
 
                     LabeledField {
@@ -174,8 +180,10 @@ Item {
                     Label {
                         id: sliderColLabel
                         text: qsTr("Контрольные интервалы")
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
-                        font.pointSize: 18
+                        font.pixelSize: AppTheme.fontSectionTitle
+                        font.weight: Font.DemiBold
                     }
 
                     TabBar {
@@ -323,7 +331,7 @@ Item {
                         id: spacer
                         width: parent.width
                         height: 2
-                        color: "#BBBBBB"
+                        color: AppTheme.surfaceAltBorder
                     }
                     // Нижний ряд с датой/временем и кнопкой отправки
                     Row {
@@ -377,6 +385,7 @@ Item {
                                 id: sendChanges
                                 width: 140
                                 height: 60
+                                accentStyle: true
                                 text: qsTr("Записать настройки")
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 onClicked: {

@@ -137,6 +137,9 @@ public:
     virtual QByteArray buildSetBaudRateCommand(uint32_t baud) = 0;
     virtual QByteArray buildResetBaudRateCommand() = 0;
     virtual bool parseBaudRateResponse(const QByteArray& data) = 0;
+    // Ack for buildResetBaudRateCommand() — a distinct command byte from
+    // buildSetBaudRateCommand(), so it needs its own response check.
+    virtual bool parseResetBaudRateResponse(const QByteArray& data) = 0;
 
     // ==================== ТАБЛИЦА ДИАПАЗОНОВ ====================
     virtual uint8_t getRangeTableTempStart() const { return 0; }

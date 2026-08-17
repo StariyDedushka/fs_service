@@ -148,6 +148,8 @@ void SerialProtocolDispatcher::downloadData()
 void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QString& port)
 {
     m_isSearching = false;
+    m_activePort = port;
+    emit activePortChanged(port);
     if(!m_manager->isConnected()) {
         QMetaObject::invokeMethod(m_manager, [=] {
             m_manager->setPortOpen(port);
@@ -234,6 +236,9 @@ void SerialProtocolDispatcher::connectManagerSignals()
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::readingStarted,
             this, &SerialProtocolDispatcher::readingStarted,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::settingsWriteFinished,
+            this, &SerialProtocolDispatcher::settingsWriteFinished,
             Qt::QueuedConnection);
 
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,

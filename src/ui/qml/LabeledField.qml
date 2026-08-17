@@ -15,6 +15,7 @@ Row {
     Text {
         id: label
         font.pixelSize: 16
+        color: AppTheme.textSecondary
         anchors.verticalCenter: parent.verticalCenter
     }
 
@@ -23,8 +24,8 @@ Row {
         width: editField.maximumLength * (editField.font.pixelSize / 1.5)
         height: 40
         radius: 8
-        color: "white"
-        border.color: "#999999"
+        color: AppTheme.surface
+        border.color: AppTheme.border
         border.width: 1
         opacity: parent.opacity
 
@@ -34,6 +35,7 @@ Row {
             padding: 10
             verticalAlignment: TextEdit.AlignVCenter
             font.pixelSize: 16
+            color: AppTheme.textPrimary
             enabled: parent.enabled
             readOnly: !enabled
             maximumLength: 6

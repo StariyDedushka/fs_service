@@ -60,7 +60,7 @@ TabButton {
         font.pixelSize: 16
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        color: enabled ? "black" : "#BBBBBB"
+        color: enabled ? (root.checked ? AppTheme.accentDark : AppTheme.textPrimary) : "#BBBBBB"
         Behavior on color {
         NumberAnimation { duration: 250 }
         }
@@ -75,19 +75,20 @@ TabButton {
 
         Rectangle {
             anchors.fill: parent
-            color: "#2aa4f5"
+            anchors.margins: 4
+            color: AppTheme.accent
             opacity: {
                 if(root.checked)
-                    return 0.5
+                    return 0.12
                 else if(root.hovered)
-                    return 0.2
+                    return 0.07
                 else
                     return 0
             }
 
-            radius: 15
+            radius: AppTheme.radiusControl
             Behavior on opacity {
-                NumberAnimation { duration: 150 }
+                NumberAnimation { duration: AppTheme.animationFast }
             }
         }
     }

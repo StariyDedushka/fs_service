@@ -11,49 +11,55 @@ import QtMultimedia
 Item {
     id: root
 
-    property real currentFromValue: 0
-    property real currentToValue: 1
+    // Live [0,1] fraction → absolute date/time, computed from the full (un-cut) log
+    // span. Used for the label above the slider so it updates on every drag frame,
+    // without waiting for the debounced DeviceInfo.setLogDataRange() round-trip.
+    function formatRangeTime(fraction) {
+        var start = DeviceInfo.getLogsStartTime()
+        var end = DeviceInfo.getLogsEndTime()
+        var epoch = start + (end - start) * fraction
+        return Qt.formatDateTime(new Date(epoch * 1000), "dd.MM.yyyy HH:mm")
+    }
+
+    Text {
+        id: liveRangeLabel
+        anchors.top: parent.top
+        anchors.topMargin: 10
+        anchors.horizontalCenter: chartArea.horizontalCenter
+        font.pixelSize: 13
+        color: AppTheme.textSecondary
+        text: root.formatRangeTime(timeRange.fromValue) + "  –  " + root.formatRangeTime(timeRange.toValue)
+    }
 
     CustomRangeSlider {
         id: timeRange
         width: chartArea.width
-        height: 20
-        anchors.top: parent.top
+        anchors.top: liveRangeLabel.bottom
+        anchors.topMargin: 8
         anchors.horizontalCenter: chartArea.horizontalCenter
-        anchors.margins: 10
-
-        fromValue: currentFromValue
-        toValue: currentToValue
 
         onRangeChanged: {
-            updateDelay.restart()
-        }
-
-        Component.onCompleted: {
-            currentFromValue = 0
-            currentToValue = 1
+            rangeUpdateTimer.restart()
         }
 
         Connections {
             target: DeviceInfo
             function onLogsTimePeriodChanged() {
-                currentFromValue = 0
-                currentToValue = 1
                 timeRange.fromValue = 0
                 timeRange.toValue = 1
             }
         }
+    }
 
-        Timer {
-            id: updateDelay
-            interval: 200
-            repeat: false
-            onTriggered: {
-                currentFromValue = timeRange.fromValue
-                currentToValue = timeRange.toValue
-                DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
-                console.log("time range from-to changed:", timeRange.fromValue, timeRange.toValue)
-            }
+    // Debounce: the chart itself (temp_chart.js rebuild via DataBridge) only needs to
+    // reflect the range once the user stops moving the slider — every movement restarts
+    // this timer, so only the last movement in a burst actually triggers an update.
+    Timer {
+        id: rangeUpdateTimer
+        interval: 300
+        repeat: false
+        onTriggered: {
+            DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
         }
     }
 
@@ -61,11 +67,12 @@ Item {
         id: timePeriodDisplay
         anchors.top: timeRange.bottom
         anchors.topMargin: 10
-        height: 40
+        height: 30
         anchors.horizontalCenter: chartArea.horizontalCenter
 
-        text: DeviceInfo.logCutStartTime + " - " + DeviceInfo.logCutEndTime
-        font.pixelSize: 14
+        text: qsTr("Применено: %1 – %2").arg(DeviceInfo.logCutStartTime).arg(DeviceInfo.logCutEndTime)
+        font.pixelSize: 13
+        color: AppTheme.textSecondary
         verticalAlignment: Text.AlignVCenter
     }
 
@@ -80,8 +87,8 @@ Item {
         anchors.topMargin: 10
         anchors.rightMargin: 30
         anchors.bottomMargin: 30
-        border.color: "#AAAAAA"
-        color: "#FFFFFF"
+        border.color: AppTheme.border
+        color: AppTheme.surface
 
         QtObject {
             id: dataBridgeWrapper
@@ -157,62 +164,82 @@ Item {
         anchors.leftMargin: 30
         anchors.topMargin: 30
         anchors.bottomMargin: 30
-        color: "#ABCeE6"
-        border.color: "#a1baa7"
-        radius: 15
+        color: AppTheme.surfaceAlt
+        border.color: AppTheme.surfaceAltBorder
+        radius: AppTheme.radiusCard
 
         Column {
             id: controlCol
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.margins: 20
-            spacing: 20
+            anchors.margins: AppTheme.spacingMedium
+            spacing: AppTheme.spacingLarge
+
+            Text {
+                text: qsTr("Экспорт отчёта")
+                font.pixelSize: AppTheme.fontSectionTitle
+                font.weight: Font.DemiBold
+                color: AppTheme.textPrimary
+            }
 
             BouncyButton {
                 id: openSettingsBtn
                 text: qsTr("Сгенерировать")
                 width: 200
+                accentStyle: true
                 onClicked: {
                     settingsPopup.open()
                 }
             }
 
-            Column {
-                spacing: 5
-                Label {
-                    text: qsTr("Местоположение")
-                    font.pixelSize: 16
-                }
-                LabeledField {
-                    id: locationField
-                    onEdited: DeviceInfo.location = contents
-                    fieldMaxLength: 20
-                }
+            Rectangle {
+                width: 200; height: 1
+                color: AppTheme.surfaceAltBorder
             }
 
             Column {
-                spacing: 5
-                Label {
-                    text: qsTr("Организация")
-                    font.pixelSize: 16
-                }
-                LabeledField {
-                    id: companyField
-                    onEdited: DeviceInfo.company = contents
-                    fieldMaxLength: 20
-                }
-            }
+                spacing: AppTheme.spacingMedium
 
-            Column {
-                spacing: 5
-                Label {
-                    text: qsTr("Ответственный")
-                    font.pixelSize: 16
+                Column {
+                    spacing: AppTheme.spacingXSmall
+                    Label {
+                        text: qsTr("Местоположение")
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
+                    LabeledField {
+                        id: locationField
+                        onEdited: DeviceInfo.location = contents
+                        fieldMaxLength: 20
+                    }
                 }
-                LabeledField {
-                    id: responsibleField
-                    onEdited: DeviceInfo.responsible = contents
-                    fieldMaxLength: 20
+
+                Column {
+                    spacing: AppTheme.spacingXSmall
+                    Label {
+                        text: qsTr("Организация")
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
+                    LabeledField {
+                        id: companyField
+                        onEdited: DeviceInfo.company = contents
+                        fieldMaxLength: 20
+                    }
+                }
+
+                Column {
+                    spacing: AppTheme.spacingXSmall
+                    Label {
+                        text: qsTr("Ответственный")
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
+                    LabeledField {
+                        id: responsibleField
+                        onEdited: DeviceInfo.responsible = contents
+                        fieldMaxLength: 20
+                    }
                 }
             }
         }
@@ -228,6 +255,7 @@ Item {
         x: root.width / 2 - width / 2
         closePolicy: Popup.NoAutoClose
         property int lingerTime: 1500
+        property bool isError: false
         opacity: 0
 
         onOpened: {
@@ -286,10 +314,12 @@ Item {
         Connections {
             target: ExporterProxy
             function onGenerated() {
+                popup.isError = false
                 popup.open()
                 successSound.play()
             }
             function onGenerationError() {
+                popup.isError = true
                 popup.open()
                 errorSound.play()
             }
@@ -298,31 +328,66 @@ Item {
         Rectangle {
             id: contentsRect
             anchors.fill: parent
-            color: "#DDDDDD"
-            radius: 10
+            color: AppTheme.surface
+            radius: AppTheme.radiusCard
+            border.width: 1
+            border.color: AppTheme.border
 
-            Text {
-                id: popupText
+            Column {
                 anchors.centerIn: parent
-                font.pointSize: 16
-                text: qsTr("Отчёт и таблица сформированы!")
+                spacing: 10
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    font.pixelSize: 30
+                    color: popup.isError ? AppTheme.danger : AppTheme.success
+                    text: popup.isError ? "✕" : "✓"
+                }
+
+                Text {
+                    id: popupText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    font.pixelSize: 16
+                    color: AppTheme.textPrimary
+                    text: popup.isError
+                          ? qsTr("Не удалось сформировать отчёт")
+                          : qsTr("Отчёт и таблица сформированы!")
+                }
             }
         }
     }
 
     Popup {
         id: settingsPopup
-        width: 350; height: 250
+        width: 380; height: 320
         anchors.centerIn: root
+        modal: true
+        focus: true
         Rectangle {
             id: settingsPopupRect
             anchors.fill: parent
+            color: AppTheme.surface
+            radius: AppTheme.radiusCard
+            border.width: 1
+            border.color: AppTheme.border
+
+            Text {
+                id: settingsTitle
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: 20
+                font.pixelSize: 18
+                color: AppTheme.textPrimary
+                text: qsTr("Настройки экспорта")
+            }
+
             Column {
                 id: col
+                anchors.top: settingsTitle.bottom
                 anchors.left: parent.left
-                anchors.top: parent.top
-                width: 200; height: 40 * 4
-                anchors.margins: 10
+                anchors.topMargin: 15
+                anchors.leftMargin: 20
+                spacing: 12
                 LabeledCheckbox {
                     id: setInspectionsOn
                     labelText: qsTr("Включить инспекции в отчёт")
@@ -350,9 +415,10 @@ Item {
         BouncyButton {
             id: generateReportBtn
             text: qsTr("Сгенерировать")
+            accentStyle: true
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            anchors.margins: 10
+            anchors.margins: 15
             width: 150
             onClicked: {
                 settingsPopup.close()

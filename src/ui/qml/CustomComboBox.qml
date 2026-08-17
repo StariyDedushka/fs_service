@@ -20,14 +20,15 @@ ComboBox {
     }
     background: Rectangle {
         id: comboRect
-        color: "#FFFFFF"
+        color: AppTheme.surface
+        border.color: AppTheme.border
         implicitWidth: root.rectWidth
         implicitHeight: root.rectHeight
 
-        topLeftRadius: 15
-        topRightRadius: 15
-        bottomLeftRadius: root.popup.visible ? 0 : 15
-        bottomRightRadius: root.popup.visible ? 0 : 15
+        topLeftRadius: AppTheme.radiusControl
+        topRightRadius: AppTheme.radiusControl
+        bottomLeftRadius: root.popup.visible ? 0 : AppTheme.radiusControl
+        bottomRightRadius: root.popup.visible ? 0 : AppTheme.radiusControl
     }
 
     contentItem: Text {
@@ -35,6 +36,7 @@ ComboBox {
         rightPadding: root.indicator.width + root.spacing
 
         text: root.displayText
+        color: AppTheme.textPrimary
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
@@ -44,22 +46,23 @@ ComboBox {
 
         contentItem: Text {
             text: modelData
+            color: AppTheme.textPrimary
             verticalAlignment: Text.AlignVCenter
             leftPadding: 15
         }
 
         background: Rectangle {
-            color: root.highlightedIndex === index ? "#F0F0F0" : "#FFFFFF"
+            color: root.highlightedIndex === index ? AppTheme.accentSoft : AppTheme.surface
 
             // Закругляем только последний элемент снизу
-            radius: index === root.model.length - 1 ? 15 : 0
+            radius: index === root.model.length - 1 ? AppTheme.radiusControl : 0
 
             // Применяем радиус только к нижним углам
             Rectangle {
                 visible: index === root.model.length - 1
                 anchors.fill: parent
                 color: parent.color
-                radius: 15
+                radius: AppTheme.radiusControl
 
                 // Маскируем верхние углы
                 Rectangle {
@@ -88,9 +91,9 @@ ComboBox {
         }
 
         background: Rectangle {
-            color: "#FFFFFF"
-            border.color: "#CCCCCC"
-            radius: 15
+            color: AppTheme.surface
+            border.color: AppTheme.border
+            radius: AppTheme.radiusControl
         }
     }
 }

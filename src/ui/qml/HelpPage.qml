@@ -5,12 +5,13 @@ Item {
 id: helpPage
     Rectangle {
         anchors.fill: parent
-        color: "#fff3cd"
+        color: AppTheme.surfaceMuted
 
         Text {
             anchors.centerIn: parent
             text: "Помощь"
             font.pixelSize: 24
+            color: AppTheme.textPrimary
         }
     }
 }

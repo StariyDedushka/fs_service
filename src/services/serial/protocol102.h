@@ -128,6 +128,7 @@ public:
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     QByteArray buildResetBaudRateCommand() override;
     bool parseBaudRateResponse(const QByteArray& data) override;
+    bool parseResetBaudRateResponse(const QByteArray& data) override;
 
 private:
     uint8_t rangesToFlags(const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const;

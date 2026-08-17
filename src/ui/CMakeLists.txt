@@ -1,6 +1,8 @@
 # Сначала создаем список QML файлов
 add_library(ui STATIC)
 
+set_source_files_properties(qml/AppTheme.qml PROPERTIES QT_QML_SINGLETON_TYPE true)
+
 qt_add_qml_module(ui
     URI fs_service.UI
     VERSION 1.0
@@ -32,7 +34,17 @@ qt_add_qml_module(ui
         qml/LcdSign2.qml
         qml/DateTimeInput.qml
         qml/DateInput.qml
+        qml/AppTheme.qml
+        qml/ProgressIndicator.qml
         QML_FILES qml/DaemonPage.qml
+        QML_FILES qml/DaemonReportSettingsForm.qml
+        QML_FILES qml/SetupWizardPage.qml
+        QML_FILES qml/WizardStepWelcome.qml
+        QML_FILES qml/WizardStepConnect.qml
+        QML_FILES qml/WizardStepDownload.qml
+        QML_FILES qml/WizardStepConfigureDevice.qml
+        QML_FILES qml/WizardStepReportSettings.qml
+        QML_FILES qml/WizardStepSummary.qml
 )
 
 
