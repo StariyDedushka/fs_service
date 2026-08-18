@@ -21,6 +21,7 @@ qt_add_qml_module(ui
         qml/HelpSection.qml
         qml/HelpBlock.qml
         qml/HelpNavItem.qml
+        qml/SDCardPage.qml
         qml/DevicePage.qml
         qml/LabeledField.qml
         qml/LabeledCheckbox.qml

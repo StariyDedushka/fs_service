@@ -35,5 +35,5 @@ void SDReaderWorker::readFile(const QString &filePath)
         return;
     }
 
-    emit extracted(result.headerSectorPayload, result.blockStream, result.unknownBlockCount);
+    emit extracted(data.size(), result.headerSectorPayload, result.blockStream, result.unknownBlockCount);
 }

@@ -21,8 +21,8 @@ public slots:
     void readFile(const QString &filePath);
 
 signals:
-    void extracted(const QByteArray &headerSectorPayload, const QByteArray &blockStream,
-                   int unknownBlockCount);
+    void extracted(qint64 fileSizeBytes, const QByteArray &headerSectorPayload,
+                   const QByteArray &blockStream, int unknownBlockCount);
     void error(const QString &message);
 };
 

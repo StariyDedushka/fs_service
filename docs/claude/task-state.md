@@ -4,6 +4,41 @@
 reading for 102/212, `docs/claude/sd-card.md`. Not part of this refactor — noted here
 only so it's discoverable from this file.
 
+**Bug fixed**: the chart's time-range slider had no effect for si3k devices (worked fine
+for 102/212). Root-caused against a real si3k device via temporary diagnostics: the raw
+(pre-decompression) batch — 160 points — all shared the *exact same* timestamp, which
+only happens when `ProtocolSi3k::decodeLogOffset()`'s `startSecs + 60*i*measureInterval`
+has `measureInterval == 0` (collapses for every `i`). That in turn made
+`LogRepository`'s `m_logStartTime == m_logEndTime`, degenerating
+`cutLogData()`'s filter (`m_logStartTime + (m_logEndTime - m_logStartTime) * fraction`
+collapses to a constant) so every point always passed regardless of slider position.
+Checked `getMeasureIntervalEeprom() == 0x3E` for an address conflict with another si3k
+field — none found; the device appears to have genuinely had `0` stored there
+(unconfigured/reset), not a wrong-address bug.
+
+Fix landed in `SerialManager::readMeasureInterval()` (shared/generic code, not
+protocol-specific — `ProtocolSi3k` itself was not touched): the device's raw reported
+value is still emitted via `intervalReadFinished()` untouched, so the UI keeps showing
+the device's true (possibly misconfigured) state — but the internal `m_measureInterval`
+used by `readLogs()`/`parseLogs()` to compute timestamps only adopts a reported value if
+it's `> 0`, otherwise keeping the existing safe fallback of `1`. 0 minutes between
+measurements isn't physically meaningful under any reading, so this isn't a
+reinterpretation of device data, just refusing to propagate an already-invalid value
+into timestamp math.
+
+The temporary diagnostics that found this were trimmed after confirming the cause: the
+per-slider-drag log in `setLogDataRange()` was removed (too noisy for permanent
+logging), and `setLogData()`'s verbose dump was replaced with a single low-noise
+`logWarning()` that only fires if `m_logStartTime == m_logEndTime` is ever seen again —
+kept permanently since a degenerate span breaks the slider for any data source, not just
+this one specific cause. Also fixed, in passing: `setLogData()` previously called
+`.first()`/`.last()` on `m_logs` unconditionally after decompression, which is undefined
+behavior if `decompressLogs()` ever returns empty from a non-empty input (possible if
+the input has exactly one point, since the decompression loop starts at index 1) — now
+guarded, logged, and returns early instead. Also noted but not touched: `LogProcessor::
+decompressLogs()`'s `measureInterval` parameter is entirely unused inside the function
+body — dead parameter, worth cleaning up separately later.
+
 **Status: Implementation complete and verified (build clean, runtime smoke-test clean,
 zero QML warnings). `UnifiedInfoStorage` is deleted. A second pass (below, "Round 2")
 further trimmed `SerialProtocolDispatcher`'s proxy surface and split `SerialManager`'s

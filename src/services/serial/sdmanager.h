@@ -4,10 +4,13 @@
 
 #include <QObject>
 #include <QtQml/QtQml>
+#include <QDateTime>
+#include <QElapsedTimer>
 #include <memory>
 #include "data_structures.h"
 
 class QThread;
+class QTimer;
 class SDReaderWorker;
 class AbstractSerialProtocol;
 
@@ -31,6 +34,10 @@ class AbstractSerialProtocol;
  * SD support is optional: only Protocol102/Protocol212 declare
  * AbstractSerialProtocol::supportsSdCard() true. Nothing else in the app depends on
  * this class existing.
+ *
+ * Deliberately independent of the currently connected device — the card can be read
+ * with no device present at all, so the caller (SDCardPage.qml) supplies the model
+ * type explicitly instead of this class ever consulting DeviceStatus.
  */
 class SDManager : public QObject
 {
@@ -38,16 +45,39 @@ class SDManager : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
+    // Statistics from the most recently successful read — updated together right
+    // before logDataReady() fires, so QML can bind to them once it sees that signal
+    // (or just read them any time; they hold the last successful read's values).
+    Q_PROPERTY(qint64 lastFileSize READ lastFileSize NOTIFY statisticsChanged)
+    Q_PROPERTY(qint64 lastReadDurationMs READ lastReadDurationMs NOTIFY statisticsChanged)
+    Q_PROPERTY(int lastEntryCount READ lastEntryCount NOTIFY statisticsChanged)
+    Q_PROPERTY(QDateTime lastPeriodStart READ lastPeriodStart NOTIFY statisticsChanged)
+    Q_PROPERTY(QDateTime lastPeriodEnd READ lastPeriodEnd NOTIFY statisticsChanged)
+
+    // Reactive card presence — polled independently of any device connection, so the
+    // UI can enable reading the moment a FARMSIBSD-named volume shows up, whether or
+    // not a device is connected or even in the room. cardPresent reflects the volume
+    // alone; cardFilePath is only non-empty once a matching data file is also found on
+    // it (the read button should gate on the latter).
+    Q_PROPERTY(bool cardPresent READ cardPresent NOTIFY cardPresenceChanged)
+    Q_PROPERTY(QString cardVolumeName READ cardVolumeName CONSTANT)
+    Q_PROPERTY(QString cardFilePath READ cardFilePath NOTIFY cardPresenceChanged)
+
 public:
     explicit SDManager(QObject *parent = nullptr);
     ~SDManager() override;
 
     Q_INVOKABLE static bool supportsSdCard(const QString &modelType);
 
-    // Pure filesystem discovery (mounted-volume + filename lookup), no device-data
-    // interpretation — safe to keep even though the byte-format parsing around it was
-    // rewritten from scratch. Returns an empty string if nothing is found.
-    Q_INVOKABLE QString findDefaultDataFile() const;
+    qint64 lastFileSize() const { return m_lastFileSize; }
+    qint64 lastReadDurationMs() const { return m_lastReadDurationMs; }
+    int lastEntryCount() const { return m_lastEntryCount; }
+    QDateTime lastPeriodStart() const { return m_lastPeriodStart; }
+    QDateTime lastPeriodEnd() const { return m_lastPeriodEnd; }
+
+    bool cardPresent() const { return m_cardPresent; }
+    QString cardVolumeName() const { return m_sdVolumeName; }
+    QString cardFilePath() const { return m_cardFilePath; }
 
 public slots:
     void readFile(const QString &filePath, const QString &modelType);
@@ -57,11 +87,14 @@ signals:
     void finished();
     void logDataReady(const ProcessedLogBatch &data);
     void error(const QString &message);
+    void statisticsChanged();
+    void cardPresenceChanged();
 
 private slots:
-    void onExtracted(const QByteArray &headerSectorPayload, const QByteArray &blockStream,
-                     int unknownBlockCount);
+    void onExtracted(qint64 fileSizeBytes, const QByteArray &headerSectorPayload,
+                     const QByteArray &blockStream, int unknownBlockCount);
     void onWorkerError(const QString &message);
+    void checkCardPresence();
 
 private:
     std::unique_ptr<AbstractSerialProtocol> createProtocol(const QString &modelType) const;
@@ -70,6 +103,17 @@ private:
     SDReaderWorker *m_worker = nullptr;
     QString m_pendingModelType;
     QString m_sdVolumeName = QStringLiteral("FARMSIBSD");
+    QElapsedTimer m_readTimer;
+    QTimer *m_presenceTimer = nullptr;
+
+    bool m_cardPresent = false;
+    QString m_cardFilePath;
+
+    qint64 m_lastFileSize = 0;
+    qint64 m_lastReadDurationMs = 0;
+    int m_lastEntryCount = 0;
+    QDateTime m_lastPeriodStart;
+    QDateTime m_lastPeriodEnd;
 };
 
 #endif // SDMANAGER_H

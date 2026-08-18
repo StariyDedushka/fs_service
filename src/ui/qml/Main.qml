@@ -82,6 +82,12 @@ Window {
                     btnTextContent: qsTr("Мастер настройки")
                     onClicked: loadPage(5)
                 }
+
+                CustomTabButton {
+                    id: btnSdCard
+                    btnTextContent: qsTr("SD-карта")
+                    onClicked: loadPage(6)
+                }
             }
 
             // Плавно скользящий индикатор активной вкладки
@@ -129,6 +135,7 @@ Window {
                 id: setupWizardPage
                 onFinished: loadPage(0)
             }
+            SDCardPage { id: sdCardPage }
         }
     }
 
@@ -149,6 +156,8 @@ Window {
             case 4:
                 break
             case 5:
+                break
+            case 6:
                 break
         }
     }

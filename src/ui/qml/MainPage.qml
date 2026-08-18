@@ -30,6 +30,15 @@ Item {
         }
     }
 
+    // A successful SD import populates LogRepository exactly like a serial read does —
+    // the "Журналы и графики" tab should unlock the same way.
+    Connections {
+        target: SDManager
+        function onLogDataReady(data) {
+            dataReceived = true;
+        }
+    }
+
 
     Rectangle {
         id: contentRect
@@ -253,7 +262,6 @@ Item {
                 id: btnConnect
                 height: 60
                 width: 140
-                accentStyle: true
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 40

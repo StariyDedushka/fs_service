@@ -13,54 +13,39 @@ Button {
     property alias bottomRightRadius: back.bottomRightRadius
     property real soundVolume: 0.7
 
-    // Opt-in accent styling for a page's primary action button. Left false, the button
-    // keeps its original neutral white look unchanged (used by the setup wizard).
-    property bool accentStyle: false
-    property color normalColor: accentStyle ? AppTheme.accent : "#ffffff"
-    property color hoverColor: accentStyle ? AppTheme.accentDark : "#eeeeee"
-    property color pressedColor: accentStyle ? AppTheme.accentDark : "#bbbbbb"
-    property color normalBorderColor: accentStyle ? AppTheme.accent : "#bbbbbb"
-    property color hoverBorderColor: accentStyle ? AppTheme.accentDark : "#bbbbbb"
-    property color pressedBorderColor: accentStyle ? AppTheme.accentDark : "#999999"
-    property color textColor: accentStyle ? "#ffffff" : "black"
+    // App-wide unified look, matching SDCardPage.qml's read button: low-contrast grey
+    // at rest, accent blue and borderless when hovered or pressed. Previously an
+    // opt-in `accentStyle` toggle existed for "primary action" buttons to look
+    // permanently accent-colored; removed since every button now behaves the same way
+    // regardless of role, so a separate "primary" look no longer applies.
+    readonly property bool activeLook: enabled && (hoverHandler.hovered || root.down)
+    property color normalColor: AppTheme.surfaceAlt
+    property color activeColor: AppTheme.accent
+    property color normalBorderColor: AppTheme.border
+    property color normalTextColor: AppTheme.textSecondary
+    property color activeTextColor: "#ffffff"
 
     contentItem: Text {
         text: root.text
         font: root.font
-        color: root.enabled ? root.textColor : "#aaaaaa"
+        color: root.enabled ? (root.activeLook ? root.activeTextColor : root.normalTextColor) : "#aaaaaa"
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+
+        Behavior on color {
+            ColorAnimation { duration: AppTheme.animationFast }
+        }
     }
 
-    onClicked: {
-        onTouch()
-        clickSound.play()
-    }
+    onClicked: clickSound.play()
     height: 60; width: 140
+
+    scale: root.down ? 0.95 : (hoverHandler.hovered ? 0.97 : 1.0)
 
     HoverHandler {
         id: hoverHandler
         cursorShape: Qt.PointingHandCursor
-        onHoveredChanged: root.onTouch()
     }
-        function onTouch() {
-            if(hoverHandler.hovered && !root.down) {
-                back.color = root.hoverColor
-                back.border.color = root.hoverBorderColor
-                back.border.width = 2
-                root.scale = 0.97
-            } else if(root.down) {
-                back.color = root.pressedColor
-                back.border.color = root.pressedBorderColor
-                back.border.width = 1
-                root.scale = 0.95
-            } else {
-                back.color = root.normalColor
-                back.border.color = root.normalBorderColor
-                back.border.width = 1
-                root.scale = 1
-            }
-        }
 
     Behavior on scale {
         NumberAnimation {
@@ -78,11 +63,18 @@ Button {
     background: Rectangle {
         id: back
 
-        color: root.normalColor
+        color: root.activeLook ? root.activeColor : root.normalColor
         border.color: root.normalBorderColor
-        border.width: 1
+        border.width: root.activeLook ? 0 : 1
 
         radius: AppTheme.radiusControl
+
+        Behavior on color {
+            ColorAnimation { duration: AppTheme.animationFast }
+        }
+        Behavior on border.width {
+            NumberAnimation { duration: AppTheme.animationFast }
+        }
     }
 
 }

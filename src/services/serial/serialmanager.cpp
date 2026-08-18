@@ -428,7 +428,25 @@ void SerialManager::readMeasureInterval()
     m_measureInterval = 1;
     if (!response.isEmpty()) {
         int interval = static_cast<uint8_t>(response[0]);
-        m_measureInterval = interval;
+        // Emit the device's real (possibly 0/unconfigured) value untouched — this is
+        // display data, and hiding a genuine misconfiguration would just make it
+        // invisible to the user instead of something they can notice and fix on the
+        // device. But m_measureInterval is also what readLogs()/parseLogs() multiplies
+        // per log point to compute each point's timestamp — a stored 0 there would make
+        // every log point's timestamp identical (confirmed against a real si3k device:
+        // 160 raw points, all with the exact same timestamp), which then makes the
+        // chart's time-range slider have no effect at all (its cut math divides by a
+        // start/end span of zero). 0 minutes between measurements isn't physically
+        // meaningful under any reading, so only the internal parsing value falls back
+        // to the existing safe default here — nothing about how the byte is decoded or
+        // what's shown to the user changes.
+        if (interval > 0) {
+            m_measureInterval = interval;
+        } else {
+            Logger::logWarning("Device reported a measure interval of 0 minutes — keeping the "
+                               "internal 1-minute fallback for log timestamps; the device's own "
+                               "(likely unconfigured) value is still reported as read");
+        }
         emit intervalReadFinished(interval);
     }
 }

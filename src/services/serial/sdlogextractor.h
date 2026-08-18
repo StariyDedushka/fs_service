@@ -4,19 +4,20 @@
 
 #include <QByteArray>
 
-// Container-format extraction result: raw bytes ready to feed into
-// AbstractSerialProtocol::parseLogs(), assembled the way that function already expects
-// a serial response to look (a header region whose byte offset 21 holds a Days/Minutes
-// bitfield, followed by a stream of 6-byte DataPoint/ServicePoint blocks). Neither field
-// here is interpreted — SdLogExtractor only strips SD-specific container framing, it
-// does not decode device log data. See docs/claude/sd-card.md.
+// Container-format extraction result. Neither field here is interpreted —
+// SdLogExtractor only strips SD-specific container framing, it does not decode device
+// log data. See docs/claude/sd-card.md.
 struct SdExtractionResult
 {
     // Raw payload of the first "01 AA BB CC" header sector encountered (everything
     // after the 4-byte marker, up to the sector boundary), verbatim. Empty if none was
-    // found. Whether this genuinely carries the Days/Minutes header parseLogs() expects
-    // at its own offset 21 is an INFERENCE, not confirmed against a real file — see
-    // sd-card.md before relying on the resulting timestamps.
+    // found. Its actual purpose is unknown — the reference C# tool never reads it
+    // either, just skips it. Originally assumed to carry the Days/Minutes header
+    // AbstractSerialProtocol::parseLogs() reads at its own fixed offset; that assumption
+    // was WRONG (confirmed once the reference's ServicePoint/DataPoint classes were
+    // available — SD timing is anchored per-ServicePoint-block instead, see
+    // SdTimestampResolver) and is no longer used anywhere in the pipeline. Kept captured
+    // here only in case it's useful for future diagnostics.
     QByteArray headerSectorPayload;
 
     // Concatenated 6-byte DataPoint/ServicePoint blocks, in file order, with all

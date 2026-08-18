@@ -186,7 +186,6 @@ Item {
                 id: openSettingsBtn
                 text: qsTr("Сгенерировать")
                 width: 200
-                accentStyle: true
                 onClicked: {
                     settingsPopup.open()
                 }
@@ -415,7 +414,6 @@ Item {
         BouncyButton {
             id: generateReportBtn
             text: qsTr("Сгенерировать")
-            accentStyle: true
             anchors.bottom: parent.bottom
             anchors.right: parent.right
             anchors.margins: 15

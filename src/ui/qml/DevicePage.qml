@@ -382,7 +382,6 @@ Item {
                                 id: sendChanges
                                 width: 140
                                 height: 60
-                                accentStyle: true
                                 text: qsTr("Записать настройки")
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 onClicked: {

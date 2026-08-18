@@ -1,9 +1,101 @@
 # SD card log reading (102/212)
 
-Status: implemented and self-verified against a hand-constructed synthetic file (see
-"Verification" below). **Not yet verified against a real SD dump** — the one thing that
-needs that is flagged explicitly below, and nothing else in this feature should need
-re-architecting once it is.
+Status: backend implemented; a real read against actual hardware confirmed the
+timestamp fix works and surfaced (then fixed) a second real issue — see "Root cause:
+old sessions, not corruption" below. First feature area in this refactor actually
+exercised against genuine device/SD output rather than only synthetic tests.
+
+## Root cause: old sessions, not corruption (fixed)
+
+User report against a real file: extraction produced a batch spanning "more than a
+month" when the actual logged period was a couple of days, with ~99% of points looking
+bogus. Diagnostic logging (ServicePoint anchor dates + backward-jump count) resolved
+this immediately once run against the real file:
+
+```
+26 ServicePoint anchor(s), 9 distinct calendar dates: 01.05, 04.05, 05.05, 06.05, 07.05,
+08.05, 18.05, 16.08, 17.08 (all 2026) — most sessions a few minutes long, clustered in a
+15:30–16:50 afternoon window; one longer session on 18.05; the device's own live clock
+read "Tue Aug 18 2026" during the same run.
+```
+
+This ruled out the "byte-misalignment cascade" hypothesis (garbage from misaligned
+reads would produce essentially random day/minute values, not 9 clean, plausible,
+tightly-clustered 2026 dates) and confirmed the other one: **the SD card was carrying
+several old test/calibration sessions from May 2026 alongside the real, current session
+on Aug 16–17** — all of it real, correctly-decoded data, just mostly not what the user
+wanted to see by default. The "backward jumps" in file order (5 of 25 transitions) are
+consistent with this: if short sessions are written into fixed, reused slots, byte
+position simply doesn't track recording date.
+
+Two fixes landed together, both in `SDManager::onExtracted()`:
+
+1. **Sort the batch by timestamp.** File order isn't chronological order for SD data
+   (confirmed above) — `LogRepository`/the chart assume chronological order, since a
+   single continuous serial read always produces that naturally. Without this, the chart
+   would zigzag between May and August, and the previous first()/last()-based period
+   bounds could be silently wrong (this run's shown period, "07.05.2026 15:32 to
+   16.08.2026 15:53", was missing the 01.05.2026 data entirely — the true minimum —
+   purely by coincidence of file order).
+2. **Hard-discard everything before the most recent contiguous session** (revised —
+   an earlier pass only defaulted the chart's view to it via `recommendedTimeRange()`
+   while keeping older sessions reachable through the slider; the user explicitly asked
+   for the card to be treated as holding *only* the latest measurement period, so older
+   points are now dropped from the batch outright, before `LogRepository` ever sees
+   them). After sorting, the boundary is found by scanning backward from the newest
+   point for the first gap over 6 hours (comfortably larger than any real measurement
+   interval, comfortably smaller than the multi-day gaps between sessions here);
+   everything before that point is discarded and only logged (`SD: discarding N
+   point(s)...`), not exposed anywhere in the UI.
+
+The diagnostic logging (per-day anchor counts, backward-jump count, full anchor
+sequence) was left in place rather than stripped out — low cost, and this is exactly the
+kind of thing that's fast to explain from a log line and slow to re-derive from scratch
+if a similar-looking report comes in again against a different file.
+
+**Still open**: the "byte-misalignment cascade" mechanism itself (`sdlogextractor.h`'s
+doc comment, point 1) is real and unfixed — it just didn't happen to be the cause this
+time. If a future report shows genuinely implausible dates/values (not just "too much of
+it"), that's the next place to look.
+
+## QML page
+
+`src/ui/qml/SDCardPage.qml`, added as the last tab in `Main.qml` ("SD-карта", index 6).
+No file picker — the read button reads whatever `SDManager.cardFilePath` currently holds
+(see "Card presence" below). **Deliberately independent of any connected device** — an
+earlier pass used `DeviceStatus.modelDevice` for the model type, which the user
+explicitly asked to remove (the card can be present with no device around at all); a
+`CustomComboBox` model selector (`"102"`/`"212"`) on the page supplies it instead.
+Statistics (file size, read duration, entry count, covered time period — now describing
+just the retained latest session) are exposed as `SDManager` `Q_PROPERTY`s
+(`lastFileSize`/`lastReadDurationMs`/`lastEntryCount`/`lastPeriodStart`/
+`lastPeriodEnd`), updated atomically via `statisticsChanged()` right before
+`logDataReady()` fires each successful read.
+`MainPage.qml`'s "Журналы и графики" tab gate (`dataReceived`) also listens for
+`SDManager::logDataReady`, not just the serial path's `logsReadFinished` — otherwise a
+successful SD import would populate `LogRepository` with no way to see the result.
+
+## Card presence (independent of device connection)
+
+`SDManager` polls `QStorageInfo::mountedVolumes()` every 2 seconds (`m_presenceTimer`,
+started in the constructor, plus one immediate check so the initial state doesn't wait
+for the first tick) looking for a volume named `FARMSIBSD` — completely independent of
+`SerialManager`/`DeviceStatus`/any device connection, matching the user's explicit
+requirement that the card can be present with no device even in the room. Exposes:
+- `cardPresent` (`bool`) — true as soon as a `FARMSIBSD`-named volume is mounted.
+- `cardVolumeName` (`QString`, `CONSTANT`) — always `"FARMSIBSD"`; exists so the QML page
+  can display the expected/matched name without hardcoding the string itself.
+- `cardFilePath` (`QString`) — the discovered `TH_Data.bin`-matching file's path, empty
+  if the volume isn't mounted or no matching file was found on it; the read button gates
+  on this being non-empty, not just on `cardPresent`.
+
+All three replace the old one-shot `Q_INVOKABLE findDefaultDataFile()`, which only ever
+scanned when the button was clicked — this needed to become reactive so the button (and
+the "card detected" status line on the page) light up as soon as the card shows up,
+without requiring a click first. `QStorageInfo::mountedVolumes()` plus a small
+`QDir::entryList()` are cheap local OS calls; polling them every 2 seconds directly on
+the main thread (not the worker thread `SDReaderWorker` uses for the actual file read)
+was judged fine — nowhere near the cost of the file read itself.
 
 ## What this is
 
@@ -51,34 +143,63 @@ all. Cross-checking the reference C#'s classification —
 `(b>>4)==1` → DataPoint, `(b>>4)==2||3` → ServicePoint — against
 `Protocol102::parseLogs()`/`Protocol212::parseLogs()`'s existing flag-based block loop
 (`flags=data[i]>>4; skip if flag2||flag3; process if flag1`) showed they're **already
-exactly equivalent**. `parseLogs()` already does this exact classification internally on
-a stream of 6-byte blocks — so `SdLogExtractor` only strips SD-specific *container*
-framing (the 512-byte lead-in, `02`/`03 A5` special blocks, sector markers, trailing
-zero padding) and hands the resulting clean DataPoint/ServicePoint block stream straight
-to the same, completely unmodified `parseLogs()` the serial path already uses. This is
-also why `dataPointCounter`/`lastServicePoint`/`SetDateTime` from the C# reference
-(which the provided source calls but whose class body wasn't given) were not ported —
-they were only inputs to a per-point timestamp method that has no equivalent effect here,
-since `parseLogs()` derives all its output timestamps its own way.
+exactly equivalent**, and further checking `Protocol102::parseLogs()`'s bit-level
+temperature/humidity extraction against `FilePoint.cs`'s `DataPoint` constructor
+confirmed those are bit-identical too (traced the `TExternal` field through both: C#'s
+`data[1] | ((data[0]&0b111)<<8)` and Qt's MSB-first-bitstream `selectBits(data, 5, 11)`
+land on exactly the same 11 bits). So `SdLogExtractor` only strips SD-specific
+*container* framing and hands the resulting clean block stream to the unmodified
+`parseLogs()` for value decoding — see "Timestamp fix" below for why *timing* is
+different.
 
-## The one open question: where does `parseLogs()`'s header come from?
+## Timestamp fix: SD data doesn't use parseLogs()'s timing model at all
 
-`parseLogs()` reads a 16-bit `DaysAfter2015` + 11-bit `Minutes` bitfield at a fixed byte
-offset (21) from the very start of whatever buffer it's given, to establish the batch's
-base timestamp. For the serial path this works because the device's raw log response
-already begins with this header inline. The C# reference has **no equivalent step** —
-its own timestamp derivation is entirely different (ServicePoint-anchored, via a
-`SetDateTime` method never shown), so it never needed to locate or interpret one.
+**The bug**: SD-imported logs all landed on 2015-01-01 — the earliest date the
+day-counter can represent.
 
-`SDManager::onExtracted()` currently **infers** that the `01 AA BB CC` header sector's
-payload — which the C# reference skips over without ever inspecting — carries this same
-Days/Minutes header, and prepends it to the block stream before calling `parseLogs()`.
-This is a reasoned guess (same firmware, same underlying concept of "when did this
-batch's clock start"), not a confirmed fact. If wrong, the practical failure mode is
-bounded: log point *values* (temperature/humidity) still decode correctly since those
-don't depend on this header at all — only the *timestamps* would be off, in an easily
-spottable way (e.g. all landing on the same wrong date). **This is the one thing that
-genuinely needs a real SD dump file to validate** — see "Not yet done" below.
+**Root cause**: the original implementation assumed `parseLogs()`'s own timing (a
+16-bit `DaysAfter2015` + 11-bit `Minutes` header read once at byte offset 21, then +60
+seconds per subsequent DataPoint) would work for SD data too, and fed it a buffer with
+the `01 AA BB CC` header sector's payload prepended, guessing that sector carried this
+same header. That guess was wrong, confirmed once the full reference source
+(`FilePoint.cs`, initially missing — only `Form1.cs` had been provided) became
+available: SD data uses a **completely different timing scheme**. There is no single
+header. Instead, `ServicePoint` blocks are scattered throughout the file, each one
+carrying its own `DaysSince2015` + `MinuteInDay` timestamp
+(`ServicePoint`'s constructor: `MinuteInDay = data[5] | ((data[4]&0b111)<<8);
+DaySince2015 = (data[4]>>3) | (data[3]<<5) | ((data[2]&0b111)<<11);`), and every
+`DataPoint` is timed as *(nearest preceding ServicePoint's time) + (its 0-based position
+since that ServicePoint) minutes* — resetting at each new ServicePoint
+(`DataPoint.SetDateTime(ServicePoint sp, int n) { Time = sp.Time.AddMinutes(n); }`,
+`dataPointCounter` reset to 0 on every ServicePoint in `Form1.cs`'s main loop). The old
+"prepend the header sector" buffer just meant `parseLogs()`'s offset-21 read landed on
+ordinary block content, decoded a `DaysAfter2015` of 0, and `baseDate.addDays(0)` is
+exactly 2015-01-01 — which is exactly the observed symptom.
+
+**The fix**: `SdTimestampResolver` (`src/services/serial/sdtimestampresolver.{h,cpp}`)
+is a small, separately-testable class that walks the same clean block stream
+`SdLogExtractor` produces and computes the correct ServicePoint-anchored timestamp for
+every DataPoint, ported directly from `FilePoint.cs`'s bit layout. `SDManager::
+onExtracted()` still calls the unmodified `parseLogs()` for value decoding (confirmed
+correct above) but now **overwrites** its timestamps with `SdTimestampResolver`'s
+output, matched up by position — both walk the same buffer with the same DataPoint
+classification rule, so `resolved[k]` corresponds to `parseLogs()`'s `batch[k]`.
+DataPoints that appear before any ServicePoint in the file (no anchor exists yet) are
+**dropped from the batch** rather than given a fabricated timestamp — this can only
+happen for whatever's at the very start of a file, before any ServicePoint has ever
+been logged, since every subsequent DataPoint has some preceding anchor by construction.
+The header-sector-payload capture in `SdLogExtractor` was left in place (harmless,
+possibly useful for future diagnostics) but is no longer used for timing anywhere —
+its actual purpose remains unknown, matching the reference tool's own treatment of it
+(skipped, never interpreted).
+
+Verified with a synthetic block stream covering: a DataPoint before any ServicePoint
+(→ correctly marked invalid and dropped), a ServicePoint with a hand-computed day/minute
+encoding followed by three DataPoints (→ anchor + 0/1/2 minutes, exact match), and a
+second ServicePoint with a different encoding and nibble value (3 instead of 2, to
+confirm both ServicePoint nibbles decode identically) followed by two more DataPoints
+(→ confirms the per-ServicePoint counter reset). All six expected entries matched
+exactly.
 
 ## Architecture
 
@@ -87,11 +208,14 @@ SDManager (main thread, QML singleton)
     │  readFile(path, modelType)
     ▼
 SDReaderWorker (own QThread) ── QFile::readAll() ── SdLogExtractor::extract()
-    │  extracted(header, blockStream, unknownCount)   [queued back to main thread]
+    │  extracted(fileSize, header, blockStream, unknownCount)  [queued to main thread]
     ▼
 SDManager::onExtracted()
-    │  constructs a throwaway Protocol102/Protocol212, calls its (unmodified)
-    │  parseLogs(header + blockStream, interval)
+    │  parseLogs(blockStream, interval) on a throwaway Protocol102/Protocol212
+    │  → correct values, wrong (parseLogs-native) timestamps
+    │  SdTimestampResolver::resolve(blockStream)
+    │  → correct ServicePoint-anchored timestamps, same order as parseLogs()'s output
+    │  zip the two together by position, dropping points with no ServicePoint anchor
     ▼
 logDataReady(ProcessedLogBatch)  ──  wired in ApplicationContext exactly like
                                      SerialManager::logDataReady already is
@@ -131,10 +255,6 @@ Design decisions, and why:
   reusable piece — SD volume/file discovery via `QStorageInfo::mountedVolumes()` — was
   carried forward into `SDManager::findDefaultDataFile()`, since that's pure filesystem
   lookup with no device-data interpretation in it at all.
-- **No UI was built.** The task as given was backend-only; `SDManager::readFile(path,
-  model)` is ready for a future file-picker/import flow to call, but no QML page/button
-  exists yet.
-
 ## Verification
 
 No real SD dump file exists in this environment, so **end-to-end testing against
@@ -157,12 +277,23 @@ it. All of it matched hand-traced expected output exactly:
 - Extraction stopped cleanly at the zero run; the trailing bytes placed after it never
   leaked into the output.
 
+A second standalone harness verified `SdTimestampResolver` separately: a synthetic
+block stream with a DataPoint before any ServicePoint (correctly dropped), a
+ServicePoint with a hand-computed `DaysSince2015`/`MinuteInDay` encoding followed by
+three DataPoints (correctly anchored at +0/+1/+2 minutes), and a second ServicePoint
+(nibble 3 this time, to confirm both ServicePoint nibbles decode identically) followed
+by two more DataPoints (confirms the per-ServicePoint counter reset). All six expected
+entries matched exactly, including the computed epoch-seconds values.
+
 ## Not yet done
 
-- **Validate against a real SD dump file** — specifically, confirm or correct the header
-  sector inference above. This is the one item that could require a real code change
-  (in `SDManager::onExtracted()` only) rather than just confirmation.
-- No QML/UI file-picker or import flow — out of scope for this pass, `SDManager` is
-  ready for one to be built against.
-- No automated test suite entry — this project doesn't have one yet; the verification
-  above was a one-off harness, not committed anywhere.
+- **Validate against a real SD dump file.** Everything above is verified by tracing the
+  reference source and by synthetic tests, not against genuine hardware output — that's
+  the one gap only a real file can close. Confidence is much higher now than before the
+  timestamp fix (the fix came from getting the *actual* algorithm, not a guess), but
+  "verified against real data" still isn't a claim that can honestly be made yet.
+- No QML file-picker or model-selector — `SDCardPage.qml` auto-discovers the SD volume
+  and uses whatever `DeviceStatus.modelDevice` currently is; a real file-picker/model
+  selector for offline imports (no device connected) is future work.
+- No automated test suite entry — this project doesn't have one yet; both verification
+  harnesses above were one-off, not committed anywhere.

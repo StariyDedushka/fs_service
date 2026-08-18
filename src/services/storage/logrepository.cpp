@@ -199,6 +199,26 @@ void LogRepository::setLogData(const QVector<Data::LogPoint>& data,
     }
 
     m_logs = m_processor->decompressLogs(data, m_measureInterval);
+
+    if (m_logs.isEmpty()) {
+        Logger::logWarning("LogRepository::setLogData: decompressLogs() returned zero points "
+                           "from a non-empty input — bailing out before touching m_logStartTime/"
+                           "m_logEndTime (calling .first()/.last() on empty data is undefined)");
+        return;
+    }
+
+    // Low-noise safety net (fires only in the broken case, silent otherwise) — kept
+    // permanently rather than removed after diagnosing the si3k slider bug (a device
+    // reporting a 0-minute measure interval, now defended against in
+    // SerialManager::readMeasureInterval()), since a degenerate start==end span breaks
+    // the chart's range slider for any source, not just that one specific cause.
+    if (m_logs.first().timestamp == m_logs.last().timestamp) {
+        Logger::logWarning(QString("LogRepository::setLogData: all %1 decompressed point(s) share "
+                                   "the exact same timestamp — the chart's time-range slider will "
+                                   "have no visible effect on this data")
+                                .arg(m_logs.size()));
+    }
+
     setLogTimePeriod(m_logs.first().timestamp, m_logs.last().timestamp);
     m_processor->scoreRecords(m_logs, tempInLower, tempInUpper, humidInLower, humidInUpper);
     m_processor->scoreInspectionPoints(m_logs, m_inspectionDates);
