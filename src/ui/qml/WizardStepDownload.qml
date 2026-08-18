@@ -46,7 +46,7 @@ Item {
                 enabled: !root.reading
                 onClicked: {
                     SerialDispatcher.downloadData()
-                    SerialDispatcher.readViolationCounters()
+                    Si3kTableGateway.readViolationCounters()
                 }
             }
 

@@ -22,7 +22,7 @@ add_library(reports STATIC
     exportersignalproxy.h
     iexportdataprovider.h
     exportmanager.h exportmanager.cpp
-    storageexportadapter.h storageexportadapter.cpp
+    exportdataaggregator.h exportdataaggregator.cpp
 )
 
 # === Путь к собранной статической библиотеке QXlsx ===

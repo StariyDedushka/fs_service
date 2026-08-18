@@ -1,5 +1,9 @@
 add_library(serial STATIC
     abstractserialprotocol.h
+    devicestatus.cpp
+    devicestatus.h
+    serialconnectionmanager.cpp
+    serialconnectionmanager.h
     serialprotocoldispatcher.cpp
     serialprotocoldispatcher.h
     protocol102.cpp
@@ -10,8 +14,12 @@ add_library(serial STATIC
     protocol212.h
     serialmanager.cpp
     serialmanager.h
+    serialtransport.cpp
+    serialtransport.h
     si3ktablehandler.cpp
     si3ktablehandler.h
+    si3ktablegateway.cpp
+    si3ktablegateway.h
 )
 
 

@@ -10,7 +10,7 @@ Item {
     id: root
     property bool dataReceived: false
     property bool connected: false
-    property string device: DeviceInfo.modelDevice
+    property string device: DeviceStatus.modelDevice
 
     Connections {
         target: SerialDispatcher
@@ -97,7 +97,7 @@ Item {
                             // built-in `state` property by mistake — the indicator always
                             // rendered blank. Fixed to a real reactive property binding.
                             text: {
-                                var st = DeviceInfo.deviceState
+                                var st = DeviceStatus.deviceState
                                 if(st === DeviceState.WaitingForCalibration)
                                     return qsTr("Ожидание/настройка")
                                 else if(st === DeviceState.Measurement)
@@ -129,7 +129,7 @@ Item {
                 width: 550
                 height: 400
                 enabled: {
-                    if(DeviceInfo.modelDevice === "102" || DeviceInfo.modelDevice === "212")
+                    if(DeviceStatus.modelDevice === "102" || DeviceStatus.modelDevice === "212")
                         return true
                     return false
                 }
@@ -168,7 +168,7 @@ Item {
                 visible: enabled
                 text: qsTr("Прочитать")
                 onClicked: {
-                    SerialDispatcher.preloadTableData()
+                    Si3kTableGateway.preloadTableData()
                 }
             Rectangle {
                 id: tableBtnDivider
@@ -190,7 +190,7 @@ Item {
                 visible: enabled
                 text: qsTr("Записать")
                 onClicked: {
-                    SerialDispatcher.writeDataToTable()
+                    Si3kTableGateway.writeDataToTable(tableIntervals.data())
                 }
             }
 
@@ -206,7 +206,7 @@ Item {
                 width: tableRight.width / 2; height: 40
                 text: qsTr("Прочитать")
                 onClicked: {
-                    SerialDispatcher.readViolationCounters()
+                    Si3kTableGateway.readViolationCounters()
                 }
 
             }
@@ -283,7 +283,7 @@ Item {
                         break
                     case 2: 	// Ready to download
                         SerialDispatcher.downloadData()
-                        SerialDispatcher.readViolationCounters()
+                        Si3kTableGateway.readViolationCounters()
                         break
                     case 4:		// Downloaded
                         SerialDispatcher.closeActivePort()
@@ -381,19 +381,28 @@ Item {
                 volume: 0.8
                 }
 
+                // Progress steps mirror SerialManager::updateAllData()'s read order.
+                // Split across three Connections blocks matching who actually owns each
+                // signal now: DeviceStatus for device-parameter reads, LogRepository for
+                // inspections, SerialDispatcher for the overall operation's start/end.
+                Connections {
+                    target: DeviceStatus
+                    function onTimezoneShiftChanged()    { loadingPopup.counter = 1; console.log("timezone read succesful") }
+                    function onDateTimeChanged()         { loadingPopup.counter = 2; console.log("date time read succesful") }
+                    function onMeasureIntervalChanged()  { loadingPopup.counter = 3; console.log("interval read succesful") }
+                    function onStartDelayChanged()       { loadingPopup.counter = 4; console.log("start delay read succesful") }
+                    function onAllControlRangesRead()    { loadingPopup.counter = 5; console.log("control range read succesful") }
+                    function onSnChanged()               { loadingPopup.counter = 6; console.log("sn read succesful") }
+                    function onFwVersionChanged()        { loadingPopup.counter = 7; console.log("fwversion read succesful") }
+                }
+                Connections {
+                    target: LogRepository
+                    function onInspectionDatesChanged()  { loadingPopup.counter = 8; console.log("Inspections read succesful") }
+                }
                 Connections {
                     target: SerialDispatcher
-                    // handlers are listed in chronological order, descending
-                    function onTimezoneReadFinished()       { loadingPopup.counter = 1; console.log("timezone read succesful") }
-                    function onDateTimeReadFinished()		{ loadingPopup.counter = 2; console.log("date time read succesful") }
-                    function onIntervalReadFinished()		{ loadingPopup.counter = 3; console.log("interval read succesful") }
-                    function onStartDelayReadFinished()		{ loadingPopup.counter = 4; console.log("start delay read succesful") }
-                    function onAllControlRangesReadFinished() { loadingPopup.counter = 5; console.log("control range read succesful") }
-                    function onSerialNumberReadFinished()   { loadingPopup.counter = 6; console.log("sn read succesful") }
-                    function onFirmwareVersionReadFinished(){ loadingPopup.counter = 7; console.log("fwversion read succesful") }
-                    function onInspectionDatesReadFinished(){ loadingPopup.counter = 8; console.log("Inspections read succesful") }
-                    function onLogsReadFinished()           { loadingPopup.counter = 9; console.log("logs read succesful") }
-                    function onFailedToConnect()            { loadingPopup.close();   console.log("closing popup, failed to connect") }
+                    function onLogsReadFinished()        { loadingPopup.counter = 9; console.log("logs read succesful") }
+                    function onFailedToConnect()         { loadingPopup.close();   console.log("closing popup, failed to connect") }
                 }
 
                 onCounterChanged: {

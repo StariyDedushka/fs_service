@@ -1,0 +1,145 @@
+// logrepository.h
+#ifndef LOGREPOSITORY_H
+#define LOGREPOSITORY_H
+
+#include <QObject>
+#include <QtQml/qqmlregistration.h>
+#include <memory>
+#include "data_structures.h"
+#include "logprocessor.h"
+
+// Owns the device's log dataset: the raw log, the chart's time-range filter window and
+// the resulting filtered view, inspection markers, and the statistics/violation-time
+// getters that are just views over this same data (previously scattered across
+// UnifiedInfoStorage's "logs", "statistics" and "violation time" Q_PROPERTY groups —
+// all genuinely about the one log dataset, not device identity/state, so kept together
+// here rather than split further).
+//
+// Lives on the main thread; populated only via SerialManager's signals (queued
+// automatically since sender lives on the worker thread), never written to directly
+// from the worker thread — see architecture-before.md's "Threading — the central
+// hazard" for why that mattered.
+class LogRepository : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    Q_PROPERTY(QVector<Data::LogPoint> logData READ getLogData NOTIFY logsDataChanged)
+    Q_PROPERTY(QVector<Data::LogPoint> filteredLogData READ getFilteredLogData NOTIFY logsDataChanged)
+
+    Q_PROPERTY(QString logStartTime READ getLogStartTimeString NOTIFY logsStartTimeChanged)
+    Q_PROPERTY(QString logEndTime READ getLogEndTimeString NOTIFY logsEndTimeChanged)
+    Q_PROPERTY(QString logDuration READ getLogDurationString NOTIFY logsTimePeriodChanged)
+    Q_PROPERTY(QString logCutStartTime READ getLogCutStartTimeString NOTIFY logsStartTimeChanged)
+    Q_PROPERTY(QString logCutEndTime READ getLogCutEndTimeString NOTIFY logsEndTimeChanged)
+
+    Q_PROPERTY(float minTemperature READ getMinTemperature NOTIFY logsDataChanged)
+    Q_PROPERTY(float maxTemperature READ getMaxTemperature NOTIFY logsDataChanged)
+    Q_PROPERTY(float averageTemperature READ getAverageTemperature NOTIFY logsDataChanged)
+    Q_PROPERTY(float medianTemperature READ getMedianTemperature NOTIFY logsDataChanged)
+
+    Q_PROPERTY(QString lastInspectionDate READ getLastInspectionDateString NOTIFY inspectionDatesChanged)
+
+    Q_PROPERTY(QString violationTime READ getViolationTimeString NOTIFY logsDataChanged)
+    Q_PROPERTY(QString overcoolingTime READ getOvercoolingTimeString NOTIFY logsDataChanged)
+    Q_PROPERTY(QString overheatingTime READ getOverheatingTimeString NOTIFY logsDataChanged)
+    Q_PROPERTY(QString normTime READ getNormTimeString NOTIFY logsDataChanged)
+    Q_PROPERTY(QString underHumidTime READ getUnderHumidTimeString NOTIFY logsDataChanged)
+    Q_PROPERTY(QString overHumidTime READ getOverHumidTimeString NOTIFY logsDataChanged)
+
+public:
+    explicit LogRepository(QObject *parent = nullptr);
+
+    void setLogProcessor(std::unique_ptr<LogProcessor> processor);
+    LogProcessor* logProcessor() const { return m_processor.get(); }
+
+    QVector<Data::LogPoint> getLogData() const { return m_logs; }
+    QVector<Data::LogPoint> getFilteredLogData() const { return m_logsCut; }
+    QVector<Data::Inspection> getInspectionDateTimes() const { return m_inspectionDates; }
+
+    Q_INVOKABLE long getLogsStartTime() const { return m_logStartTime; }
+    Q_INVOKABLE long getLogsEndTime() const { return m_logEndTime; }
+
+    QString getLogStartTimeString() const;
+    QString getLogEndTimeString() const;
+    QString getLogDurationString() const;
+    QString getLogCutStartTimeString() const;
+    QString getLogCutEndTimeString() const;
+    // Most recent recorded inspection, or an empty string if none have been read yet.
+    // The device protocol has no "write an arbitrary inspection date" capability — see
+    // SerialManager::writeInspectionDate()'s doc comment — so this is read-only; the
+    // write side is SerialProtocolDispatcher::writeInspectionDate(), which records an
+    // inspection at the device's own current time.
+    QString getLastInspectionDateString() const;
+
+    float getMinTemperature() const;
+    float getMaxTemperature() const;
+    float getAverageTemperature() const;
+    float getMedianTemperature() const;
+    float getMinHumidity() const;
+    float getMaxHumidity() const;
+    float getAverageHumidity() const;
+    float getAverageWeightedHumidity() const;
+
+    QString getViolationTimeString() const;
+    QString getOvercoolingTimeString() const;
+    QString getOverheatingTimeString() const;
+    QString getNormTimeString() const;
+    QString getUnderHumidTimeString() const;
+    QString getOverHumidTimeString() const;
+
+public slots:
+    // Wired to SerialManager::logDataReady via a small connecting lambda in
+    // ApplicationContext that supplies the current control-range values (scoring needs
+    // them, and LogRepository intentionally has no dependency on whoever owns control
+    // ranges — see refactoring-plan.md).
+    void setLogData(const QVector<Data::LogPoint>& data,
+                     int tempInLower, int tempInUpper,
+                     int humidInLower, int humidInUpper);
+    // Wired to SerialManager::inspectionDatesReadFinished. Replaces the previous batch
+    // instead of appending to it — the old UnifiedInfoStorage::addInspectionDateTime
+    // grew unboundedly across repeated reads within one session (confirmed in
+    // unified-storage-analysis.md cluster 7); a fresh read now means a fresh list,
+    // matching how every other re-read in this app already behaves.
+    void setInspectionDates(const QVector<Data::Inspection>& inspections);
+    // Kept in sync with SerialProtocolDispatcher's own copy via the same
+    // SerialManager::intervalReadFinished(int) signal both listen to — needed here for
+    // the violation/norm-time calculations below, not worth a cross-object dependency
+    // for one integer.
+    void setMeasureInterval(int minutes) { m_measureInterval = minutes; }
+
+    Q_INVOKABLE void setLogDataRange(double from, double to);
+
+signals:
+    void logsDataChanged(const QVector<Data::LogPoint>& filteredLogs);
+    void logsTimePeriodChanged();
+    void logsStartTimeChanged(const QString& start);
+    void logsEndTimeChanged(const QString& end);
+    void inspectionDatesChanged();
+
+private:
+    void setLogTimePeriod(long start, long end);
+    void updateFilteredLogs();
+    void cutLogData(QVector<Data::LogPoint>& data) const;
+    void decimateLogToSize(QVector<Data::LogPoint>& data) const;
+
+    QString getDaysSuffix(int days) const;
+    QString getHoursSuffix(int hours) const;
+    QString getMinutesSuffix(int minutes) const;
+    QString formatDuration(long minutes) const;
+
+    std::unique_ptr<LogProcessor> m_processor;
+
+    QVector<Data::LogPoint> m_logs;
+    QVector<Data::LogPoint> m_logsCut;
+    QVector<Data::Inspection> m_inspectionDates;
+
+    long m_logStartTime = 0;
+    long m_logEndTime = 0;
+    double m_logDataStart = 0;
+    double m_logDataEnd = 1;
+    int m_measureInterval = 1;
+};
+
+#endif // LOGREPOSITORY_H

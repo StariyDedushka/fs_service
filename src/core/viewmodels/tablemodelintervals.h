@@ -7,7 +7,6 @@
 #include <QHash>
 #include "data_structures.h"
 #include "presets.h"
-#include "unifiedinfostorage.h"
 #include "logging.h"
 
 class TableModelIntervals : public QAbstractTableModel
@@ -26,10 +25,15 @@ public:
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelIntervals(UnifiedInfoStorage *storage = nullptr, QObject *parent = nullptr);
+    explicit TableModelIntervals(QObject *parent = nullptr);
 
     TableIntervals::RowVisualData createHeader() const;
     int currentPreset() const { return m_currentPreset; }
+    // Full current table data — TableModelIntervals is the canonical owner of this data
+    // (it always was; UnifiedInfoStorage previously kept a redundant mirror copy that
+    // was never actually the source of truth). Needed by callers that must hand the
+    // whole preset to the device (SerialProtocolDispatcher::writeDataToTable()).
+    Q_INVOKABLE QVector<TableIntervals::RangeTableEntry> data() const { return m_data; }
     bool setData(const QModelIndex &index, const QVariant &value, int role = Qt::EditRole) override;
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -59,7 +63,6 @@ private:
 
     QVector<TableIntervals::RowVisualData> m_visualData;
     QVector<TableIntervals::RangeTableEntry> m_data;
-    UnifiedInfoStorage *m_storage = nullptr;
     int m_currentPreset = 0;
     const QVector<QVector<TableIntervals::RangeTableEntry>> m_presets = TablePresets::m_allPresets;
 };

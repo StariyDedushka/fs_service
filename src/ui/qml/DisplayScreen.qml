@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 import fs_service.Storage
+import fs_service.Services
 import fs_service.Sensors
 
 Item {
     id: root
+
+    // Always true in the current hardware lineup — was a dead, never-toggled
+    // UnifiedInfoStorage property; kept as a local constant rather than
+    // reintroducing a C++ property with no writer.
+    readonly property bool isInnerSensor: true
+
     Rectangle {
         id: background
         color: "#97bf86"
@@ -27,7 +34,7 @@ Item {
 
             LcdLabel {
                 id: temperatureDisplay
-                text: formatNumber(Math.floor(DeviceInfo.getMeasurement(Sensors.TemperatureIn)))
+                text: formatNumber(Math.floor(DeviceStatus.getMeasurement(Sensors.TemperatureIn)))
                 fontSize: 160
                 backlightColor: background.color
             }
@@ -51,7 +58,7 @@ Item {
                     x: -20
                     y: celsiusSign.height + 10
                     text: {
-                        var value = DeviceInfo.getMeasurement(Sensors.TemperatureIn)
+                        var value = DeviceStatus.getMeasurement(Sensors.TemperatureIn)
                         var decimal = Math.round((value - Math.floor(value)) * 10)
                         return "." + decimal
                     }
@@ -65,7 +72,7 @@ Item {
             height: 150
             LcdLabel {
                 id : humidityDisplay
-                text: formatNumber(DeviceInfo.getMeasurement(Sensors.HumidityIn))
+                text: formatNumber(DeviceStatus.getMeasurement(Sensors.HumidityIn))
                 fontSize: 160
                 hAlignment: Text.AlignRight
                 backlightColor: background.color
@@ -89,7 +96,7 @@ Item {
                 fontSize: 16
                 backlightColor: background.color
                 contents: qsTr("ВНУТРЕННИЙ")
-                active: DeviceInfo.isInnerSensor
+                active: root.isInnerSensor
             }
             LcdSign1 {
                 id: sensorOuterSign
@@ -97,7 +104,7 @@ Item {
                 fontSize: 16
                 backlightColor: background.color
                 contents: qsTr("ВНЕШНИЙ")
-                active: !DeviceInfo.isInnerSensor
+                active: !root.isInnerSensor
             }
 
         }
@@ -122,7 +129,7 @@ Item {
         anchors.right: root.right
         anchors.top: root.top
         spacing: 10
-        property date currentDateTime: DeviceInfo.dateTime
+        property date currentDateTime: DeviceStatus.dateTime
 
         Row {
             height: 70
@@ -283,18 +290,18 @@ Item {
 
     // Общий обработчик обновления измерений
     Connections {
-        target: DeviceInfo
+        target: DeviceStatus
         function onMeasurementChanged() {
-            var temp = DeviceInfo.getMeasurement(Sensors.TemperatureIn)
+            var temp = DeviceStatus.getMeasurement(Sensors.TemperatureIn)
 
             temperatureDisplay.text = temperatureDisplay.formatNumber(Math.floor(temp))
 
             var decimal = Math.round((temp - Math.floor(temp)) * 10)
             temperatureDisplayDecimal.text = "." + decimal
             // Humidity
-            humidityDisplay.text = humidityDisplay.formatNumber(DeviceInfo.getMeasurement(Sensors.HumidityIn))
+            humidityDisplay.text = humidityDisplay.formatNumber(DeviceStatus.getMeasurement(Sensors.HumidityIn))
             // alarm for when parameters violate norms
-            alarmSign.active = DeviceInfo.checkForViolation()
+            alarmSign.active = DeviceStatus.checkForViolation()
         }
     }
 

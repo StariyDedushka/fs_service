@@ -9,17 +9,19 @@
 
 // Владение объектами через parent-child: сырые указатели, памятью управляет Qt.
 class Logger;
-class UnifiedInfoStorage;
-// class SDReader;
 class Settings;
 class SerialManager;
 class SerialProtocolDispatcher;
+class DeviceStatus;
 class Si3kRangeTableHandler;
+class Si3kTableGateway;
 class TableModelIntervals;
 class TableModelViolations;
 class ExporterSignalProxy;
 class ExportManager;
 class IExportDataProvider;
+class LogRepository;
+class ReportMetadata;
 #include "databridge.h"
 
 class ApplicationContext : public QObject {
@@ -49,22 +51,30 @@ private:
     void initExportManager();
     void initSettings();
     void parseOptions(const QMap<QString, bool>& options);
+    // Wires the daemon-triggered auto report/table generation (Settings::daemonGenReport
+    // /daemonGenTable). Split out of initSerialManager() because it needs m_exportManager,
+    // which — now that ExportDataAggregator depends on m_serialDispatcher — must be
+    // constructed *after* initSerialManager() runs, reversing the two functions' old
+    // relative order. See refactoring-plan.md.
+    void initDaemonAutoDownload();
 
 
     // --- Основные сервисы (владеют ApplicationContext через parent-child) ---
     Logger *m_logger = nullptr;
-    UnifiedInfoStorage *m_unifiedStorage = nullptr;
     Settings *m_settings = nullptr;
-    // SDReader *m_sdReader = nullptr;
+    LogRepository *m_logRepository = nullptr;
+    ReportMetadata *m_reportMetadata = nullptr;
 
     // --- Серийный менеджер и поток ---
     QThread *m_serialThread = nullptr;
     SerialManager *m_serialManager = nullptr;               // живёт в m_serialThread
     Si3kRangeTableHandler *m_si3kTableHandler = nullptr;    // живёт в m_serialThread
     SerialProtocolDispatcher *m_serialDispatcher = nullptr; // главный поток
+    DeviceStatus *m_deviceStatus = nullptr;                 // главный поток
+    Si3kTableGateway *m_si3kTableGateway = nullptr;         // главный поток
 
     // --- Экспорт ---
-    IExportDataProvider *m_exportDataProvider = nullptr;    // StorageExportAdapter
+    IExportDataProvider *m_exportDataProvider = nullptr;    // ExportDataAggregator
     ExportManager *m_exportManager = nullptr;
     ExporterSignalProxy *m_exporterProxy = nullptr;
 

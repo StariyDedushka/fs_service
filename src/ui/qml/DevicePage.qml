@@ -41,7 +41,7 @@ Item {
                 DisplayField {
                     id: snDisplay
                     labelText: "Серийный номер"
-                    contentsText: DeviceInfo.sn
+                    contentsText: DeviceStatus.sn
                     height: 40
                     width: 250
                     labelWidth: 160
@@ -53,7 +53,7 @@ Item {
                     height: 40
                     width: 250
                     labelWidth: 160
-                    contentsText: DeviceInfo.fwVersion
+                    contentsText: DeviceStatus.fwVersion
                 }
 
                 DisplayField {
@@ -63,10 +63,10 @@ Item {
                     height: 40
                     width: 250
                     contentsText: {
-                        var dt = DeviceInfo.dateTime
+                        var dt = DeviceStatus.dateTime
                         var datePart = dt.toLocaleString(Qt.locale(), "dd.MM.yyyy")
                         var timePart = dt.toLocaleString(Qt.locale(), "hh:mm")
-                        var offset = DeviceInfo.timezoneShift
+                        var offset = DeviceStatus.timezoneShift
                         var sign = offset >= 0 ? "+" : ""
                         return `${datePart} ${timePart} UTC${sign}${offset}`
                     }
@@ -74,49 +74,46 @@ Item {
 
                 DisplayField {
                     id: delayDisplay
-                    enabled: DeviceInfo.modelDevice === "si3k"
+                    enabled: DeviceStatus.modelDevice === "si3k"
                     visible: enabled
                     labelText: qsTr("Задержка, мин.")
                     labelWidth: 160
                     height: 40
                     width: 250
-                    contentsText: DeviceInfo.startDelay.toString()
+                    contentsText: DeviceStatus.startDelay.toString()
                 }
 
                 DisplayField {
                     id: intervalDisplay
-                    enabled: DeviceInfo.modelDevice === "si3k"
+                    enabled: DeviceStatus.modelDevice === "si3k"
                     visible: enabled
                     labelText: qsTr("Интервал, мин.")
                     labelWidth: 160
                     height: 40
                     width: 250
-                    contentsText: DeviceInfo.measureInterval.toString()
+                    contentsText: DeviceStatus.measureInterval.toString()
                 }
 
-                Row {
-                    spacing: 15
-                    Label {
-                        text: qsTr("Дата поверки")
-                        width: 160
-                        height: 40
-                        font.pixelSize: 16
-                    }
-                    DateInput {
-                        id: inspectionDateInput
-                        storageObject: DeviceInfo
-                        height: 40
-
-                        onDateStringChanged: function(formattedString) {
-                            console.log("Inspection DateTime string changed:", formattedString)
-                            DeviceInfo.setInspectionDateFromString(formattedString)
-                        }
-                        Connections {
-                            target: DeviceInfo
-                            function oninspectionDatesChanged() {
-                                inspectionDateInput.setDate(DeviceInfo.InspectionDate)
-                            }
-                        }
+                // The device protocol has no "set inspection date to X" command — only
+                // "record an inspection now" — so this is a read-only display of the
+                // most recent recorded inspection plus a button that triggers the real
+                // write. Replaces a previous DateInput field whose write path called a
+                // storage method that was an empty stub and never did anything.
+                DisplayField {
+                    id: inspectionDateDisplay
+                    labelText: qsTr("Дата поверки")
+                    labelWidth: 160
+                    height: 40
+                    width: 250
+                    contentsText: LogRepository.lastInspectionDate || qsTr("нет данных")
+                }
+                BouncyButton {
+                    id: markInspectionBtn
+                    height: 36
+                    width: 250
+                    text: qsTr("Отметить поверку")
+                    onClicked: {
+                        DeviceStatus.writeInspectionDate()
                     }
                 }
             }
@@ -158,7 +155,7 @@ Item {
 
                     LabeledField {
                         id: intervalField
-                        enabled: DeviceInfo.modelDevice === "si3k"
+                        enabled: DeviceStatus.modelDevice === "si3k"
                         visible: enabled
                         labelText: qsTr("Интервал измерения, мин.")
                         fieldValidator: RegularExpressionValidator { regularExpression: /^\d{1,4}$/ }
@@ -168,7 +165,7 @@ Item {
 
                     LabeledField {
                         id: delayField
-                        enabled: DeviceInfo.modelDevice === "si3k"
+                        enabled: DeviceStatus.modelDevice === "si3k"
                         visible: enabled
                         labelWidth: 200
                         labelText: qsTr("Задержка, мин.")
@@ -188,7 +185,7 @@ Item {
 
                     TabBar {
                         id: externalSensorBar
-                        enabled: DeviceInfo.modelDevice === "212"
+                        enabled: DeviceStatus.modelDevice === "212"
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: enabled
                         height: 40
@@ -198,18 +195,18 @@ Item {
                             btnTextContent: qsTr("Внутренний")
                             height: 40
                             onClicked: {
-                                sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureIn)
-                                sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
+                                sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
+                                sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
                                 sliderTemperature.setBothHandles(
-                                    DeviceInfo.getControlRangeLower(Sensors.TemperatureIn),
-                                    DeviceInfo.getControlRangeUpper(Sensors.TemperatureIn)
+                                    DeviceStatus.getControlRangeLower(Sensors.TemperatureIn),
+                                    DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
                                 )
 
-                                sliderHumidity.rangeMin = DeviceInfo.getControlRangeLower(Sensors.HumidityIn)
-                                sliderHumidity.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.HumidityIn)
+                                sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityIn)
+                                sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
                                 sliderHumidity.setBothHandles(
-                                    DeviceInfo.getControlRangeLower(Sensors.HumidityIn),
-                                    DeviceInfo.getControlRangeUpper(Sensors.HumidityIn)
+                                    DeviceStatus.getControlRangeLower(Sensors.HumidityIn),
+                                    DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
                                 )
                             }
                         }
@@ -219,18 +216,18 @@ Item {
                             btnTextContent: qsTr("Внешний")
                             height: 40
                             onClicked: {
-                                sliderTemperature.rangeMin = DeviceInfo.getControlRangeLower(Sensors.TemperatureOut)
-                                sliderTemperature.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.TemperatureOut)
+                                sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureOut)
+                                sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureOut)
                                 sliderTemperature.setBothHandles(
-                                    DeviceInfo.getControlRangeLower(Sensors.TemperatureOut),
-                                    DeviceInfo.getControlRangeUpper(Sensors.TemperatureOut)
+                                    DeviceStatus.getControlRangeLower(Sensors.TemperatureOut),
+                                    DeviceStatus.getControlRangeUpper(Sensors.TemperatureOut)
                                 )
 
-                                sliderHumidity.rangeMin = DeviceInfo.getControlRangeLower(Sensors.HumidityOut)
-                                sliderHumidity.rangeMax = DeviceInfo.getControlRangeUpper(Sensors.HumidityOut)
+                                sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityOut)
+                                sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityOut)
                                 sliderHumidity.setBothHandles(
-                                    DeviceInfo.getControlRangeLower(Sensors.HumidityOut),
-                                    DeviceInfo.getControlRangeUpper(Sensors.HumidityOut)
+                                    DeviceStatus.getControlRangeLower(Sensors.HumidityOut),
+                                    DeviceStatus.getControlRangeUpper(Sensors.HumidityOut)
                                 )
                             }
                         }
@@ -244,22 +241,22 @@ Item {
                             id: tempCombo
                             width: 250
                             height: 30
-                            enabled: DeviceInfo.modelDevice !== "212"
+                            enabled: DeviceStatus.modelDevice !== "212"
                             visible: enabled
                             dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
                             onSelectedItemChanged: {
                                 switch(tempCombo.currentIndex) {
                                 case 0:
-                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 2, 8)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 2, 8)
                                     break
                                 case 1:
-                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 8, 15)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 8, 15)
                                     break
                                 case 2:
-                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 15, 25)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 15, 25)
                                     break
                                 case 3:
-                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, 25, 30)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 25, 30)
                                     break
                                 }
                             }
@@ -269,14 +266,14 @@ Item {
                             id: sliderTemperature
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
-                            threeHandleMode: DeviceInfo.modelDevice === "212"
+                            threeHandleMode: DeviceStatus.modelDevice === "212"
 
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {
-                                    DeviceInfo.setControlRange(Sensors.TemperatureOut, sliderTemperature.from, sliderTemperature.to)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureOut, sliderTemperature.from, sliderTemperature.to)
                                 } else {
-                                    DeviceInfo.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
+                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
                                 }
                             }
                         }
@@ -292,15 +289,15 @@ Item {
                     Column {
                         id: humiditySliderColumn
                         spacing: 20
-                        enabled: DeviceInfo.modelDevice !== "si3k"
+                        enabled: DeviceStatus.modelDevice !== "si3k"
                         visible: enabled
                         width: parent.width
 
                         SnapSlider {
                             id: sliderHumidity
-                            enabled: DeviceInfo.modelDevice !== "si3k"
+                            enabled: DeviceStatus.modelDevice !== "si3k"
                             threeHandleMode: {
-                                var device = DeviceInfo.modelDevice
+                                var device = DeviceStatus.modelDevice
                                 if(device === "102")
                                     return false
                                 else if(device === "212")
@@ -312,9 +309,9 @@ Item {
                             checkpoints: [20, 30, 50, 65, 80]
                             onRangeChanged: {
                                 if(externalSensorOn.btnChecked === true) {
-                                    DeviceInfo.setControlRange(Sensors.HumidityOut, sliderHumidity.from, sliderHumidity.to)
+                                    DeviceStatus.setControlRange(Sensors.HumidityOut, sliderHumidity.from, sliderHumidity.to)
                                 } else {
-                                    DeviceInfo.setControlRange(Sensors.HumidityIn, sliderHumidity.from, sliderHumidity.to)
+                                    DeviceStatus.setControlRange(Sensors.HumidityIn, sliderHumidity.from, sliderHumidity.to)
                                 }
                             }
                         }
@@ -354,11 +351,11 @@ Item {
                             DateTimeInput {
                                 id: dateTimeInput
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                storageObject: DeviceInfo
+                                storageObject: DeviceStatus
 
                                 onDateTimeStringChanged: function(formattedString) {
                                     console.log("DateTime string changed:", formattedString)
-                                    DeviceInfo.setDateTimeFromString(formattedString)
+                                    DeviceStatus.setDateTimeFromString(formattedString)
                                 }
                             }
 
@@ -369,8 +366,8 @@ Item {
                                 height: 50
                                 text: qsTr("Установить дату\nи время компьютера")
                                 onClicked: {
-                                    DeviceInfo.setDateTimeNow()
-                                    dateTimeInput.setDate(DeviceInfo.dateTime)
+                                    DeviceStatus.setDateTimeNow()
+                                    dateTimeInput.setDate(DeviceStatus.dateTime)
                                 }
                             }
                         }
@@ -389,9 +386,9 @@ Item {
                                 text: qsTr("Записать настройки")
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 onClicked: {
-                                    DeviceInfo.measureInterval = parseInt(intervalField.contents)
-                                    DeviceInfo.startDelay = parseInt(delayField.contents)
-                                    SerialDispatcher.manager.writeAllSettings();
+                                    DeviceStatus.measureInterval = parseInt(intervalField.contents)
+                                    DeviceStatus.startDelay = parseInt(delayField.contents)
+                                    DeviceStatus.applyDeviceSettings()
                                 }
                             }
                         }

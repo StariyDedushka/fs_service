@@ -13,10 +13,10 @@ Item {
 
     // Live [0,1] fraction → absolute date/time, computed from the full (un-cut) log
     // span. Used for the label above the slider so it updates on every drag frame,
-    // without waiting for the debounced DeviceInfo.setLogDataRange() round-trip.
+    // without waiting for the debounced LogRepository.setLogDataRange() round-trip.
     function formatRangeTime(fraction) {
-        var start = DeviceInfo.getLogsStartTime()
-        var end = DeviceInfo.getLogsEndTime()
+        var start = LogRepository.getLogsStartTime()
+        var end = LogRepository.getLogsEndTime()
         var epoch = start + (end - start) * fraction
         return Qt.formatDateTime(new Date(epoch * 1000), "dd.MM.yyyy HH:mm")
     }
@@ -43,7 +43,7 @@ Item {
         }
 
         Connections {
-            target: DeviceInfo
+            target: LogRepository
             function onLogsTimePeriodChanged() {
                 timeRange.fromValue = 0
                 timeRange.toValue = 1
@@ -59,7 +59,7 @@ Item {
         interval: 300
         repeat: false
         onTriggered: {
-            DeviceInfo.setLogDataRange(timeRange.fromValue, timeRange.toValue)
+            LogRepository.setLogDataRange(timeRange.fromValue, timeRange.toValue)
         }
     }
 
@@ -70,7 +70,7 @@ Item {
         height: 30
         anchors.horizontalCenter: chartArea.horizontalCenter
 
-        text: qsTr("Применено: %1 – %2").arg(DeviceInfo.logCutStartTime).arg(DeviceInfo.logCutEndTime)
+        text: qsTr("Применено: %1 – %2").arg(LogRepository.logCutStartTime).arg(LogRepository.logCutEndTime)
         font.pixelSize: 13
         color: AppTheme.textSecondary
         verticalAlignment: Text.AlignVCenter
@@ -209,7 +209,7 @@ Item {
                     }
                     LabeledField {
                         id: locationField
-                        onEdited: DeviceInfo.location = contents
+                        onEdited: ReportMetadata.location = contents
                         fieldMaxLength: 20
                     }
                 }
@@ -223,7 +223,7 @@ Item {
                     }
                     LabeledField {
                         id: companyField
-                        onEdited: DeviceInfo.company = contents
+                        onEdited: ReportMetadata.company = contents
                         fieldMaxLength: 20
                     }
                 }
@@ -237,7 +237,7 @@ Item {
                     }
                     LabeledField {
                         id: responsibleField
-                        onEdited: DeviceInfo.responsible = contents
+                        onEdited: ReportMetadata.responsible = contents
                         fieldMaxLength: 20
                     }
                 }

@@ -1,60 +1,158 @@
-# Task state — Setup Wizard, then ChartsPage fix + app-wide macOS redesign
+# Task state — UnifiedInfoStorage removal / serial layer rewrite
 
-**Status: all three rounds complete, build verified, runtime-launch verified each round,
-one real screenshot obtained in round 2 and round 3 (confirmed palette/layout/bug fixes
-render correctly). Interactive click-through (tab switching, slider dragging, wizard
-step navigation) NOT possible in this environment — no window-manager/input-simulation
-tooling (`wmctrl`/`xdotool`/`ydotool`/`wtype`) available.**
+**Status: Implementation complete and verified (build clean, runtime smoke-test clean,
+zero QML warnings). `UnifiedInfoStorage` is deleted. A second pass (below, "Round 2")
+further trimmed `SerialProtocolDispatcher`'s proxy surface and split `SerialManager`'s
+connection/baud-rate logic into its own class, in response to user feedback that both
+were re-accumulating bloat. Remaining `refactoring-plan.md` items are optional
+follow-on cleanup, not required for correctness.**
 
-## Round 3 summary (latest — see `implementation-notes.md` "Round 3" for full detail)
-- Fixed `CustomRangeSlider.qml`'s handle-desync-after-first-drag bug (real cause of the
-  "broken log period selection" report) via `Binding{ when: !drag.active }`.
-- Fixed `MainPage.qml`'s device-status indicator, which rendered permanently blank due
-  to a `Component.onCompleted`/`Text.state` naming-collision bug (found while fixing its
-  layout, which had a self-referential-margin bug causing a large visual gap).
-- `ChartsPage.qml`: live (undebounced) time-range label above the slider, correctly
-  debounced (300ms, `Timer.restart()`) backend push, removed redundant mirror-state
-  properties. One additive C++ change: `UnifiedInfoStorage::getLogsStartTime/EndTime`
-  marked `Q_INVOKABLE` (were already-existing private-epoch getters, just not exposed).
-- App-wide macOS-inspired token pass via the existing `AppTheme.qml` singleton (from
-  round 2) — lighter/more neutral palette, smaller radii, added typography/spacing/
-  animation tokens, animated tab-bar indicator, `BouncyButton` `accentStyle` opt-in.
-  `MainPage`'s two data tables and their adjacent buttons deliberately untouched per
-  instruction; `DevicePage`'s panel *dimensions* deliberately untouched (typography/
-  spacing polish only) to avoid breaking the wizard's Flickable-embed sizing fixed in
-  round 1.
-- Self-caught and fixed a brace-count bug introduced by the `MainPage.qml` layout
-  rewrite (mechanical Python depth-check, not manual review) before it reached the user.
+## Round 2: dispatcher de-proxying, SerialManager split, export adapter rename
+User feedback: "SerialProtocolDispatcher still acts as a proxy... its only goal is to
+search for devices and pass selected protocol forward to work with it. SerialManager is
+still gigantic... StorageExportAdapter seems excessive when UnifiedInfoStorage is
+deleted." Three changes, each verified with a full rebuild + smoke test:
 
-## What's done
-- Research docs written: `architecture.md`, `device-flow.md`, `existing-settings.md`,
-  `ui-analysis.md`.
-- Plan written: `wizard-plan.md`.
-- Implementation done: 8 new QML files, 3 changed QML files (`DaemonPage.qml`,
-  `Main.qml`, + CMakeLists), 2 changed C++ classes (`SerialManager`,
-  `SerialProtocolDispatcher`) — see `implementation-notes.md` for the full list.
-- Full rebuild passes cleanly (`cmake . && ninja` in
-  `build/Desktop_Qt_6_11_0-.../`, exit 0).
-- App launches cleanly at runtime (log checked, no crashes, no Qt warnings introduced by
-  this change after the threading fix documented in `implementation-notes.md`).
+- **`StorageExportAdapter` → `ExportDataAggregator`.** Confirmed it had become pure
+  one-line delegation (no transformation left, now that its three sources are already
+  shaped like `IExportDataProvider`) — renamed to describe what it actually does
+  (compose three sources into one interface) rather than what it used to do (adapt
+  `UnifiedInfoStorage`'s mismatched shape). Kept as a class: splitting
+  `IExportDataProvider` into three smaller interfaces would mean every exporter
+  (`ExportTable102/212/Si3k`, `PdfExporter102/212/Si3k`) takes three constructor params
+  instead of one, for zero behavioral gain.
+- **`SerialProtocolDispatcher` trimmed from 672 to 313 lines.** Removed entirely: every
+  payload-carrying proxy signal that duplicated what `DeviceStatus`/`LogRepository`
+  already receive directly from `SerialManager`/`Si3kRangeTableHandler`
+  (`controlRangeReadFinished`, `logDataReady`, `inspectionDatesReadFinished`,
+  `rangeTableReadFinished`, `rangeTableWriteFinished`, `violationCountersReady`); every
+  bare per-field progress signal used only by `MainPage.qml`'s download popup
+  (`dateTimeReadFinished`, `serialNumberReadFinished`, `firmwareVersionReadFinished`,
+  `timezoneReadFinished`, `startDelayReadFinished`, `intervalReadFinished`,
+  `allControlRangesReadFinished` — the popup now listens to `DeviceStatus`'s real
+  property-changed signals instead, which already existed); `settingsWriteFinished`
+  (moved to `DeviceStatus`, which is what actually triggers the write); and the three
+  si3k table-operation triggers (`preloadTableData`/`writeDataToTable`/
+  `readViolationCounters`, moved to a new `Si3kTableGateway`, since they were unrelated
+  to protocol discovery and only rode along because the dispatcher happened to hold a
+  `Si3kRangeTableHandler*`). What's left is exactly what the user described: protocol
+  registry, device discovery/connect/retry, and the connection-lifecycle triggers that
+  naturally pair with it (`downloadData`, `closeActivePort`) plus the three signals that
+  genuinely report on *that* triggered operation's progress (`readingStarted`,
+  `readingFinished`, `logsReadFinished`).
+- **`Si3kTableGateway`** (new, 73 lines) — the extracted si3k table triggers. No state,
+  no signals; `TableModelIntervals`/`TableModelViolations` already receive the resulting
+  data directly from `Si3kRangeTableHandler`'s own signals via `ApplicationContext`.
+- **`SerialConnectionManager`** (new, 229 lines) — the "find/open/close a physical
+  connection + baud-rate juggling" cluster (`autoSearchComPorts`, `identifyDevice`,
+  `resetSpeed`, `setHighBaudRate`, `tryRecoverFromSpeedConflict`) extracted out of
+  `SerialManager`. Deliberately **not** a `QObject` and has no signals of its own —
+  `SerialManager` calls into it synchronously (same thread) and still emits
+  `deviceFound`/`disconnected`/`failedToConnect`/`deviceStateRead` itself, so its public
+  API and every existing external signal connection (`SerialProtocolDispatcher`,
+  `DeviceStatus`) needed zero changes. Read/write operations (11 read + 6 write methods)
+  and polling stayed on `SerialManager` — judged to be inherent domain bulk (one device
+  has many parameters, each needs its own protocol command + parse), not tangled
+  concerns, and polling's timer directly triggers `SerialManager`'s own read methods on
+  each tick, so splitting it out would've meant passing callbacks back across the split
+  for no real separation-of-concerns benefit.
 
-## What's NOT done / open follow-ups
-- **No human-eyes-on / clicked-through verification of the wizard UI in this session** —
-  couldn't raise/screenshot the actual app window (Wayland session, no
-  wmctrl/xdotool/ydotool/wtype installed). User should manually run the app, open
-  "Мастер настройки" (last tab), and click through it once — ideally with a real device
-  connected to exercise the Connect/Download/Configure steps end-to-end.
-- Device-dependent steps (Connect, Download, Configure+Apply) can only be fully exercised
-  with real hardware attached — not testable in this sandboxed environment at all
-  (no serial device present).
-- Pre-existing, unrelated issues noted during research were deliberately left alone (dead
-  `DaemonCore`, orphaned `ExportDispatcher`/`SideBar.qml`, stray `combined_code.txt`,
-  212's missing interval/delay UI, no shared theme) — see `wizard-plan.md` "Explicitly not
-  done" for the reasoning on each.
+## What actually shipped (Round 1 — differs from the original plan in two ways, see below)
+- `SerialTransport` (new) — owns `QSerialPort`, raw I/O only.
+- `SerialManager` — unchanged responsibilities, now emits payload-carrying signals
+  instead of writing into a shared storage object.
+- `SerialProtocolDispatcher` — kept, narrowed to protocol selection + connect/search/
+  retry orchestration + forwarding operation-trigger calls (downloadData, si3k table
+  read/write). No longer caches any device-parameter values.
+- `DeviceStatus` (new) — device identity/state/parameters read-model + edit-staging
+  buffer (sn, fwVersion, modelDevice, deviceState, dateTime, timezoneShift,
+  measureInterval, startDelay, control ranges, measurements). Split out of
+  `SerialProtocolDispatcher` **after** an initial pass had folded it in there directly —
+  that shape started accumulating exactly the read/write-method sprawl this refactor
+  exists to eliminate (flagged explicitly during review), so it was pulled back out into
+  its own single-purpose class. This is the one deviation from the original "fold status
+  into the dispatcher" call made mid-refactor; original plan's separate `DeviceStatus`
+  class (from `serial-architecture-after.md`'s first draft) turned out to be correct
+  after all.
+- `LogRepository` (new) — log data, chart time-range filter, stats, violation-time
+  strings, inspection dates.
+- `ReportMetadata` (new) — company/location/responsible. Exists only because `Settings`
+  (which already had orphaned properties for this) lives in `core`, and `services/reports`
+  cannot depend on `core` without a circular dependency.
+- `StorageExportAdapter` — rewritten to delegate to `DeviceStatus` + `LogRepository` +
+  `ReportMetadata` instead of `UnifiedInfoStorage`.
+- `TableModelIntervals` / `TableModelViolations` — storage dependency removed; each was
+  already the canonical owner of its own data.
+- QML fully migrated off `DeviceInfo` (deleted singleton): `DevicePage.qml`,
+  `MainPage.qml`, `ChartsPage.qml`, `DisplayScreen.qml`, `WizardStepSummary.qml` now
+  bind to `SerialDispatcher` (lifecycle), `DeviceStatus` (device parameters),
+  `LogRepository` (logs), `ReportMetadata` (report fields).
+- `DevicePage.qml:394`'s direct unmarshalled `SerialDispatcher.manager.writeAllSettings()`
+  call is gone — replaced with `DeviceStatus.applyDeviceSettings()`, which stages the
+  edited dateTime/ranges/interval/delay by value on the main thread and hands them to
+  the worker thread via `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`.
+- `unifiedinfostorage.h/.cpp` deleted, removed from `services/storage/CMakeLists.txt`.
 
-## If resuming this task later
-Read `wizard-plan.md` + `implementation-notes.md` first — don't re-derive the architecture
-from source, it's already captured in `architecture.md`/`device-flow.md`/
-`existing-settings.md`/`ui-analysis.md`. Only re-read source files if something in these
-docs seems stale (e.g. after further unrelated changes to `DevicePage.qml`,
-`SerialManager`, or `Settings`).
+## Decisions from the user, and how each was actually resolved
+1. **Delete unused code** — done piecemeal during the rewrite (e.g. the always-false
+   `getIsCriticalViolation` hardcoded rather than carried forward as dead state).
+   `refactoring-plan.md`'s cluster 12/13 dead-code items not yet swept as a dedicated
+   pass — still open, low priority.
+2. **Fix the inspection date** — root cause confirmed: `UnifiedInfoStorage::
+   setInspectionDateFromString` was an empty stub (body entirely commented out) and the
+   device protocol has no "set inspection date to X" command at all
+   (`buildWriteInspectionCommand` encodes no date payload — write-only, timestamps at
+   the device's own current time). Fixed by removing the fake editable `DateInput` and
+   replacing it with: a read-only `LogRepository.lastInspectionDate` display (new
+   property, sourced from the real `inspectionDatesReadFinished` data) + a
+   "Отметить поверку" button wired to a new, real `DeviceStatus.writeInspectionDate()`
+   invokable.
+3. **`isInnerSensor` left as-is** — was always `true`, never toggled anywhere in the
+   old code. Kept as a local `readonly property bool isInnerSensor: true` in
+   `DisplayScreen.qml` rather than reintroduced as a C++ property with no writer.
+4. **Rewire runtime reconnecting (multi-device sessions)** — `DeviceStatus::
+   resetDeviceStatus()` clears every cached field on `disconnected`/`failedToConnect`,
+   so a second, different device connecting later in the same session can't observe
+   stale data from whichever device was connected before.
+5. **`Si3kTableManager` (`Si3kRangeTableHandler`) — tighter/more structurally sound** —
+   not yet done. Its QML singleton registration was removed (confirmed zero QML usages),
+   but the internal EEPROM-constant-duplication cleanup from `refactoring-plan.md` is
+   still open.
+
+## Verification performed
+- `cmake --build .` — clean, zero errors, after every major step and again after the
+  final `UnifiedInfoStorage` deletion.
+- Runtime smoke test (`QT_QPA_PLATFORM=offscreen`, few-second run): app launches, COM
+  port initializes, table models construct, WebEngine chart page loads, zero
+  `ReferenceError`s, zero `Connections... no signal of the target matches the name`
+  warnings.
+- No hardware available in this environment — device I/O itself was never exercised
+  here. Verification is build+log-based only; say so plainly, don't imply hardware
+  testing happened.
+
+## Not yet done (optional follow-on, no correctness impact)
+- `refactoring-plan.md` dead-code sweep (decision #1, remaining part).
+- `Si3kRangeTableHandler` internal cleanup (decision #5, remaining part).
+- `buildCommand`/`calculateChecksum` consolidation across the three protocol classes
+  (flagged safe/optional in `data-integrity.md`).
+- Wiring `SerialTransport::errorOccurred` to real mid-session disconnect detection
+  (currently has a live signal path but nothing acts on it meaningfully).
+- The final structured architectural report requested in the original spec (§30/§31) —
+  content for it is captured above and across the other `docs/claude/*.md` files, but
+  hasn't been assembled into one final document yet.
+
+## Constraints reaffirmed for whoever continues this
+- No hardware in this environment — verification is build+log-based only.
+- `data-integrity.md` is the standing contract — check every protocol-file change
+  against it before committing to it. No protocol/command/checksum/parsing code was
+  touched anywhere in this refactor.
+- Watch for the specific god-object trap this task fell into twice (`DeviceStatus`
+  folded into `SerialProtocolDispatcher`, then `SerialProtocolDispatcher` itself
+  re-accumulating proxy signals + unrelated operation forwarding): any single class that
+  both caches "current device" values AND owns orchestration/lifecycle logic AND
+  forwards operation triggers for unrelated subsystems is a sign to split, not extend.
+  `DeviceStatus` vs `SerialProtocolDispatcher` vs `Si3kTableGateway` is the reference
+  split for device-parameter-state vs connection-lifecycle vs unrelated-subsystem
+  triggers. `SerialConnectionManager`'s plain-class-with-no-signals pattern (called
+  synchronously by the QObject that still owns the actual signal emissions) is the
+  reference for splitting a worker-thread class without rippling its external API.

@@ -1,5 +1,5 @@
 import QtQuick
-import fs_service.Storage
+import fs_service.Services
 
 Item {
     id: root
@@ -26,19 +26,19 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: 15
                 color: AppTheme.textSecondary
-                text: qsTr("Серийный номер: %1").arg(DeviceInfo.sn)
+                text: qsTr("Серийный номер: %1").arg(DeviceStatus.sn)
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: 15
                 color: AppTheme.textSecondary
-                text: qsTr("Модель устройства: %1").arg(DeviceInfo.modelDevice)
+                text: qsTr("Модель устройства: %1").arg(DeviceStatus.modelDevice)
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: 15
                 color: AppTheme.textSecondary
-                text: qsTr("Версия прошивки: %1").arg(DeviceInfo.fwVersion)
+                text: qsTr("Версия прошивки: %1").arg(DeviceStatus.fwVersion)
             }
 
             Text {

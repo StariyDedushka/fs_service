@@ -7,7 +7,6 @@
 #include <QHash>
 #include "data_structures.h"
 #include "tablemodelintervals.h"
-#include "unifiedinfostorage.h"
 #include "logging.h"
 
 class TableModelViolations : public QAbstractTableModel
@@ -23,7 +22,7 @@ public:
     };
     Q_ENUM(CustomRoles)
 
-    explicit TableModelViolations(TableModelIntervals *intervals = nullptr, UnifiedInfoStorage *storage = nullptr, QObject *parent = nullptr);
+    explicit TableModelViolations(TableModelIntervals *intervals = nullptr, QObject *parent = nullptr);
 
     TableViolations::RowVisualData createHeader() const;
 
@@ -53,7 +52,6 @@ private:
 
     QVector<TableViolations::RowVisualData> m_visualData;
     QVector<TableViolations::ViolationCounters> m_data;
-    UnifiedInfoStorage *m_storage = nullptr;
     TableModelIntervals *m_intervals;
 };
 

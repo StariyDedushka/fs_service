@@ -2,9 +2,8 @@
 #include "tablemodelintervals.h"
 #include "logging.h"
 
-TableModelIntervals::TableModelIntervals(UnifiedInfoStorage *storage, QObject *parent)
+TableModelIntervals::TableModelIntervals(QObject *parent)
     : QAbstractTableModel(parent)
-    , m_storage(storage)
 {
     TableIntervals::RangeTableEntry headerData;
     headerData.index = 404; headerData.temperature = 404; headerData.allowedDuration = 404;
@@ -255,7 +254,6 @@ bool TableModelIntervals::setData(const QModelIndex &index, const QVariant &valu
                 }
             }
             emit dataChanged(index, index, {Qt::EditRole, Qt::DisplayRole});
-            m_storage->setTableIntervalsData(m_data);  // ← синхронизация со storage
             emit modelChanged(m_data);                 // ← оповещение
             Logger::logInfo(QString("[TableModelIntervals] setData: данные обновлены, строка %1, колонка %2, значение: %3")
                                 .arg(index.row()).arg(index.column()).arg(value.toString()));
@@ -325,7 +323,6 @@ void TableModelIntervals::fillWithPresetValues(int range)
     for (const auto &item : TablePresets::m_allPresets[range]) {
         m_data.append(item);
     }
-    m_storage->setTableIntervalsDataIndex(range);
     m_visualData = toVisualData(m_data);
     endResetModel();
     emit modelChanged(m_data);

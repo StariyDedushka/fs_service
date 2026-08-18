@@ -9,8 +9,10 @@
 #include <QElapsedTimer>
 #include <QDeadlineTimer>
 #include <memory>
+#include <map>
 #include "abstractserialprotocol.h"
-#include "unifiedinfostorage.h"
+#include "serialtransport.h"
+#include "serialconnectionmanager.h"
 #include "logging.h"
 
 class SerialManager : public QObject
@@ -18,22 +20,22 @@ class SerialManager : public QObject
     Q_OBJECT
 
 public:
-    explicit SerialManager(/*Si3kRangeTableHandler *handler,*/ UnifiedInfoStorage *storage, QObject *parent = nullptr);
+    explicit SerialManager(QObject *parent = nullptr);
     ~SerialManager() override;
 
     void setProtocol(std::unique_ptr<AbstractSerialProtocol> protocol);
     AbstractSerialProtocol* protocol() const { return m_protocol.get(); }
     QString type() const;
     uint8_t portNumber() const;
-    void clear() { m_serialPort->clear(); }
-    void flush() { m_serialPort->flush(); }
+    void clear() { m_transport->clear(); }
+    void flush() { m_transport->flush(); }
     void setPortOpen(const QString& port);
 
     void initComPort();
     bool autoSearchComPorts();
     void manualPortConnect();
     void closeSerialPort();
-    bool isConnected() const { return m_serialPort && m_serialPort->isOpen(); }
+    bool isConnected() const { return m_transport && m_transport->isOpen(); }
 
     QByteArray requestData(const QByteArray &command,
                            int interPacketTimeoutMs = 50,
@@ -59,12 +61,20 @@ public slots:
     void readDeviceState();
     void readTempHumid();
 
-    void writeDateTime();
-    void writeControlRange();
-    void writeMeasureInterval();
-    void writeStartDelay();
+    // Write slots now take the values to write as parameters instead of pulling them
+    // from a shared storage object — the caller (SerialProtocolDispatcher) captures its
+    // own cached values by copy on the main thread and delivers them through the
+    // existing QMetaObject::invokeMethod(..., Qt::QueuedConnection) pattern, so there is
+    // no direct cross-thread read from the worker side. See
+    // docs/claude/serial-architecture-after.md.
+    void writeDateTime(const QDateTime &dateTime);
+    void writeControlRange(const QMap<Sensors::ReadingType, std::pair<int, int>> &ranges);
+    void writeMeasureInterval(int minutes);
+    void writeStartDelay(int minutes);
     void writeInspectionDate();
-    void writeAllSettings();
+    void writeAllSettings(const QDateTime &dateTime,
+                           const QMap<Sensors::ReadingType, std::pair<int, int>> &ranges,
+                           int measureInterval, int startDelay);
 
 signals:
     // void connected();
@@ -77,38 +87,48 @@ signals:
     void logsReadStarted();
     void logsReadFinished();
     void logDataReady(const ProcessedLogBatch& data);
-    void dateTimeReadFinished();
+    void dateTimeReadFinished(const QDateTime &dateTime);
     void firmwareVersionReadFinished(const QString &version);
     void serialNumberReadFinished(const QString &sn);
-    void timezoneReadFinished();
-    void intervalReadFinished();
-    void startDelayReadFinished();
-    void inspectionDatesReadFinished();
+    void timezoneReadFinished(int shift);
+    void intervalReadFinished(int minutes);
+    void startDelayReadFinished(int minutes);
+    void inspectionDatesReadFinished(const QVector<Data::Inspection> &inspections);
     void controlRangeReadFinished(Sensors::ReadingType type, int lower, int upper);
     void allControlRangesReadFinished();
     void settingsWriteFinished();
+    void deviceStateRead(Device::DeviceState state, Device::DeviceState prevState);
+    void measurementRead(Sensors::ReadingType type, float value);
 
 private slots:
     void setupPollTimer();
     void stopPollTimer();
-    void handleReadyRead();
-    void handlePortError(QSerialPort::SerialPortError error);
-
 
 private:
     bool pollPorts();
-    bool identifyDevice();
-    void setHighBaudRate();
-    void resetSpeed();
     void dumpLogsRaw(const QByteArray& raw);
     void delay(int milliseconds);
 
-    QSerialPort *m_serialPort = nullptr;
+    SerialTransport *m_transport = nullptr;
+    // Owns the "find/open/close a physical connection" + baud-rate-juggling logic —
+    // split out because that cluster of methods was bulking out this class alongside
+    // its actual read/write responsibilities. No signals of its own; this class still
+    // emits deviceFound/disconnected/failedToConnect/deviceStateRead itself, so nothing
+    // outside SerialManager (SerialProtocolDispatcher, DeviceStatus) had to change. See
+    // docs/claude/serial-architecture-after.md.
+    std::unique_ptr<SerialConnectionManager> m_connection;
 
-    // Si3kRangeTableHandler *m_si3kHandler = nullptr;
     std::unique_ptr<AbstractSerialProtocol> m_protocol;
-    UnifiedInfoStorage *m_storage = nullptr;
     QTimer *m_pollTimer = nullptr;
+
+    // Local "last known" copies, replacing what used to be pulled synchronously from
+    // UnifiedInfoStorage mid-read (measureInterval is needed for the log-gap-detection
+    // heuristic in readLogs(); logStartTime is needed as the reference point for
+    // parseInspectionDateTime()). Updated only by this class's own read slots — no
+    // cross-thread access, same staleness characteristics as before (both are already
+    // "last successfully read" values, not live device state).
+    int m_measureInterval = 1;
+    long m_lastLogStartTime = 0;
 };
 
 #endif // SERIALMANAGER_H

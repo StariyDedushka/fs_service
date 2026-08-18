@@ -2,10 +2,9 @@
 #include "tablemodelviolations.h"
 #include "logging.h"
 
-TableModelViolations::TableModelViolations(TableModelIntervals *intervals, UnifiedInfoStorage *storage, QObject *parent)
+TableModelViolations::TableModelViolations(TableModelIntervals *intervals, QObject *parent)
     : QAbstractTableModel(parent)
     , m_intervals(intervals)
-    , m_storage(storage)
 {
     m_visualData = toVisualData(m_data);
 

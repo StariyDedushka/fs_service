@@ -1,0 +1,143 @@
+// devicestatus.h
+#ifndef DEVICESTATUS_H
+#define DEVICESTATUS_H
+
+#include <QObject>
+#include <QtQml/QtQml>
+#include <QMap>
+#include <QDateTime>
+#include "data_structures.h"
+#include "serialmanager.h"
+
+/**
+ * @brief The DeviceStatus class caches "current device" identity, state, and
+ * parameters (read values + staged-but-unsent edits) for QML to bind to.
+ *
+ * Split out of SerialProtocolDispatcher, which was accumulating this alongside its
+ * actual job (protocol/connection lifecycle) and trending back toward a
+ * UnifiedInfoStorage-shaped god object. This class does exactly one thing: hold the
+ * device-parameter read model + edit buffer. It has no protocol-switching or
+ * connection-retry logic — that stays on SerialProtocolDispatcher.
+ *
+ * Populated by two independent sources, both safe by construction:
+ *  - SerialManager's read-finished signals, connected to directly (auto-queued from
+ *    the worker thread, same pattern as everywhere else in this app).
+ *  - SerialProtocolDispatcher's already-debounced, main-thread lifecycle signals
+ *    (deviceFound/disconnected/failedToConnect) for connected/modelDevice/reset —
+ *    an ordinary same-thread connection, and a one-way dependency: the dispatcher has
+ *    no knowledge this class exists.
+ *
+ * @see SerialProtocolDispatcher
+ */
+class DeviceStatus : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool connected READ isConnected NOTIFY connectedChanged)
+    Q_PROPERTY(QString sn READ sn NOTIFY snChanged)
+    Q_PROPERTY(QString fwVersion READ fwVersion NOTIFY fwVersionChanged)
+    Q_PROPERTY(QString modelDevice READ modelDevice NOTIFY modelDeviceChanged)
+    Q_PROPERTY(Device::DeviceState deviceState READ deviceState NOTIFY deviceStateChanged)
+    Q_PROPERTY(QDateTime dateTime READ dateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    Q_PROPERTY(uint timezoneShift READ timezoneShift NOTIFY timezoneShiftChanged)
+    Q_PROPERTY(int measureInterval READ measureInterval WRITE setMeasureInterval NOTIFY measureIntervalChanged)
+    Q_PROPERTY(int startDelay READ startDelay WRITE setStartDelay NOTIFY startDelayChanged)
+
+    QML_ELEMENT
+    QML_SINGLETON
+
+public:
+    // Ownership is in ApplicationContext, same lifetime/threading rules as
+    // SerialProtocolDispatcher (this object lives on the main thread; m_manager lives
+    // on the worker thread and is only ever reached via QMetaObject::invokeMethod).
+    explicit DeviceStatus(SerialManager *manager,
+                          class SerialProtocolDispatcher *dispatcher,
+                          QObject *parent = nullptr);
+    ~DeviceStatus() = default;
+
+    bool isConnected() const { return m_connected; }
+    QString sn() const { return m_sn; }
+    QString fwVersion() const { return m_fwVersion; }
+    QString modelDevice() const { return m_modelDevice; }
+    Device::DeviceState deviceState() const { return m_deviceState; }
+    QDateTime dateTime() const { return m_dateTime; }
+    uint timezoneShift() const { return m_timezoneShift; }
+    int measureInterval() const { return m_measureInterval; }
+    int startDelay() const { return m_startDelay; }
+    void setDateTime(const QDateTime &dt);
+    void setMeasureInterval(int minutes);
+    void setStartDelay(int minutes);
+    // Parses "DD/MM/YYYY HH:MM" (DateTimeInput's format) into the staged dateTime edit.
+    Q_INVOKABLE void setDateTimeFromString(const QString &dateTime);
+    Q_INVOKABLE void setDateTimeNow();
+
+    Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
+    Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
+    Q_INVOKABLE void setControlRangeLower(Sensors::ReadingType type, int limit);
+    Q_INVOKABLE void setControlRangeUpper(Sensors::ReadingType type, int limit);
+    Q_INVOKABLE void setControlRange(Sensors::ReadingType type, int min, int max);
+
+    Q_INVOKABLE float getMeasurement(Sensors::ReadingType type) const;
+    Q_INVOKABLE bool checkForViolation() const;
+    Q_INVOKABLE uint8_t getControlFlags() const { return m_controlFlags; }
+
+    /**
+     * @brief applies the currently-staged dateTime/control-ranges/measureInterval/
+     * startDelay (edited via this object's own properties/invokables from QML) to the
+     * device. Values are captured by value here (main thread) and handed to the
+     * worker thread via the same queued-invoke pattern every other write in this app
+     * uses, so there is no cross-thread read of a live object from the worker side.
+     */
+    Q_INVOKABLE void applyDeviceSettings();
+    /**
+     * @brief records an inspection at the device's own current time. The device
+     * protocol has no "set inspection date to X" command (buildWriteInspectionCommand
+     * encodes no date payload — see data-integrity.md) — this is the only inspection
+     * write capability that actually exists.
+     */
+    Q_INVOKABLE void writeInspectionDate();
+
+signals:
+    void connectedChanged(bool connected);
+    void snChanged(const QString &sn);
+    void fwVersionChanged(const QString &version);
+    void modelDeviceChanged(const QString &model);
+    void deviceStateChanged();
+    void dateTimeChanged();
+    void timezoneShiftChanged();
+    void measureIntervalChanged();
+    void startDelayChanged();
+    void controlRangesChanged(Sensors::ReadingType type, int min, int max);
+    void measurementChanged();
+    // Bare progress pings — no payload beyond "this just happened" — for UI progress
+    // display (e.g. MainPage.qml's download popup) that wants to know a specific read/
+    // write step completed without caring about the value itself.
+    void allControlRangesRead();
+    void settingsWriteFinished();
+
+private slots:
+    void onDeviceFound(const QString &deviceType);
+    void resetDeviceStatus();
+
+private:
+    void connectManagerSignals();
+
+    SerialManager *m_manager = nullptr;
+
+    bool m_connected = false;
+    QString m_sn;
+    QString m_fwVersion;
+    QString m_modelDevice;
+    Device::DeviceState m_deviceState = Device::NOP;
+    QDateTime m_dateTime;
+    uint m_timezoneShift = 0;
+    int m_measureInterval = 1;
+    int m_startDelay = 15;
+    QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
+    uint8_t m_controlFlags = 0;
+    float m_inTemp = 0;
+    float m_outTemp = 0;
+    uint8_t m_inHumid = 0;
+    uint8_t m_outHumid = 0;
+};
+
+#endif // DEVICESTATUS_H

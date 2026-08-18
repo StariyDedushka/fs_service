@@ -1,12 +1,12 @@
 #include "applicationcontext.h"
 
 #include "logging.h"
-#include "unifiedinfostorage.h"
 #include "settings.h"
-// #include "sdreader.h"
 #include "serialmanager.h"
 #include "serialprotocoldispatcher.h"
+#include "devicestatus.h"
 #include "si3ktablehandler.h"
+#include "si3ktablegateway.h"
 #include "protocol102.h"
 #include "protocol212.h"
 #include "protocolsi3k.h"
@@ -17,7 +17,9 @@
 #include "exportersignalproxy.h"
 
 #include "exportmanager.h"
-#include "storageexportadapter.h"
+#include "exportdataaggregator.h"
+#include "logrepository.h"
+#include "reportmetadata.h"
 #include "exporttable102.h"
 #include "exporttable212.h"
 #include "exporttablesi3k.h"
@@ -30,26 +32,28 @@
 ApplicationContext::ApplicationContext(QObject *parent, const QMap<QString, bool>& options)
     : QObject(parent)
 {
-    // Создание основных объектов (владеют this через parent)
-    m_unifiedStorage = new UnifiedInfoStorage(this);
-    // m_sdReader = new SDReader(m_unifiedStorage, this);
-
     // DataBridge и модели
     m_dataBridge = new DataBridge(this);
-    m_tableIntervals = new TableModelIntervals(m_unifiedStorage, this);
-    m_tableViolations = new TableModelViolations(m_tableIntervals, m_unifiedStorage, this);
+    m_logRepository = new LogRepository(this);
+    m_reportMetadata = new ReportMetadata(this);
+    m_tableIntervals = new TableModelIntervals(this);
+    m_tableViolations = new TableModelViolations(m_tableIntervals, this);
 
     // Settings
     initSettings();
     parseOptions(options);
 
+    // Серийный менеджер (поток) — must run before initExportManager(), since
+    // ExportDataAggregator now depends on m_serialDispatcher (reversed from the old
+    // order, where export init ran first and serial init depended on m_exportManager —
+    // that dependency moved to initDaemonAutoDownload(), which now runs after both).
+    initSerialManager();
     // Экспортный модуль
     initExportManager();
-    // Серийный менеджер (поток)
-    initSerialManager();
 
     // Соединения
     initConnections();
+    initDaemonAutoDownload();
 
     if (!m_nogui)
         initializeQmlTypes();
@@ -74,17 +78,6 @@ ApplicationContext::~ApplicationContext()
 
 void ApplicationContext::initSettings() {
     m_settings = new Settings(this);
-    // connect(m_settings, &Settings::daemonGenReportChanged,
-    //         m_exportManager, [=](bool checked) {
-    //     if(checked)
-    //         m_exportManager->generatePdf();
-    // });
-    // connect(m_settings, &Settings::daemonGenTableChanged,
-    //         m_exportManager, [=](bool checked) {
-    //     if(checked)
-    //         m_exportManager->generateTable();
-    // });
-
 }
 
 void ApplicationContext::parseOptions(const QMap<QString, bool>& options)
@@ -101,21 +94,24 @@ void ApplicationContext::initSerialManager()
     m_serialThread = new QThread(this);
 
     // Менеджер создаём без parent – он будет перемещён в поток
-    m_serialManager = new SerialManager(m_unifiedStorage);
+    m_serialManager = new SerialManager();
     m_serialManager->moveToThread(m_serialThread);
 
     m_si3kTableHandler = new Si3kRangeTableHandler(m_serialManager);
     m_si3kTableHandler->moveToThread(m_serialThread);
 
-    m_serialDispatcher = new SerialProtocolDispatcher(m_serialManager,
-                                                      m_si3kTableHandler,
-                                                      m_unifiedStorage,
-                                                      this);
+    m_serialDispatcher = new SerialProtocolDispatcher(m_serialManager, this);
+    m_deviceStatus = new DeviceStatus(m_serialManager, m_serialDispatcher, this);
+    m_si3kTableGateway = new Si3kTableGateway(m_si3kTableHandler, this);
     m_serialThread->start();
 
     QMetaObject::invokeMethod(m_serialManager, &SerialManager::initComPort, Qt::QueuedConnection);
 
     registerProtocols();
+}
+
+void ApplicationContext::initDaemonAutoDownload()
+{
     // download data immediately only when application is ran by daemon
     if(m_nogui) {
         if(m_settings->daemonGenReport()) {
@@ -163,8 +159,10 @@ void ApplicationContext::parseArguments(const QMap<QString, QString>& args)
 
 void ApplicationContext::initExportManager()
 {
-    // Адаптер поверх UnifiedInfoStorage – обеспечивает обратную совместимость
-    m_exportDataProvider = new StorageExportAdapter(m_unifiedStorage, this);
+    // Composes DeviceStatus/LogRepository/ReportMetadata into IExportDataProvider —
+    // replaced the old adapter over UnifiedInfoStorage.
+    m_exportDataProvider = new ExportDataAggregator(m_deviceStatus, m_logRepository,
+                                                     m_reportMetadata, this);
 
     m_exportManager = new ExportManager(m_exportDataProvider, this);
 
@@ -191,24 +189,55 @@ void ApplicationContext::initExportManager()
 
 void ApplicationContext::initConnections()
 {
-    // === Данные от устройства ===
-    connect(m_serialDispatcher, &SerialProtocolDispatcher::controlRangeReadFinished,
+    // === Данные от устройства === (connected directly to the real worker-thread
+    // sources — SerialProtocolDispatcher no longer proxies these; see its class doc)
+    connect(m_serialManager, &SerialManager::controlRangeReadFinished,
             m_dataBridge, &DataBridge::onControlRangeReady, Qt::QueuedConnection);
-
-    connect(m_serialDispatcher, &SerialProtocolDispatcher::logDataReady,
-            m_unifiedStorage, &UnifiedInfoStorage::setLogData);
-
-    connect(m_serialDispatcher, &SerialProtocolDispatcher::rangeTableReadFinished,
-            m_tableIntervals, &TableModelIntervals::fillFromDeviceData);
-
-    // === Хранилище -> UI ===
-    connect(m_unifiedStorage, &UnifiedInfoStorage::logsDataChanged,
-            m_dataBridge, &DataBridge::onLogDataReady);
-    connect(m_unifiedStorage, &UnifiedInfoStorage::controlRangesChanged,
+    // Second source for the same DataBridge slot: fires when a control range is edited
+    // from QML (not read from the device) — matches the pre-existing behavior where
+    // DataBridge::onControlRangeReady could be triggered from either path.
+    connect(m_deviceStatus, &DeviceStatus::controlRangesChanged,
             m_dataBridge, &DataBridge::onControlRangeReady);
-    connect(m_unifiedStorage, &UnifiedInfoStorage::inspectionDatesChanged,
-            m_dataBridge, &DataBridge::onInspectionsReady);
 
+    // logDataReady doesn't carry the control-range values scoreRecords() needs — those
+    // live on DeviceStatus, so a small lambda reads them synchronously here. Safe: this
+    // lambda itself is the queued-connection target, so by the time it runs we're
+    // already on the main thread — an ordinary same-thread read, not a cross-thread one.
+    connect(m_serialManager, &SerialManager::logDataReady,
+            this, [this](const QVector<Data::LogPoint> &data) {
+        m_logRepository->setLogData(data,
+            m_deviceStatus->getControlRangeLower(Sensors::TemperatureIn),
+            m_deviceStatus->getControlRangeUpper(Sensors::TemperatureIn),
+            m_deviceStatus->getControlRangeLower(Sensors::HumidityIn),
+            m_deviceStatus->getControlRangeUpper(Sensors::HumidityIn));
+    }, Qt::QueuedConnection);
+
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,
+            m_tableIntervals, &TableModelIntervals::fillFromDeviceData, Qt::QueuedConnection);
+
+    connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,
+            m_logRepository, &LogRepository::setInspectionDates, Qt::QueuedConnection);
+    connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,
+            m_dataBridge, &DataBridge::onInspectionsReady, Qt::QueuedConnection);
+
+    // LogRepository needs the current measure interval for its violation/norm-time
+    // calculations (see logrepository.h). Connected straight to SerialManager's
+    // payload-carrying signal rather than reading DeviceStatus's cache off the back of
+    // its own proxied intervalReadFinished() — DeviceStatus listens to the same
+    // SerialManager signal independently, and going through it here would race against
+    // that independent, separately-queued update (whichever queued handler happens to
+    // run first).
+    connect(m_serialManager, &SerialManager::intervalReadFinished,
+            m_logRepository, &LogRepository::setMeasureInterval, Qt::QueuedConnection);
+
+    // === Логи -> UI (LogRepository пересобирает "cut"/filtered данные сам и уведомляет) ===
+    connect(m_logRepository, &LogRepository::logsDataChanged,
+            m_dataBridge, &DataBridge::onLogDataReady);
+
+    connect(this, &ApplicationContext::daemonFoundDevice,
+            m_serialDispatcher, &SerialProtocolDispatcher::setActiveProtocol);
+    connect(this, &ApplicationContext::daemonFoundDevice,
+            m_serialDispatcher, &SerialProtocolDispatcher::onDeviceFound);
 
     // === Смена активного протокола: обновляем и экспортёров ===
     connect(m_serialDispatcher, &SerialProtocolDispatcher::deviceFound,
@@ -219,25 +248,9 @@ void ApplicationContext::initConnections()
                 m_exportManager->setActivePdf(type);
             });
 
-    connect(this, &ApplicationContext::daemonFoundDevice,
-            m_serialDispatcher, &SerialProtocolDispatcher::setActiveProtocol);
-    connect(this, &ApplicationContext::daemonFoundDevice,
-            m_serialDispatcher, &SerialProtocolDispatcher::onDeviceFound);
-
-    // === Пресеты и таблицы ===
-    connect(m_unifiedStorage, &UnifiedInfoStorage::presetIndexChanged,
-            m_tableIntervals, &TableModelIntervals::fillWithPresetValues);
-
-    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,
-            m_unifiedStorage, &UnifiedInfoStorage::setTableIntervalsData, Qt::QueuedConnection);
+    // === Таблицы (si3k) — подключены напрямую к моделям, без промежуточного storage ===
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFinished,
-            m_unifiedStorage, &UnifiedInfoStorage::setViolationsTable, Qt::QueuedConnection);
-
-    connect(m_unifiedStorage, &UnifiedInfoStorage::violationsDataChanged,
             m_tableViolations, &TableModelViolations::fillFromModel, Qt::QueuedConnection);
-
-    connect(m_tableIntervals, &TableModelIntervals::modelChanged,
-            m_unifiedStorage, &UnifiedInfoStorage::setTableIntervalsData);
 }
 
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context)
@@ -257,11 +270,12 @@ void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, App
 void ApplicationContext::initializeQmlTypes()
 {
     // Singletons
-    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "DeviceInfo", m_unifiedStorage);
+    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "LogRepository", m_logRepository);
+    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "ReportMetadata", m_reportMetadata);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher);
-    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "Si3kTableManager", m_si3kTableHandler);
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "DeviceStatus", m_deviceStatus);
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "Si3kTableGateway", m_si3kTableGateway);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy);
-    // qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SDReader", m_sdReader);
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "Settings", m_settings);
 
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "ExportManager", m_exportManager);

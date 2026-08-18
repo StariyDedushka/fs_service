@@ -11,7 +11,7 @@ Item {
     property bool settingsApplied: false
 
     Connections {
-        target: SerialDispatcher
+        target: DeviceStatus
         function onSettingsWriteFinished() {
             root.settingsApplied = true
         }

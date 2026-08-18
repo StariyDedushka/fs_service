@@ -1,6 +1,7 @@
 add_library(storage STATIC
-    unifiedinfostorage.h
-    unifiedinfostorage.cpp
+    logrepository.h
+    logrepository.cpp
+    reportmetadata.h
     logprocessor.cpp
     logprocessor.h
     # sdreader.cpp
