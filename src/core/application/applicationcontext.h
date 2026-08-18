@@ -22,6 +22,7 @@ class ExportManager;
 class IExportDataProvider;
 class LogRepository;
 class ReportMetadata;
+class SDManager;
 #include "databridge.h"
 
 class ApplicationContext : public QObject {
@@ -72,6 +73,7 @@ private:
     SerialProtocolDispatcher *m_serialDispatcher = nullptr; // главный поток
     DeviceStatus *m_deviceStatus = nullptr;                 // главный поток
     Si3kTableGateway *m_si3kTableGateway = nullptr;         // главный поток
+    SDManager *m_sdManager = nullptr;                       // главный поток, own worker thread internally
 
     // --- Экспорт ---
     IExportDataProvider *m_exportDataProvider = nullptr;    // ExportDataAggregator

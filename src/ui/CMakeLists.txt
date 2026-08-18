@@ -17,6 +17,10 @@ qt_add_qml_module(ui
         qml/ReportsPage.qml
         qml/ChartsPage.qml
         qml/HelpPage.qml
+        qml/HelpContent.qml
+        qml/HelpSection.qml
+        qml/HelpBlock.qml
+        qml/HelpNavItem.qml
         qml/DevicePage.qml
         qml/LabeledField.qml
         qml/LabeledCheckbox.qml

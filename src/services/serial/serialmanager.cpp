@@ -13,8 +13,21 @@ SerialManager::SerialManager(QObject *parent)
               return requestData(cmd, interPacketMs, globalMs);
           }))
 {
-    connect(m_transport, &SerialTransport::errorOccurred, this, [](QSerialPort::SerialPortError error) {
+    connect(m_transport, &SerialTransport::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
         Logger::logWarning(QString("Serial transport error: %1").arg(static_cast<int>(error)));
+        // ResourceError is what QSerialPort reports when the underlying device
+        // physically disappears (USB unplugged) while the port is open — previously
+        // only logged, so nothing downstream (SerialProtocolDispatcher, DeviceStatus,
+        // MainPage.qml's tab-enabling) ever found out the device was gone. Close
+        // directly rather than going through closeSerialPort()'s resetSpeed(), which
+        // would try to negotiate a baud rate with a port that no longer has a device
+        // on the other end and just block for its timeout.
+        if (error == QSerialPort::ResourceError && m_transport->isOpen()) {
+            Logger::logWarning("Device appears to have been physically disconnected");
+            stopPollTimer();
+            m_transport->close();
+            emit disconnected();
+        }
     });
 
     connect(this, &SerialManager::deviceFound, this, [this](const QString&) {

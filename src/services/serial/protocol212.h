@@ -127,6 +127,7 @@ public:
     bool supportsControlFlags() const override;
     bool supportsControlRanges() const override;
     bool hasControlRange(Sensors::ReadingType range) override;
+    bool supportsSdCard() const override { return true; }
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;

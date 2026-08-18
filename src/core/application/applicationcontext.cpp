@@ -7,6 +7,7 @@
 #include "devicestatus.h"
 #include "si3ktablehandler.h"
 #include "si3ktablegateway.h"
+#include "sdmanager.h"
 #include "protocol102.h"
 #include "protocol212.h"
 #include "protocolsi3k.h"
@@ -38,6 +39,10 @@ ApplicationContext::ApplicationContext(QObject *parent, const QMap<QString, bool
     m_reportMetadata = new ReportMetadata(this);
     m_tableIntervals = new TableModelIntervals(this);
     m_tableViolations = new TableModelViolations(m_tableIntervals, this);
+    // Independent of the serial thread/dispatcher entirely — SD reading is optional,
+    // self-contained (owns its own worker thread internally), and only feeds the same
+    // LogRepository the serial path already feeds. See initConnections().
+    m_sdManager = new SDManager(this);
 
     // Settings
     initSettings();
@@ -215,6 +220,19 @@ void ApplicationContext::initConnections()
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,
             m_tableIntervals, &TableModelIntervals::fillFromDeviceData, Qt::QueuedConnection);
 
+    // === SD card import: same LogRepository, same existing pipeline, different source.
+    // SDManager already emits a fully-parsed ProcessedLogBatch (parsed via the same
+    // AbstractSerialProtocol::parseLogs() the serial path uses) and already runs this
+    // handler on the main thread, so no Qt::QueuedConnection is needed here. ===
+    connect(m_sdManager, &SDManager::logDataReady,
+            this, [this](const ProcessedLogBatch &data) {
+        m_logRepository->setLogData(data,
+            m_deviceStatus->getControlRangeLower(Sensors::TemperatureIn),
+            m_deviceStatus->getControlRangeUpper(Sensors::TemperatureIn),
+            m_deviceStatus->getControlRangeLower(Sensors::HumidityIn),
+            m_deviceStatus->getControlRangeUpper(Sensors::HumidityIn));
+    });
+
     connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,
             m_logRepository, &LogRepository::setInspectionDates, Qt::QueuedConnection);
     connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,
@@ -275,6 +293,7 @@ void ApplicationContext::initializeQmlTypes()
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SerialDispatcher", m_serialDispatcher);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "DeviceStatus", m_deviceStatus);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "Si3kTableGateway", m_si3kTableGateway);
+    qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SDManager", m_sdManager);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy);
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "Settings", m_settings);
 

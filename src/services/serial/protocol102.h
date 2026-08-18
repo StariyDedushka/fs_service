@@ -124,6 +124,7 @@ public:
 
     QString type() const override { return QStringLiteral("102"); }
     bool hasControlRange(Sensors::ReadingType range) override;
+    bool supportsSdCard() const override { return true; }
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     QByteArray buildResetBaudRateCommand() override;

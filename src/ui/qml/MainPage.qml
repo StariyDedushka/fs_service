@@ -50,22 +50,40 @@ Item {
                 anchors.margins: AppTheme.spacingLarge
                 spacing: AppTheme.spacingMedium
 
-                DisplayField {
-                    id: deviceNameIndicator
-                    labelText: qsTr("Устройство")
-                    implicitWidth: 100; implicitHeight: 40
-                    labelWidth: 90
-                    rectBorderColor: AppTheme.border
-                    rectColor: AppTheme.surface
-                    rectRadius: AppTheme.radiusControl
-                    contentsText: {
-                        if(device === "si3k")
-                            return qsTr("СИ-3К")
-                        else if(device === "102")
-                            return qsTr("102")
-                        else if(device === "212")
-                            return qsTr("212")
-                        else return " "
+                // Both pairs share one layout: a small grayish label on top, the
+                // actual value in a bordered box directly beneath it.
+                Column {
+                    spacing: AppTheme.spacingXSmall
+
+                    Text {
+                        text: qsTr("Устройство")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSecondary
+                    }
+
+                    Rectangle {
+                        id: deviceNameIndicator
+                        implicitWidth: 180; implicitHeight: 40
+                        color: AppTheme.surface
+                        border.width: 1
+                        border.color: AppTheme.border
+                        radius: AppTheme.radiusControl
+
+                        Text {
+                            anchors.centerIn: parent
+                            font.pointSize: 14
+                            color: AppTheme.textPrimary
+                            verticalAlignment: Text.AlignVCenter
+                            text: {
+                                if(device === "si3k")
+                                    return qsTr("СИ-3К")
+                                else if(device === "102")
+                                    return qsTr("102")
+                                else if(device === "212")
+                                    return qsTr("212")
+                                else return " "
+                            }
+                        }
                     }
                 }
 
@@ -76,7 +94,6 @@ Item {
                         text: qsTr("Состояние")
                         color: AppTheme.textSecondary
                         font.pixelSize: AppTheme.fontSecondary
-                        width: 70
                     }
 
                     Rectangle {

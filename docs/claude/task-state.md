@@ -1,5 +1,9 @@
 # Task state — UnifiedInfoStorage removal / serial layer rewrite
 
+**Unrelated feature built in this same session, tracked separately**: SD card log
+reading for 102/212, `docs/claude/sd-card.md`. Not part of this refactor — noted here
+only so it's discoverable from this file.
+
 **Status: Implementation complete and verified (build clean, runtime smoke-test clean,
 zero QML warnings). `UnifiedInfoStorage` is deleted. A second pass (below, "Round 2")
 further trimmed `SerialProtocolDispatcher`'s proxy surface and split `SerialManager`'s
@@ -130,13 +134,32 @@ deleted." Three changes, each verified with a full rebuild + smoke test:
   here. Verification is build+log-based only; say so plainly, don't imply hardware
   testing happened.
 
+## Round 3: real mid-session disconnect detection, status panel layout
+User report: charts/device tabs stayed enabled after the device disconnected. Root
+cause confirmed by code review: `MainPage.qml`'s `connected`/`dataReceived` reset logic
+on `SerialDispatcher::disconnected` was already correct, and the button-click
+disconnect path (`SerialDispatcher.closeActivePort()`) already round-trips to it
+correctly — but a **physical** disconnect (device unplugged mid-session) never fired
+`disconnected()` at all, since nothing consumed `SerialTransport::errorOccurred`
+beyond logging it. This was exactly the "not yet done" item below. Fixed in
+`SerialManager`'s constructor: on `QSerialPort::ResourceError` (what Qt reports when the
+underlying device physically disappears) while the port is open, it now calls
+`stopPollTimer()`, closes the transport directly (skipping `closeSerialPort()`'s
+`resetSpeed()`, which would otherwise try to negotiate a baud rate with a port that no
+longer has a device on the other end and block for its timeout), and emits
+`disconnected()` — reusing the exact same signal path the button-click disconnect
+already used, so no other file needed to change.
+
+Also: `MainPage.qml`'s status panel restyled so "Устройство" matches "Состояние"'s
+existing label-above-value layout (small gray label, bordered value box beneath) —
+previously "Устройство" used `DisplayField`'s horizontal label-left layout while
+"Состояние" used a vertical one; now both are the same symmetric pair shape.
+
 ## Not yet done (optional follow-on, no correctness impact)
 - `refactoring-plan.md` dead-code sweep (decision #1, remaining part).
 - `Si3kRangeTableHandler` internal cleanup (decision #5, remaining part).
 - `buildCommand`/`calculateChecksum` consolidation across the three protocol classes
   (flagged safe/optional in `data-integrity.md`).
-- Wiring `SerialTransport::errorOccurred` to real mid-session disconnect detection
-  (currently has a live signal path but nothing acts on it meaningfully).
 - The final structured architectural report requested in the original spec (§30/§31) —
   content for it is captured above and across the other `docs/claude/*.md` files, but
   hasn't been assembled into one final document yet.

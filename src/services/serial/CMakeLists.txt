@@ -20,6 +20,12 @@ add_library(serial STATIC
     si3ktablehandler.h
     si3ktablegateway.cpp
     si3ktablegateway.h
+    sdlogextractor.cpp
+    sdlogextractor.h
+    sdreaderworker.cpp
+    sdreaderworker.h
+    sdmanager.cpp
+    sdmanager.h
 )
 
 

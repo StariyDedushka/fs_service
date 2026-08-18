@@ -161,6 +161,11 @@ public:
     virtual QByteArray buildReadTotalTimeCommand() const { return QByteArray(); }
     virtual QVector<TableViolations::ViolationCounters> parseViolationCounters(const QByteArray &, const QByteArray &) const { return {}; }
 
+    // ==================== SD-КАРТА ====================
+    // Only 102/212 write logs to an SD card; default false so ProtocolSi3k (and any
+    // future protocol) doesn't need to override this to stay instantiable.
+    virtual bool supportsSdCard() const { return false; }
+
 protected:
     uint8_t calculateChecksum(uint8_t command, uint8_t data1, uint8_t data2) const {
         return command + data1 + data2;
