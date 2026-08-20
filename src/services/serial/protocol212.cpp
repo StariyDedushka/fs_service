@@ -502,7 +502,7 @@ float Protocol212::parseTemperatureHumidity(Sensors::ReadingType type, const QBy
         break;
     }
     }
-    return result *= 0.1;
+    return result * 0.1;
 
 }
 

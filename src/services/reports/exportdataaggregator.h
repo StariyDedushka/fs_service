@@ -39,23 +39,27 @@ public:
     QString getCompany() const override;
     QString getLocation() const override;
     QString getResponsible() const override;
+    QString getNextCalibrationDate() const override;
+    bool getIsExternalSensor() const override;
     QString getLogStartTimeString() const override;
     QString getLogEndTimeString() const override;
     QString getLogDurationString() const override;
     double getControlRangeLower(Sensors::ReadingType type) const override;
     double getControlRangeUpper(Sensors::ReadingType type) const override;
-    double getMaxTemperature() const override;
-    double getMinTemperature() const override;
-    double getAverageTemperature() const override;
-    double getMedianTemperature() const override;
-    double getMaxHumidity() const override;
-    double getMinHumidity() const override;
-    double getAverageHumidity() const override;
-    double getAverageWeightedHumidity() const override;
+    double getMaxTemperature(bool external = false) const override;
+    double getMinTemperature(bool external = false) const override;
+    double getAverageTemperature(bool external = false) const override;
+    double getMedianTemperature(bool external = false) const override;
+    double getMaxHumidity(bool external = false) const override;
+    double getMinHumidity(bool external = false) const override;
+    double getAverageHumidity(bool external = false) const override;
+    double getAverageWeightedHumidity(bool external = false) const override;
     QString getNormTimeString() const override;
     QString getOvercoolingTimeString() const override;
     QString getOverheatingTimeString() const override;
     QString getViolationTimeString() const override;
+    QString getUnderHumidTimeString() const override;
+    QString getOverHumidTimeString() const override;
     // UnifiedInfoStorage::checkForExceedingViolations() (the only thing that could ever
     // set this flag) was confirmed dead — never called from anywhere, so this was
     // already unconditionally false in practice. Hardcoded here rather than carried

@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QDebug>
+#include <algorithm>
 
 DataBridge::DataBridge(QObject *parent)
     : QObject(parent)
@@ -20,6 +21,8 @@ QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
     QVariantList labels;
     QVariantList temperatures;
     QVariantList humidities;
+    QVariantList temperaturesOut;
+    QVariantList humiditiesOut;
 
     for (const auto& point : data) {
         QString label = QDateTime::fromSecsSinceEpoch(point.timestamp)
@@ -27,6 +30,8 @@ QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
         labels.append(label);
         temperatures.append(point.tempCIn);
         humidities.append(point.humidityIn);
+        temperaturesOut.append(point.tempCOut);
+        humiditiesOut.append(point.humidityOut);
     }
 
 
@@ -34,6 +39,12 @@ QVariantMap DataBridge::buildChartData(const ProcessedLogBatch& data)
     result["labels"] = labels;
     result["temperature"] = temperatures;
     result["humidity"] = humidities;
+    // Internal (tempCIn/humidityIn) are the only series the interactive chart showed
+    // until now; external (tempCOut/humidityOut) are already decoded on every LogPoint
+    // but were discarded here — now forwarded too, for the chart's per-variable
+    // visibility toggles (see chart-datasets.js's *Out dataset configs).
+    result["temperatureOut"] = temperaturesOut;
+    result["humidityOut"] = humiditiesOut;
     result["inspections"] = m_inspections;
 
     return result;
@@ -48,11 +59,14 @@ void DataBridge::updateValueRanges(const QVector<Data::LogPoint>& data)
     double minHum = data.first().humidityIn;
     double maxHum = data.first().humidityIn;
 
+    // Span both internal and external columns — the chart's external-sensor toggles
+    // (temperatureOut/humidityOut) share the same axes as internal, so the axis range
+    // needs to fit whichever series ends up visible, not just internal.
     for (const auto& point : data) {
-        minTemp = qMin(minTemp, point.tempCIn);
-        maxTemp = qMax(maxTemp, point.tempCIn);
-        minHum = qMin(minHum, point.humidityIn);
-        maxHum = qMax(maxHum, point.humidityIn);
+        minTemp = std::min({minTemp, (double)point.tempCIn, (double)point.tempCOut});
+        maxTemp = std::max({maxTemp, (double)point.tempCIn, (double)point.tempCOut});
+        minHum = std::min({minHum, (double)point.humidityIn, (double)point.humidityOut});
+        maxHum = std::max({maxHum, (double)point.humidityIn, (double)point.humidityOut});
     }
 
     double tempRange = qMax(maxTemp - minTemp, 5.0);

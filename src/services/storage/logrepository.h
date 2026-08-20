@@ -73,14 +73,17 @@ public:
     // inspection at the device's own current time.
     QString getLastInspectionDateString() const;
 
-    float getMinTemperature() const;
-    float getMaxTemperature() const;
-    float getAverageTemperature() const;
-    float getMedianTemperature() const;
-    float getMinHumidity() const;
-    float getMaxHumidity() const;
-    float getAverageHumidity() const;
-    float getAverageWeightedHumidity() const;
+    // external=true selects the external-sensor columns (tempCOut/humidityOut) instead
+    // of internal (tempCIn/humidityIn); default false preserves every pre-existing
+    // call site's behavior. See LogProcessor's matching overloads.
+    float getMinTemperature(bool external = false) const;
+    float getMaxTemperature(bool external = false) const;
+    float getAverageTemperature(bool external = false) const;
+    float getMedianTemperature(bool external = false) const;
+    float getMinHumidity(bool external = false) const;
+    float getMaxHumidity(bool external = false) const;
+    float getAverageHumidity(bool external = false) const;
+    float getAverageWeightedHumidity(bool external = false) const;
 
     QString getViolationTimeString() const;
     QString getOvercoolingTimeString() const;

@@ -27,6 +27,7 @@
 #include "pdfexporter102.h"
 #include "pdfexporter212.h"
 #include "pdfexportersi3k.h"
+#include "chartexportbridge.h"
 
 #include <QtWebChannel/QWebChannel>
 
@@ -35,6 +36,7 @@ ApplicationContext::ApplicationContext(QObject *parent, const QMap<QString, bool
 {
     // DataBridge и модели
     m_dataBridge = new DataBridge(this);
+    m_chartExportBridge = new ChartExportBridge(this);
     m_logRepository = new LogRepository(this);
     m_reportMetadata = new ReportMetadata(this);
     m_tableIntervals = new TableModelIntervals(this);
@@ -170,6 +172,7 @@ void ApplicationContext::initExportManager()
                                                      m_reportMetadata, this);
 
     m_exportManager = new ExportManager(m_exportDataProvider, this);
+    m_exportManager->setChartExportBridge(m_chartExportBridge);
 
     // Регистрируем таблицы
     m_exportManager->registerTable("102", new ExportTable102(m_exportDataProvider, m_exportManager));
@@ -231,6 +234,17 @@ void ApplicationContext::initConnections()
             m_deviceStatus->getControlRangeUpper(Sensors::TemperatureIn),
             m_deviceStatus->getControlRangeLower(Sensors::HumidityIn),
             m_deviceStatus->getControlRangeUpper(Sensors::HumidityIn));
+    });
+
+    // SD path has no deviceFound-equivalent signal (see the deviceFound handler below
+    // for the live-path counterpart) — reuse the model type SDManager cached from the
+    // readFile() call so SD-only sessions can still generate a report.
+    connect(m_sdManager, &SDManager::logDataReady,
+            this, [this](const ProcessedLogBatch &) {
+        const QString type = m_sdManager->lastModelType();
+        m_deviceStatus->setModelFromSdRead(type);
+        m_exportManager->setActiveTable(type);
+        m_exportManager->setActivePdf(type);
     });
 
     connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,

@@ -11,6 +11,11 @@ Window {
     visible: true
     title: qsTr("FS Service")
 
+    // Hidden PDF chart rendering surface — see ChartExportView.qml's doc comment.
+    ChartExportView {
+        id: chartExportView
+    }
+
     Rectangle {
         anchors.fill: parent
         color: AppTheme.surfaceMuted

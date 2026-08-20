@@ -19,10 +19,10 @@ Button {
     // permanently accent-colored; removed since every button now behaves the same way
     // regardless of role, so a separate "primary" look no longer applies.
     readonly property bool activeLook: enabled && (hoverHandler.hovered || root.down)
-    property color normalColor: AppTheme.surfaceAlt
+    property color normalColor: AppTheme.controlIdle
     property color activeColor: AppTheme.accent
-    property color normalBorderColor: AppTheme.border
-    property color normalTextColor: AppTheme.textSecondary
+    property color normalBorderColor: AppTheme.controlIdleBorder
+    property color normalTextColor: AppTheme.textPrimary
     property color activeTextColor: "#ffffff"
 
     contentItem: Text {

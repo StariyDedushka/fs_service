@@ -85,48 +85,53 @@ int LogProcessor::scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<D
     return 0;
 }
 
-float LogProcessor::calculateMinTemperature(const QVector<Data::LogPoint>& data) const {
-    float minTemp = data.first().tempCIn;
+float LogProcessor::calculateMinTemperature(const QVector<Data::LogPoint>& data, bool external) const {
+    float minTemp = external ? data.first().tempCOut : data.first().tempCIn;
     for(auto& point : data) {
-        if(point.tempCIn < minTemp)
-            minTemp = point.tempCIn;
+        float value = external ? point.tempCOut : point.tempCIn;
+        if(value < minTemp)
+            minTemp = value;
     }
     return minTemp;
 }
 
-float LogProcessor::calculateMaxTemperature(const QVector<Data::LogPoint>& data) const {
-    float maxTemp = data.first().tempCIn;
-    for(auto& point : data)
-        if(point.tempCIn > maxTemp)
-            maxTemp = point.tempCIn;
+float LogProcessor::calculateMaxTemperature(const QVector<Data::LogPoint>& data, bool external) const {
+    float maxTemp = external ? data.first().tempCOut : data.first().tempCIn;
+    for(auto& point : data) {
+        float value = external ? point.tempCOut : point.tempCIn;
+        if(value > maxTemp)
+            maxTemp = value;
+    }
     return maxTemp;
 }
 
-float LogProcessor::calculateAverageTemperature(const QVector<Data::LogPoint>& data) const {
+float LogProcessor::calculateAverageTemperature(const QVector<Data::LogPoint>& data, bool external) const {
     float average = 0;
     double sum = 0;
     // Проверка внутри цикла:
     for(auto& point : data) {
-        if (qIsNaN(point.tempCIn) || qIsInf(point.tempCIn)) {
+        float value = external ? point.tempCOut : point.tempCIn;
+        if (qIsNaN(value) || qIsInf(value)) {
             qDebug() << "Invalid temperature value at index:" << &point - &data[0];
             continue;
         }
-        sum += point.tempCIn;
+        sum += value;
     }
     average = sum / data.size();
     return average;
 }
 
-float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const {
+float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data, bool external) const {
     double weight = 0;
     double counter = 0;
     double result = 0;
     for(auto& point : data) {
-        if (qIsNaN(point.tempCIn) || qIsInf(point.tempCIn)) {
+        float value = external ? point.tempCOut : point.tempCIn;
+        if (qIsNaN(value) || qIsInf(value)) {
             qDebug() << "Invalid temperature value at index:" << &point - &data[0];
             continue;
         }
-        weight = point.amount * point.tempCIn;
+        weight = point.amount * value;
         counter += point.amount;
         result += weight;
     }
@@ -134,39 +139,42 @@ float LogProcessor::calculateWeightedAverageTemperature(const QVector<Data::LogP
 
 }
 
-float LogProcessor::calculateMinHumidity(const QVector<Data::LogPoint>& data) const {
-    float min = data.first().humidityIn;
+float LogProcessor::calculateMinHumidity(const QVector<Data::LogPoint>& data, bool external) const {
+    float min = external ? data.first().humidityOut : data.first().humidityIn;
     for(auto& point : data) {
-        if(point.humidityIn < min)
-            min = point.humidityIn;
+        float value = external ? point.humidityOut : point.humidityIn;
+        if(value < min)
+            min = value;
     }
     return min;
 }
 
-float LogProcessor::calculateMaxHumidity(const QVector<Data::LogPoint>& data) const {
-    float max = data.first().humidityIn;
+float LogProcessor::calculateMaxHumidity(const QVector<Data::LogPoint>& data, bool external) const {
+    float max = external ? data.first().humidityOut : data.first().humidityIn;
     for(auto& point : data) {
-        if(point.humidityIn > max)
-            max = point.humidityIn;
+        float value = external ? point.humidityOut : point.humidityIn;
+        if(value > max)
+            max = value;
     }
     return max;
 }
 
-float LogProcessor::calculateAverageHumidity(const QVector<Data::LogPoint>& data) const {
+float LogProcessor::calculateAverageHumidity(const QVector<Data::LogPoint>& data, bool external) const {
     float average = 0;
     float sum = 0;
     for(auto& point : data)
-        sum += point.humidityIn;
+        sum += external ? point.humidityOut : point.humidityIn;
     average = sum / data.size();
     return average;
 }
 
-float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const {
+float LogProcessor::calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data, bool external) const {
     float weight = 0;
     float counter = 0;
     float result = 0;
     for(auto& point : data) {
-        weight = point.amount * point.humidityIn;
+        float value = external ? point.humidityOut : point.humidityIn;
+        weight = point.amount * value;
         counter += point.amount;
         result += weight;
     }

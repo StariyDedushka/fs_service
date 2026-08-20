@@ -16,6 +16,7 @@ qt_add_qml_module(ui
         qml/MainPage.qml
         qml/ReportsPage.qml
         qml/ChartsPage.qml
+        qml/ChartExportView.qml
         qml/HelpPage.qml
         qml/HelpContent.qml
         qml/HelpSection.qml

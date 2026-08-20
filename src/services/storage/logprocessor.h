@@ -14,17 +14,20 @@ public:
      * @param incoming data point vector to decimate
      * @param final desired data point amount
      */
-    void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 200);
+    void decimateToSize(QVector<Data::LogPoint>& data, float targetSize = 120);
 
-    float calculateMinTemperature(const QVector<Data::LogPoint>& data) const;
-    float calculateMaxTemperature(const QVector<Data::LogPoint>& data) const;
-    float calculateAverageTemperature(const QVector<Data::LogPoint>& data) const;
-    float calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data) const;
+    // external=true selects tempCOut/humidityOut instead of tempCIn/humidityIn — added
+    // for the report's "which sensor" toggle (ReportMetadata::isExternalSensor); default
+    // false keeps every pre-existing call site's behavior unchanged.
+    float calculateMinTemperature(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateMaxTemperature(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateAverageTemperature(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateWeightedAverageTemperature(const QVector<Data::LogPoint>& data, bool external = false) const;
 
-    float calculateMinHumidity(const QVector<Data::LogPoint>& data) const;
-    float calculateMaxHumidity(const QVector<Data::LogPoint>& data) const;
-    float calculateAverageHumidity(const QVector<Data::LogPoint>& data) const;
-    float calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data) const;
+    float calculateMinHumidity(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateMaxHumidity(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateAverageHumidity(const QVector<Data::LogPoint>& data, bool external = false) const;
+    float calculateWeightedAverageHumidity(const QVector<Data::LogPoint>& data, bool external = false) const;
 
     /**
      * @brief calculates the time of control intervals violation in the input vector

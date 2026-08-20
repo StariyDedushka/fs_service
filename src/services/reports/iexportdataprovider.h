@@ -24,6 +24,8 @@ public:
     virtual QString getCompany() const = 0;
     virtual QString getLocation() const = 0;
     virtual QString getResponsible() const = 0;
+    virtual QString getNextCalibrationDate() const = 0;
+    virtual bool getIsExternalSensor() const = 0;
 
     // Временные метки
     virtual QString getLogStartTimeString() const = 0;
@@ -34,21 +36,24 @@ public:
     virtual double getControlRangeLower(Sensors::ReadingType type) const = 0;
     virtual double getControlRangeUpper(Sensors::ReadingType type) const = 0;
 
-    // Статистика
-    virtual double getMaxTemperature() const = 0;
-    virtual double getMinTemperature() const = 0;
-    virtual double getAverageTemperature() const = 0;
-    virtual double getMedianTemperature() const = 0;
-    virtual double getMaxHumidity() const = 0;
-    virtual double getMinHumidity() const = 0;
-    virtual double getAverageHumidity() const = 0;
-    virtual double getAverageWeightedHumidity() const = 0;
+    // Статистика. external=true selects the external-sensor columns; default false
+    // preserves every pre-existing call site's behavior (see LogProcessor).
+    virtual double getMaxTemperature(bool external = false) const = 0;
+    virtual double getMinTemperature(bool external = false) const = 0;
+    virtual double getAverageTemperature(bool external = false) const = 0;
+    virtual double getMedianTemperature(bool external = false) const = 0;
+    virtual double getMaxHumidity(bool external = false) const = 0;
+    virtual double getMinHumidity(bool external = false) const = 0;
+    virtual double getAverageHumidity(bool external = false) const = 0;
+    virtual double getAverageWeightedHumidity(bool external = false) const = 0;
 
     // Нарушения
     virtual QString getNormTimeString() const = 0;
     virtual QString getOvercoolingTimeString() const = 0;
     virtual QString getOverheatingTimeString() const = 0;
     virtual QString getViolationTimeString() const = 0;
+    virtual QString getUnderHumidTimeString() const = 0;
+    virtual QString getOverHumidTimeString() const = 0;
     virtual bool getIsCriticalViolation() const = 0;
 
     // Специфичные для протоколов параметры

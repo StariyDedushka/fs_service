@@ -3,6 +3,18 @@ let controlRanges = { lower: 0, upper: 0 };
 let dataBridgeGlobal = null;
 let isCanvasReady = false;
 let saveTimeout = null;
+// Interactive chart's per-variable toggle state, driven by ChartsPage.qml's
+// checkboxes via setVisibleVariables(). Internal series default visible (matches the
+// chart's pre-existing always-on behavior); external default hidden (previously not
+// even available).
+let visibleVariables = { temperatureIn: true, temperatureOut: false, humidityIn: true, humidityOut: false };
+// Most recent full dataset, kept so setVisibleVariables() can rebuild the chart's
+// datasets without needing fresh data from C++.
+let lastChartData = null;
+// Set only in the hidden export view (ChartExportView.qml) — page.html is loaded
+// there too, reusing this same script, but that instance's WebChannel registers a
+// chartExportBridge object instead of dataBridge (see initWebChannel()).
+let exportBridgeGlobal = null;
 
 function makeConstantArray(length, value) {
     return Array(length).fill(value);
@@ -112,6 +124,11 @@ function initWebChannel() {
     }
 
     new QWebChannel(qt.webChannelTransport, function(channel) {
+        if (channel.objects.chartExportBridge) {
+            initExportMode(channel.objects.chartExportBridge);
+            return;
+        }
+
         dataBridgeGlobal = channel.objects.dataBridge;
 
         if (!dataBridgeGlobal) {
@@ -149,6 +166,12 @@ function initWebChannel() {
             saveChart();
         });
 
+        if (dataBridgeGlobal.visibleVariablesChanged) {
+            dataBridgeGlobal.visibleVariablesChanged.connect(function(vars) {
+                setVisibleVariables(vars);
+            });
+        }
+
         dataBridgeGlobal.getChartData(function(data) {
             if (!data || !data.labels || data.labels.length === 0) {
                 console.log('No chart data yet, waiting for dataUpdated signal');
@@ -178,6 +201,108 @@ function initWebChannel() {
             observer.observe(canvas);
         }
     });
+}
+
+// --- Export mode: hidden ChartExportView.qml instance only ---------------------
+// Produces the two fixed-range, single-series chart images the 102/212 PDF report
+// embeds (temperature -40..70°C red, humidity 0..100% blue). Reuses the same Chart.js
+// canvas/instance and html2canvas capture mechanism as the interactive chart above —
+// just a different render/capture entry point, not a second chart engine.
+
+function initExportMode(bridge) {
+    exportBridgeGlobal = bridge;
+    console.log('Chart export mode active');
+    bridge.renderRequested.connect(function(variable, labels, values, rangeMin, rangeMax) {
+        renderExportChart(variable, labels, values, rangeMin, rangeMax);
+    });
+}
+
+function renderExportChart(variable, labels, values, rangeMin, rangeMax) {
+    const canvas = document.getElementById('myChart');
+    if (!canvas) {
+        console.error('Canvas element "myChart" not found (export mode)');
+        return;
+    }
+
+    const waitForSize = function(callback, attempts = 0) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            callback();
+        } else if (attempts < 20) {
+            setTimeout(() => waitForSize(callback, attempts + 1), 100);
+        } else {
+            canvas.width = 800;
+            canvas.height = 400;
+            callback();
+        }
+    };
+
+    waitForSize(function() {
+        const ctx = canvas.getContext('2d');
+        if (chart) {
+            chart.destroy();
+            chart = null;
+        }
+
+        const isTemperature = variable === 'temperature';
+        const seriesConfig = {
+            ...(isTemperature ? getTemperatureDatasetConfig() : getHumidityDatasetConfig()),
+            // Sample report: fixed red temperature line, fixed blue humidity line —
+            // distinct from the interactive combined chart's teal/blue palette, since
+            // this is a single-purpose export rendering, not the live chart.
+            borderColor: isTemperature ? 'rgb(224, 0, 0)' : 'rgb(0, 90, 224)',
+            backgroundColor: 'transparent',
+            fill: false,
+            pointRadius: 0,
+            yAxisID: 'y'
+        };
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{ ...seriesConfig, data: values }]
+            },
+            options: {
+                responsive: false,
+                animation: false,
+                layout: { padding: { left: 10, right: 20, top: 10, bottom: 10 } },
+                scales: {
+                    y: {
+                        min: rangeMin,
+                        max: rangeMax,
+                        title: { display: true, text: isTemperature ? 'T, °C' : 'Rh, %' }
+                    },
+                    x: { title: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Chart.js paints synchronously with animation disabled, but a short delay
+        // still lets the canvas fully settle before html2canvas reads its pixels.
+        setTimeout(() => captureForExport(variable), 100);
+    });
+}
+
+function captureForExport(variable) {
+    const canvas = document.getElementById('myChart');
+    if (!canvas || !exportBridgeGlobal) return;
+
+    html2canvas(canvas, {
+        scale: 2,
+        backgroundColor: '#FFFFFF',
+        logging: false
+    })
+        .then(function(renderedCanvas) {
+            const imageData = renderedCanvas.toDataURL('image/png', 1.0);
+            exportBridgeGlobal.deliverImage(variable, imageData);
+        })
+        .catch(function(err) {
+            console.error('captureForExport html2canvas error:', err);
+        });
 }
 
 function scheduleSave() {
@@ -211,20 +336,14 @@ function updateCanvasSize() {
 }
 
 function buildDatasets(data, ranges, length, inspectionData) {
-    const datasets = [
-        {
-            ...getTemperatureDatasetConfig(),
-            data: data.temperature
-        },
-        {
-            ...getUpperBoundDatasetConfig(),
-            data: makeConstantArray(length, ranges.upper)
-        },
-        {
-            ...getLowerBoundDatasetConfig(),
-            data: makeConstantArray(length, ranges.lower)
-        }
-    ];
+    const datasets = [];
+
+    if (visibleVariables.temperatureIn) {
+        datasets.push({ ...getTemperatureDatasetConfig(), data: data.temperature });
+    }
+
+    datasets.push({ ...getUpperBoundDatasetConfig(), data: makeConstantArray(length, ranges.upper) });
+    datasets.push({ ...getLowerBoundDatasetConfig(), data: makeConstantArray(length, ranges.lower) });
 
     // Добавляем инспекции если они есть
     if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
@@ -236,14 +355,55 @@ function buildDatasets(data, ranges, length, inspectionData) {
     }
 
     // Добавляем влажность только если есть ненулевые данные
-    if (data.humidity && data.humidity.some(v => v > 0)) {
-        datasets.push({
-            ...getHumidityDatasetConfig(),
-            data: data.humidity
-        });
+    if (visibleVariables.humidityIn && data.humidity && data.humidity.some(v => v > 0)) {
+        datasets.push({ ...getHumidityDatasetConfig(), data: data.humidity });
+    }
+
+    if (visibleVariables.temperatureOut && data.temperatureOut) {
+        datasets.push({ ...getTemperatureOutDatasetConfig(), data: data.temperatureOut });
+    }
+
+    if (visibleVariables.humidityOut && data.humidityOut) {
+        datasets.push({ ...getHumidityOutDatasetConfig(), data: data.humidityOut });
     }
 
     return datasets;
+}
+
+// Applies a new visibility selection (from ChartsPage.qml's per-variable checkboxes)
+// to the already-created interactive chart, without needing fresh data from C++.
+function setVisibleVariables(vars) {
+    if (!vars) return;
+    visibleVariables = { ...visibleVariables, ...vars };
+    if (!chart || !lastChartData) return;
+
+    const data = lastChartData;
+
+    if (visibleVariables.temperatureIn) {
+        upsertDataset(getTemperatureDatasetConfig(), data.temperature);
+    } else {
+        removeDataset(DATASET_KEYS.TEMPERATURE);
+    }
+
+    if (visibleVariables.humidityIn && data.humidity && data.humidity.some(v => v > 0)) {
+        upsertDataset(getHumidityDatasetConfig(), data.humidity);
+    } else {
+        removeDataset(DATASET_KEYS.HUMIDITY);
+    }
+
+    if (visibleVariables.temperatureOut && data.temperatureOut) {
+        upsertDataset(getTemperatureOutDatasetConfig(), data.temperatureOut);
+    } else {
+        removeDataset(DATASET_KEYS.TEMPERATURE_OUT);
+    }
+
+    if (visibleVariables.humidityOut && data.humidityOut) {
+        upsertDataset(getHumidityOutDatasetConfig(), data.humidityOut);
+    } else {
+        removeDataset(DATASET_KEYS.HUMIDITY_OUT);
+    }
+
+    chart.update({ duration: 0 });
 }
 
 function createChart(data, ranges, valRanges) {
@@ -254,6 +414,7 @@ function createChart(data, ranges, valRanges) {
     }
 
     controlRanges = ranges;
+    lastChartData = data;
     const length = data.labels.length;
     const inspectionData = createInspectionData(data);
 
@@ -371,11 +532,13 @@ function createChart(data, ranges, valRanges) {
 function updateChart(data) {
     if (!chart) return;
 
+    lastChartData = data;
     chart.data.labels = data.labels;
 
     // Обновляем основные датасеты используя централизованные ключи
-    const tempDataset = findDataset(DATASET_KEYS.TEMPERATURE);
-    if (tempDataset) tempDataset.data = data.temperature;
+    if (visibleVariables.temperatureIn) {
+        upsertDataset(getTemperatureDatasetConfig(), data.temperature);
+    }
 
     const upperBoundDataset = findDataset(DATASET_KEYS.UPPER_BOUND);
     if (upperBoundDataset) upperBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.upper);
@@ -392,8 +555,16 @@ function updateChart(data) {
     }
 
     // Обновляем влажность
-    if (data.humidity && data.humidity.some(v => v > 0)) {
+    if (visibleVariables.humidityIn && data.humidity && data.humidity.some(v => v > 0)) {
         upsertDataset(getHumidityDatasetConfig(), data.humidity);
+    }
+
+    // Внешние датчики (только если включены соответствующей галочкой)
+    if (visibleVariables.temperatureOut && data.temperatureOut) {
+        upsertDataset(getTemperatureOutDatasetConfig(), data.temperatureOut);
+    }
+    if (visibleVariables.humidityOut && data.humidityOut) {
+        upsertDataset(getHumidityOutDatasetConfig(), data.humidityOut);
     }
 
     // Обновляем диапазон оси Y

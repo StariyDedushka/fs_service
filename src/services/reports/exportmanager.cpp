@@ -1,6 +1,10 @@
 // exportmanager.cpp
 #include "exportmanager.h"
+#include "chartexportbridge.h"
 #include "logging.h"
+#include <QDateTime>
+#include <QEventLoop>
+#include <QTimer>
 
 ExportManager::ExportManager(IExportDataProvider *dataProvider, QObject *parent)
     : QObject(parent), m_dataProvider(dataProvider) {}
@@ -88,11 +92,71 @@ void ExportManager::generateTable()
 
 void ExportManager::generatePdf()
 {
-    if (m_activePdf) {
-        m_activePdf->createPdf();
-    } else {
+    if (!m_activePdf) {
         emit generationError("No active PDF exporter");
+        return;
     }
+
+    // Chart capture only applies to the shared 102/212 standard report — si3k keeps
+    // its own separate, working chart.png-based pipeline untouched.
+    if (m_chartExportBridge && (m_activePdfId == QStringLiteral("102") || m_activePdfId == QStringLiteral("212"))) {
+        auto [labels, tempValues, humidityValues] = buildChartSeries();
+        QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -40, 70);
+        QImage humidityImage = captureChartImage(QStringLiteral("humidity"), labels, humidityValues, 0, 100);
+        m_activePdf->setChartImages(tempImage, humidityImage);
+    }
+
+    m_activePdf->createPdf();
+}
+
+std::tuple<QVariantList, QVariantList, QVariantList> ExportManager::buildChartSeries() const
+{
+    QVariantList labels, tempValues, humidityValues;
+    if (!m_dataProvider)
+        return {labels, tempValues, humidityValues};
+
+    bool external = m_dataProvider->getIsExternalSensor();
+    const auto data = m_dataProvider->getLogData();
+    for (const auto &point : data) {
+        labels.append(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(point.timestamp))
+                           .toString("dd.MM.yyyy hh:mm"));
+        tempValues.append(external ? point.tempCOut : point.tempCIn);
+        humidityValues.append(external ? point.humidityOut : point.humidityIn);
+    }
+    return {labels, tempValues, humidityValues};
+}
+
+QImage ExportManager::captureChartImage(const QString &variable, const QVariantList &labels,
+                                         const QVariantList &values, double rangeMin, double rangeMax)
+{
+    if (!m_chartExportBridge)
+        return QImage();
+
+    QImage result;
+    bool done = false;
+    QEventLoop loop;
+
+    QMetaObject::Connection conn = connect(m_chartExportBridge, &ChartExportBridge::imageReady,
+        this, [&](const QString &deliveredVariable, const QImage &image) {
+            if (deliveredVariable != variable)
+                return;
+            result = image;
+            done = true;
+            loop.quit();
+        });
+
+    // Safety timeout — the hidden export view's WebEngine process could fail to
+    // load/respond; don't hang PDF generation forever if it does.
+    QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+
+    m_chartExportBridge->requestChart(variable, labels, values, rangeMin, rangeMax);
+    loop.exec();
+
+    disconnect(conn);
+    if (!done)
+        Logger::logWarning(QString("ExportManager: timed out waiting for '%1' chart capture").arg(variable));
+
+    return result;
 }
 
 void ExportManager::setTableSettings(uint timeStep, bool headersOnEachPage)

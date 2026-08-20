@@ -130,7 +130,7 @@ QByteArray SerialTransport::requestData(const QByteArray &commands,
             Logger::logWarning("Bytes written timeout");
         }
 
-        QThread::msleep(40);
+        QThread::msleep(60);
         QDeadlineTimer deadline(globalTimeoutMs);
 
         if (!m_serialPort->waitForReadyRead(globalTimeoutMs)) {

@@ -1,5 +1,8 @@
 add_library(reports STATIC
     abstractpdfexporter.h
+    abstractpdfexporter.cpp
+    chartexportbridge.h
+    chartexportbridge.cpp
     pdfexportersi3k.cpp
     pdfexportersi3k.h
     pdfexporter102.cpp

@@ -5,9 +5,14 @@
 #include <QObject>
 #include <QMap>
 #include <QVector>
+#include <QVariantList>
+#include <QImage>
+#include <tuple>
 #include "abstractexporttable.h"
 #include "abstractpdfexporter.h"
 #include "iexportdataprovider.h"
+
+class ChartExportBridge;
 
 class ExportManager : public QObject
 {
@@ -19,6 +24,11 @@ class ExportManager : public QObject
 
 public:
     explicit ExportManager(IExportDataProvider *dataProvider, QObject *parent = nullptr);
+
+    // Wires the hidden export-only chart rendering surface used to produce the
+    // 102/212 report's two chart images. Optional: without it, generatePdf() just
+    // skips chart capture (charts stay blank in the PDF) rather than failing.
+    void setChartExportBridge(ChartExportBridge *bridge) { m_chartExportBridge = bridge; }
 
     // Регистрация экспортёров
     void registerTable(const QString &id, AbstractExportTable *table);
@@ -59,7 +69,20 @@ signals:
     void generationError(const QString &message);
 
 private:
+    // Builds the (labels, temperature values, humidity values) series the export
+    // chart pipeline needs, from IExportDataProvider::getLogData(), respecting
+    // getIsExternalSensor(). Only used by the 102/212 chart-capture path below.
+    std::tuple<QVariantList, QVariantList, QVariantList> buildChartSeries() const;
+    // Requests one fixed-range single-series chart capture from m_chartExportBridge
+    // and blocks (via a local QEventLoop, not a worker-thread invoke — the hidden
+    // export view's WebEngine round-trip is inherently async on the main thread) until
+    // ChartExportBridge::imageReady() fires for this variable or a safety timeout
+    // elapses.
+    QImage captureChartImage(const QString &variable, const QVariantList &labels,
+                              const QVariantList &values, double rangeMin, double rangeMax);
+
     IExportDataProvider *m_dataProvider;
+    ChartExportBridge *m_chartExportBridge = nullptr;
 
     QMap<QString, AbstractExportTable*> m_tables;
     QMap<QString, AbstractPdfExporter*> m_pdfs;

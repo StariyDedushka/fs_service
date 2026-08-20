@@ -54,36 +54,36 @@ QString LogRepository::getLogDurationString() const {
         .arg(seconds, 2, 10, QChar('0'));
 }
 
-float LogRepository::getMinTemperature() const {
-    return m_processor->calculateMinTemperature(m_logs);
+float LogRepository::getMinTemperature(bool external) const {
+    return m_processor->calculateMinTemperature(m_logs, external);
 }
 
-float LogRepository::getMaxTemperature() const {
-    return m_processor->calculateMaxTemperature(m_logs);
+float LogRepository::getMaxTemperature(bool external) const {
+    return m_processor->calculateMaxTemperature(m_logs, external);
 }
 
-float LogRepository::getAverageTemperature() const {
-    return m_processor->calculateAverageTemperature(m_logs);
+float LogRepository::getAverageTemperature(bool external) const {
+    return m_processor->calculateAverageTemperature(m_logs, external);
 }
 
-float LogRepository::getMedianTemperature() const {
-    return m_processor->calculateWeightedAverageTemperature(m_logs);
+float LogRepository::getMedianTemperature(bool external) const {
+    return m_processor->calculateWeightedAverageTemperature(m_logs, external);
 }
 
-float LogRepository::getMinHumidity() const {
-    return m_processor->calculateMinHumidity(m_logs);
+float LogRepository::getMinHumidity(bool external) const {
+    return m_processor->calculateMinHumidity(m_logs, external);
 }
 
-float LogRepository::getMaxHumidity() const {
-    return m_processor->calculateMaxHumidity(m_logs);
+float LogRepository::getMaxHumidity(bool external) const {
+    return m_processor->calculateMaxHumidity(m_logs, external);
 }
 
-float LogRepository::getAverageHumidity() const {
-    return m_processor->calculateAverageHumidity(m_logs);
+float LogRepository::getAverageHumidity(bool external) const {
+    return m_processor->calculateAverageHumidity(m_logs, external);
 }
 
-float LogRepository::getAverageWeightedHumidity() const {
-    return m_processor->calculateWeightedAverageHumidity(m_logs);
+float LogRepository::getAverageWeightedHumidity(bool external) const {
+    return m_processor->calculateWeightedAverageHumidity(m_logs, external);
 }
 
 QString LogRepository::getDaysSuffix(int days) const {

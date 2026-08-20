@@ -5,6 +5,7 @@
 #include <QtQml/QtQml>
 #include <QPdfWriter>
 #include <QPainter>
+#include <QImage>
 #include <QFileInfo>
 #include <QDesktopServices>
 #include <QUrl>
@@ -20,6 +21,14 @@ public:
         : QObject(parent), m_dataProvider(dataProvider) {}
     virtual ~AbstractPdfExporter() = default;
 
+    // Called by ExportManager, once fresh chart captures are ready, before createPdf()
+    // — replaces the old passive/racy chart.png disk side-channel. See
+    // docs/claude/chart-export.md.
+    void setChartImages(const QImage &temperature, const QImage &humidity) {
+        m_temperatureChartImage = temperature;
+        m_humidityChartImage = humidity;
+    }
+
 public slots:
     virtual void createPdf() = 0;
     virtual QString createHeader() = 0;
@@ -33,6 +42,14 @@ signals:
 
 protected:
     IExportDataProvider *m_dataProvider = nullptr;
+    QImage m_temperatureChartImage;
+    QImage m_humidityChartImage;
+
+    // Shared 102/212 report body (see docs/claude/reports.md) — both exporters call
+    // this unchanged today ("Report(102) == Report(212)"); either is free to stop
+    // delegating and draw its own body the day they need to diverge, with no rewrite
+    // required elsewhere.
+    void drawStandardReport(const QString &filePath);
 
     // Общий метод открытия PDF
     void openPDF(const QString &filePath) const {

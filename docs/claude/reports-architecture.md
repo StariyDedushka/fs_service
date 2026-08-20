@@ -5,6 +5,10 @@ switching, ownership) from the reports library so it can be reused when
 redesigning the serial/protocol layer. Not a description of report-generation
 business logic.
 
+**Frozen snapshot, now historical**: written against the pre-rename architecture
+(`StorageExportAdapter`/`UnifiedInfoStorage`, since renamed/removed). For the current
+state of this library, see `docs/claude/reports.md`.
+
 ## 1. Core interfaces
 
 ### `IExportDataProvider` (`iexportdataprovider.h`)

@@ -68,11 +68,42 @@ function getHumidityDatasetConfig() {
     };
 }
 
+// External-sensor variants — same axes as their internal counterparts (temperature
+// stays on 'y', humidity stays on 'yRight'), never a separate scale, so toggling them
+// on/off never mixes temperature and humidity ranges together.
+function getTemperatureOutDatasetConfig() {
+    return {
+        label: 'Температура внешняя (°C)',
+        yAxisID: 'y',
+        borderColor: 'rgb(155, 89, 182)',
+        backgroundColor: 'rgba(155, 89, 182, 0.2)',
+        tension: 0.1,
+        fill: true,
+        pointRadius: 2,
+        order: 1
+    };
+}
+
+function getHumidityOutDatasetConfig() {
+    return {
+        label: 'Влажность внешняя (%)',
+        yAxisID: 'yRight',
+        borderColor: 'rgb(230, 126, 34)',
+        backgroundColor: 'rgba(230, 126, 34, 0.2)',
+        tension: 0.1,
+        fill: true,
+        pointRadius: 2,
+        order: 2
+    };
+}
+
 // Ключевые метки датасетов для поиска
 const DATASET_KEYS = {
     TEMPERATURE: 'Температура (°C)',
     UPPER_BOUND: 'Верхняя граница',
     LOWER_BOUND: 'Нижняя граница',
     INSPECTION: 'Инспекция',
-    HUMIDITY: 'Влажность (%)'
+    HUMIDITY: 'Влажность (%)',
+    TEMPERATURE_OUT: 'Температура внешняя (°C)',
+    HUMIDITY_OUT: 'Влажность внешняя (%)'
 };

@@ -69,6 +69,12 @@ public:
     // Parses "DD/MM/YYYY HH:MM" (DateTimeInput's format) into the staged dateTime edit.
     Q_INVOKABLE void setDateTimeFromString(const QString &dateTime);
     Q_INVOKABLE void setDateTimeNow();
+    // SD-only sessions never fire onDeviceFound() (SDManager is deliberately independent
+    // of any live connection), so the PDF report would otherwise show a blank device
+    // model. Called by ApplicationContext with the model type the user already picked in
+    // SDCardPage.qml. No-ops while a device is actually connected, so it can never
+    // clobber real (live) device identity with an SD read for a different model.
+    Q_INVOKABLE void setModelFromSdRead(const QString &modelType);
 
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;

@@ -24,12 +24,14 @@ class LogRepository;
 class ReportMetadata;
 class SDManager;
 #include "databridge.h"
+#include "chartexportbridge.h"
 
 class ApplicationContext : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(DataBridge* dataBridge READ getDataBridge CONSTANT FINAL)
+    Q_PROPERTY(ChartExportBridge* chartExportBridge READ getChartExportBridge CONSTANT FINAL)
 
 public:
     explicit ApplicationContext(QObject *parent = nullptr, const QMap<QString, bool>& options = {});
@@ -37,6 +39,7 @@ public:
 
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
     DataBridge *getDataBridge() const { return m_dataBridge; }
+    ChartExportBridge *getChartExportBridge() const { return m_chartExportBridge; }
 
     void initializeQmlTypes();
     void setupDataBridge();
@@ -82,6 +85,7 @@ private:
 
     // --- ViewModels и DataBridge ---
     DataBridge *m_dataBridge = nullptr;
+    ChartExportBridge *m_chartExportBridge = nullptr;   // главный поток, drives ChartExportView.qml
     TableModelIntervals *m_tableIntervals = nullptr;
     TableModelViolations *m_tableViolations = nullptr;
 

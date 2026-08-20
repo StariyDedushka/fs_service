@@ -11,6 +11,8 @@ public:
     explicit PdfExporter102(IExportDataProvider *dataProvider, QObject *parent = nullptr);
 
 public slots:
+    // Standard report body, shared with PdfExporter212 via
+    // AbstractPdfExporter::drawStandardReport() — see that method's doc comment.
     void createPdf() override;
     QString createHeader() override;
     void setInspectionsIncluded(bool included) override { Q_UNUSED(included) }

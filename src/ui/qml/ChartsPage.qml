@@ -11,10 +11,18 @@ import QtMultimedia
 Item {
     id: root
 
-    // Live [0,1] fraction → absolute date/time, computed from the full (un-cut) log
-    // span. Used for the label above the slider so it updates on every drag frame,
-    // without waiting for the debounced LogRepository.setLogDataRange() round-trip.
+    // Bumped whenever LogRepository.logsTimePeriodChanged fires — read (but
+    // otherwise unused) inside formatRangeTime() purely to give its binding a
+    // tracked dependency on "new logs arrived". getLogsStartTime()/getLogsEndTime()
+    // below are Q_INVOKABLE method calls, not property reads, so QML's binding
+    // engine can't see them change on its own; without this, the label stays stuck
+    // showing 1970-epoch time (computed before any logs existed) until the user
+    // first drags the slider, since fromValue/toValue getting reset to 0/1 on load
+    // is a no-op when they're already 0/1 and so never fires a change signal either.
+    property int logsRevision: 0
+
     function formatRangeTime(fraction) {
+        var _dep = root.logsRevision
         var start = LogRepository.getLogsStartTime()
         var end = LogRepository.getLogsEndTime()
         var epoch = start + (end - start) * fraction
@@ -47,6 +55,7 @@ Item {
             function onLogsTimePeriodChanged() {
                 timeRange.fromValue = 0
                 timeRange.toValue = 1
+                root.logsRevision++
             }
         }
     }
@@ -76,6 +85,59 @@ Item {
         verticalAlignment: Text.AlignVCenter
     }
 
+    // Per-variable visibility toggles for the interactive chart above — independent
+    // of the PDF report's fixed two-chart output, purely for on-screen exploration.
+    Row {
+        id: variableToggleRow
+        anchors.top: timePeriodDisplay.bottom
+        anchors.topMargin: 6
+        anchors.horizontalCenter: chartArea.horizontalCenter
+        spacing: AppTheme.spacingMedium
+
+        function pushVisibility() {
+            // Guarded: assigning each checkbox's initial `checked:` literal below
+            // fires checkedChanged during that checkbox's own construction — before
+            // later siblings in this Row exist yet (still null), and before
+            // dataBridgeWrapper (declared later, inside chartArea) exists at all.
+            if (!dataBridgeWrapper) return;
+            dataBridgeWrapper.visibleVariablesChanged({
+                temperatureIn: toggleTempIn ? toggleTempIn.checked : true,
+                temperatureOut: toggleTempOut ? toggleTempOut.checked : false,
+                humidityIn: toggleHumidIn ? toggleHumidIn.checked : true,
+                humidityOut: toggleHumidOut ? toggleHumidOut.checked : false
+            })
+        }
+
+        LabeledCheckbox {
+            id: toggleTempIn
+            labelText: qsTr("Т (внутр.)")
+            fontSize: AppTheme.fontCaption
+            checked: true
+            onActive: variableToggleRow.pushVisibility()
+        }
+        LabeledCheckbox {
+            id: toggleTempOut
+            labelText: qsTr("Т (внешн.)")
+            fontSize: AppTheme.fontCaption
+            checked: false
+            onActive: variableToggleRow.pushVisibility()
+        }
+        LabeledCheckbox {
+            id: toggleHumidIn
+            labelText: qsTr("Вл (внутр.)")
+            fontSize: AppTheme.fontCaption
+            checked: true
+            onActive: variableToggleRow.pushVisibility()
+        }
+        LabeledCheckbox {
+            id: toggleHumidOut
+            labelText: qsTr("Вл (внешн.)")
+            fontSize: AppTheme.fontCaption
+            checked: false
+            onActive: variableToggleRow.pushVisibility()
+        }
+    }
+
     Rectangle {
         id: chartArea
         implicitWidth: parent.width - controlArea.width - 70
@@ -83,7 +145,7 @@ Item {
         radius: 15
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.top: timePeriodDisplay.bottom
+        anchors.top: variableToggleRow.bottom
         anchors.topMargin: 10
         anchors.rightMargin: 30
         anchors.bottomMargin: 30
@@ -111,6 +173,9 @@ Item {
             signal dataUpdated(var data)
             signal controlRangesUpdated(var ranges)
             signal saveChartRequested()
+            // Purely QML-side — driven directly by the checkboxes below, not by any
+            // C++ signal, so no Component.onCompleted relay is needed for this one.
+            signal visibleVariablesChanged(var variables)
 
             Component.onCompleted: {
                 appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
@@ -240,8 +305,46 @@ Item {
                         fieldMaxLength: 20
                     }
                 }
+
+                Column {
+                    spacing: AppTheme.spacingXSmall
+                    Label {
+                        text: qsTr("Следующая поверка")
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
+                    LabeledField {
+                        id: calibrationDateField
+                        onEdited: ReportMetadata.nextCalibrationDate = contents
+                        fieldMaxLength: 20
+                    }
+                }
+
+                Column {
+                    spacing: AppTheme.spacingXSmall
+                    Label {
+                        text: qsTr("Датчик")
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
+                    TabBar {
+                        id: sensorSourceBar
+                        height: 36
+                        currentIndex: ReportMetadata.isExternalSensor ? 1 : 0
+                        onCurrentIndexChanged: ReportMetadata.isExternalSensor = (currentIndex === 1)
+
+                        CustomTabButton {
+                            btnTextContent: qsTr("Внутренний")
+                            height: 36
+                        }
+                        CustomTabButton {
+                            btnTextContent: qsTr("Внешний")
+                            height: 36
+                        }
+                    }
+                }
             }
-        }
+}
     }
 
     Popup {
@@ -390,10 +493,14 @@ Item {
                 LabeledCheckbox {
                     id: setInspectionsOn
                     labelText: qsTr("Включить инспекции в отчёт")
+                    enabled: SerialDispatcher.activeProtocol === "si3k" ? true : false
+                    visible: enabled
                 }
                 LabeledCheckbox {
                     id: setTableOn
                     labelText: qsTr("Включить таблицу в отчёт")
+                    enabled: SerialDispatcher.activeProtocol === "si3k" ? true : false
+                    visible: enabled
                 }
 
                 LabeledField {
@@ -407,6 +514,8 @@ Item {
                 LabeledCheckbox {
                     id: includeHeadersInput
                     property bool includeHeaders: checked ? true : false
+                    enabled: setTableOn.enabled
+                    visible: enabled
                     labelText: qsTr("Заголовки на каждой странице")
                 }
             }

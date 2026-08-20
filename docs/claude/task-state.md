@@ -214,3 +214,112 @@ previously "Устройство" used `DisplayField`'s horizontal label-left la
   triggers. `SerialConnectionManager`'s plain-class-with-no-signals pattern (called
   synchronously by the QObject that still owns the actual signal emissions) is the
   reference for splitting a worker-thread class without rippling its external API.
+
+## New, separately-tracked task: 102/212 PDF report generation
+
+**Status: implementation complete, build clean, offscreen smoke test clean (zero QML/JS
+errors). Not verified against real hardware/SD data — see "What couldn't be tested"
+below.** Full detail in `docs/claude/reports.md` and `docs/claude/chart-export.md`;
+this entry is a pointer + summary, not a duplicate.
+
+Goal: reproduce the report 212 devices already self-generate on SD insertion, from
+either a live device session or an SD-only session, reusing the existing `ExportManager`
+/`AbstractPdfExporter`/`IExportDataProvider` architecture — no parallel report system. A
+sample PDF (`TH212_Graphics_000022.pdf`) was the sole source of truth for structure.
+
+Key changes: `ApplicationContext` now wires `ExportManager::setActiveTable/setActivePdf`
+and `DeviceStatus::setModelFromSdRead()` off `SDManager::logDataReady` too (previously
+SD-only sessions couldn't generate a PDF at all — `m_activePdf` stayed null).
+`ReportMetadata` gained `nextCalibrationDate`/`isExternalSensor` (manual fields, no
+existing computation for either exists). `LogProcessor`/`LogRepository`/
+`IExportDataProvider`'s stat getters gained a `bool external = false` parameter
+(default preserves every existing call site including `PdfExporterSi3k`, verified by
+grep). New `AbstractPdfExporter::drawStandardReport()` is the shared 102/212 report
+body — both `createPdf()` overrides are now one-line calls to it. New
+`ChartExportBridge` + hidden `ChartExportView.qml` (a second `WebEngineView` loading
+the same `temp_chart.js`, not a second chart engine) produce the two fixed-range chart
+images on demand, replacing the old passive/racy `chart.png` disk side-channel — Si3k's
+own chart.png pipeline is untouched. `ChartsPage.qml`'s interactive chart gained four
+per-variable toggle checkboxes (internal/external × temperature/humidity), previously
+decoded-but-discarded data now reachable.
+
+**What couldn't be tested without real data/hardware:** the actual `ChartExportBridge`
+capture round-trip (`requestChart` → JS render → `html2canvas` → `deliverImage` →
+`imageReady`) was verified to *initialize* correctly (both WebChannel objects connect,
+confirmed via offscreen log output — "Chart export mode active" alongside the
+interactive view's own "dataBridge obtained successfully"), but a full `generatePdf()`
+call with real log data was not exercised — no live device or SD card available in this
+environment. Generated PDF visual structure was not compared against the sample beyond
+code-level layout matching (no real dataset to render). The interactive chart's new
+toggle checkboxes were verified not to throw at startup (a real null-guard bug was
+caught and fixed this way — checkbox `checked: true` fires `checkedChanged` during its
+own construction, before later siblings/the `dataBridgeWrapper` id exist yet) but not
+exercised against live chart data.
+
+### Round 2: real-hardware feedback, several fixes
+
+User generated a real report from an SD-read 212 device. Findings and fixes:
+
+- **`ChartExportView.qml` covered the whole app in a white rectangle.** Root cause:
+  it was a separate top-level `Window` positioned off-screen via `x`/`y` — several
+  Linux window managers ignore a new window's requested position and place it
+  themselves (often at/near the origin), showing it as an opaque rectangle on top of
+  everything. Fixed by making it a plain `Item` living inside `Main.qml`'s own
+  `Window` instead, positioned off-screen in the parent's *local* coordinate space —
+  guaranteed to never be composited to screen regardless of WM behavior, since it's
+  not a second OS-level window at all.
+- **XLSX crash on the second report generation** (`ASSERT failure in checkDimensions:
+  "row should start from 1 instead of 0"`). Pre-existing bug in `ExportTable102`/
+  `ExportTable212` (not introduced this task, but only reachable once SD-only sessions
+  could generate reports at all — see the SD-wiring fix above), unrelated to `Si3k`
+  (which already reset correctly). Full detail in `reports.md`.
+- **Report layout, revised after seeing a real render:** landscape orientation (was
+  portrait), header cut down to just Местоположение/Организация/Ответственное лицо
+  evenly spread (device-info block + signature + Датчик checkbox removed — the
+  checkbox row's internal/external labels had been overlapping, made moot by removing
+  it), title made to word-wrap/measure instead of using a fixed box a long date range
+  could overflow, charts placed side by side instead of stacked, and the entire
+  statistics section removed for 102/212 (explicitly requested — Si3k keeps its own,
+  unaffected). See `reports.md` for the current exact layout.
+- **Range slider label showed 1970-epoch time until the user first dragged it.**
+  `ChartsPage.qml`'s live label binding called `LogRepository.getLogsStartTime()`
+  (a Q_INVOKABLE method, not a tracked property) inside its expression — QML's
+  binding engine only re-evaluates on tracked property reads, and the reset-to-[0,1]
+  handler was a no-op the first time (already 0/1 by default), so nothing ever forced
+  a re-evaluation once real log data arrived. Fixed with an explicit `logsRevision`
+  counter bumped on `LogRepository::logsTimePeriodChanged` and read (unused) inside
+  the formatting function, giving the binding a tracked dependency on "new logs
+  arrived".
+
+Status: all four fixes verified via clean rebuild + offscreen smoke test (zero QML/JS
+errors). Real-hardware re-verification of the report's visual output after the layout
+changes was not repeated in this environment — still no hardware/SD access here.
+
+### Round 3: restored device info, actually rendered a test PDF this time
+
+User: the sample PDF has the device's full name/SN/sensor/next-calibration fields (the
+Round 2 simplification had gone too far removing them); charts should be stacked one
+above the other again (not side by side) but vertically compressed so both still fit.
+
+- Restored the Изделие/Датчик checkbox/Серийный №/Следующая поверка + Подпись block,
+  positioned below the 3-field header row. Fixed the checkbox spacing bug properly
+  this time (computed from actual rendered width, not a fixed offset).
+- Charts back to stacked, each scaled to fit half the remaining page height.
+- **Built a temporary `tools/pdftest/` CMake target** (a fake `IExportDataProvider` +
+  synthetic chart images, linked straight against the `reports` library) specifically
+  to render an actual PDF and read it back with the PDF-reading tool, instead of
+  trusting code review alone a third time. This caught a real bug immediately: the
+  chart images were captured at `ChartExportView.qml`'s old 900×500 aspect, so
+  compressing them to fit a short stacked-layout height left them narrow with huge
+  empty gray gutters on either side. Fixed by changing `ChartExportView.qml`'s
+  capture size to 1600×340 (wide/short, matching the layout that actually uses it)
+  and making the chart's card background hug the scaled image's width instead of
+  always spanning the full page. Re-rendered and confirmed the fix visually. The test
+  target and its CMakeLists.txt entry were removed after use — `git status` confirmed
+  no trace left in the tree.
+
+**Lesson for next time:** given `IExportDataProvider` is a small, easily-fakeable
+interface and `AbstractPdfExporter::drawStandardReport()` doesn't depend on Qt GUI
+event loop state, this kind of throwaway render-and-read-back harness is cheap and
+should be the default way to verify PDF/report layout changes in this environment,
+rather than reasoning about `QPainter` coordinate math by eye.

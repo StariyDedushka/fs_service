@@ -17,9 +17,16 @@ QtObject {
 
     readonly property color surface: "#ffffff"
     readonly property color surfaceMuted: "#f5f5f7"
+    // Alternate panel background (side panels, cards) — one step below surfaceMuted.
     readonly property color surfaceAlt: "#f0f1f3"
     readonly property color surfaceAltBorder: "#dcdee1"
     readonly property color border: "#dcdee1"
+
+    // Idle fill for controls (BouncyButton, etc.) — deliberately a shade darker than
+    // both surface and surfaceAlt so a button visibly pops whether it sits on a plain
+    // page or inside a surfaceAlt panel, instead of blending into either.
+    readonly property color controlIdle: "#d6d9dc"
+    readonly property color controlIdleBorder: "#c3c6ca"
 
     readonly property color textPrimary: "#1d1d1f"
     readonly property color textSecondary: "#6e6e73"

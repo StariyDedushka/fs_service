@@ -30,6 +30,14 @@ void DeviceStatus::onDeviceFound(const QString &deviceType)
     emit modelDeviceChanged(deviceType);
 }
 
+void DeviceStatus::setModelFromSdRead(const QString &modelType)
+{
+    if (m_connected)
+        return;
+    m_modelDevice = modelType;
+    emit modelDeviceChanged(modelType);
+}
+
 void DeviceStatus::resetDeviceStatus()
 {
     // A session can see multiple different devices connect one after another, not just

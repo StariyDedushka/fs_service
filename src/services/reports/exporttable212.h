@@ -5,6 +5,7 @@
 #include "abstractexporttable.h"
 #include <xlsxdocument.h>
 #include <xlsxformat.h>
+#include <memory>
 
 class ExportTable212 : public AbstractExportTable
 {
@@ -33,7 +34,11 @@ private:
     QXlsx::Format m_fmtCell;
     QXlsx::Format m_fmtCellOdd;
     QXlsx::Format m_fmtCellEven;
-    QXlsx::Document m_xlsx;
+    // Recreated fresh at the top of every generateTable() call — QXlsx::Document has
+    // no clear()/reset() and Q_DISABLE_COPY rules out reassigning a value member, so
+    // a unique_ptr is the way to get a clean document on each (reused, long-lived)
+    // exporter instance's repeated calls.
+    std::unique_ptr<QXlsx::Document> m_xlsx;
 };
 
 #endif

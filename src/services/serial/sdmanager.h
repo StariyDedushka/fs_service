@@ -74,6 +74,11 @@ public:
     int lastEntryCount() const { return m_lastEntryCount; }
     QDateTime lastPeriodStart() const { return m_lastPeriodStart; }
     QDateTime lastPeriodEnd() const { return m_lastPeriodEnd; }
+    // The model type passed into the most recent readFile() call — SDManager has no
+    // deviceFound-equivalent signal (deliberately independent of any live device), so
+    // ApplicationContext reads this back after logDataReady() to wire up the exporter/
+    // device-identity the same way the live serial path does off deviceFound.
+    QString lastModelType() const { return m_pendingModelType; }
 
     bool cardPresent() const { return m_cardPresent; }
     QString cardVolumeName() const { return m_sdVolumeName; }

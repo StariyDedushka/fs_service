@@ -17,35 +17,41 @@ void ExportTable102::generateTable()
         return;
     }
 
+    // Fresh document + row cursor on every call — this instance is reused for the
+    // lifetime of the app (ExportManager registers it once), so without this a
+    // second generation would keep stale rows from a longer first run, and (before
+    // this reset existed) crashed outright with a QXlsx row-0 assertion.
+    m_xlsx = std::make_unique<QXlsx::Document>();
+    m_row = 1;
+
     initTable();
     createFile();
     generateHeader();
 
     const auto data = m_dataProvider->getLogData();
     for (const auto &entry : data) {
-        m_xlsx.write(m_row, 1,
+        m_xlsx->write(m_row, 1,
                      QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
-        m_xlsx.write(m_row, 2,
+        m_xlsx->write(m_row, 2,
                      QString::number(entry.tempCIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
-        m_xlsx.write(m_row, 3,
+        m_xlsx->write(m_row, 3,
                      entry.tooHot || entry.tooCold ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
-        m_xlsx.write(m_row, 4,
+        m_xlsx->write(m_row, 4,
                      "Да",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
     }
 
-    if (!m_xlsx.saveAs(m_defaultPath)) {
+    if (!m_xlsx->saveAs(m_defaultPath)) {
         Logger::logError("ExportTable102: Failed to save xlsx: " + m_defaultPath);
         emit generationError();
         return;
     }
 
     Logger::logInfo("ExportTable102: Finished generating report: " + m_defaultPath);
-    m_row = 0;
     emit generated();
 }
 
@@ -67,41 +73,41 @@ void ExportTable102::generateHeader()
     if (!m_dataProvider) return;
 
     // Строка 1: Заголовок
-    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 1, m_row, 4), m_fmtTitle);
-    m_xlsx.write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", m_fmtTitle);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 1, m_row, 4), m_fmtTitle);
+    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", m_fmtTitle);
     ++m_row;
 
     // Строка 2: Серийный номер
-    m_xlsx.write(m_row, 1, "Серийный №", m_fmtLabel);
-    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
-    m_xlsx.write(m_row, 2, m_dataProvider->getSn(), m_fmtCell);
+    m_xlsx->write(m_row, 1, "Серийный №", m_fmtLabel);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    m_xlsx->write(m_row, 2, m_dataProvider->getSn(), m_fmtCell);
     ++m_row;
 
     // Строка 3: Период
-    m_xlsx.write(m_row, 1, "Промежуток", m_fmtLabel);
+    m_xlsx->write(m_row, 1, "Промежуток", m_fmtLabel);
     const QString period = "с " +
                            m_dataProvider->getLogStartTimeString() +
                            " по " +
                            m_dataProvider->getLogEndTimeString();
-    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
-    m_xlsx.write(m_row, 2, period, m_fmtCell);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    m_xlsx->write(m_row, 2, period, m_fmtCell);
     ++m_row;
 
     // Строка 4: Заголовки колонок
-    m_xlsx.write(m_row, 1, "Дата/время",  m_fmtHeader);
-    m_xlsx.write(m_row, 2, "T,°С",        m_fmtHeader);
-    m_xlsx.write(m_row, 3, "Нарушение",   m_fmtHeader);
-    m_xlsx.write(m_row, 4, "Контроль",    m_fmtHeader);
+    m_xlsx->write(m_row, 1, "Дата/время",  m_fmtHeader);
+    m_xlsx->write(m_row, 2, "T,°С",        m_fmtHeader);
+    m_xlsx->write(m_row, 3, "Нарушение",   m_fmtHeader);
+    m_xlsx->write(m_row, 4, "Контроль",    m_fmtHeader);
     ++m_row;
 
     // Строка 5: Норма
-    m_xlsx.write(m_row, 1, "Норма", m_fmtLabel);
+    m_xlsx->write(m_row, 1, "Норма", m_fmtLabel);
     const QString norm = "с " +
                          QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
                          " до " +
                          QString::number(m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1);
-    m_xlsx.mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
-    m_xlsx.write(m_row, 2, norm, m_fmtCell);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    m_xlsx->write(m_row, 2, norm, m_fmtCell);
     ++m_row;
 }
 
@@ -148,8 +154,8 @@ void ExportTable102::initTable()
     m_fmtCellEven.setHorizontalAlignment(QXlsx::Format::AlignHCenter);
 
     // Ширина колонок
-    m_xlsx.setColumnWidth(1, 22); // Дата/время
-    m_xlsx.setColumnWidth(2, 14); // T,°C
-    m_xlsx.setColumnWidth(3, 16); // Нарушение
-    m_xlsx.setColumnWidth(4, 14); // Контроль
+    m_xlsx->setColumnWidth(1, 22); // Дата/время
+    m_xlsx->setColumnWidth(2, 14); // T,°C
+    m_xlsx->setColumnWidth(3, 16); // Нарушение
+    m_xlsx->setColumnWidth(4, 14); // Контроль
 }
