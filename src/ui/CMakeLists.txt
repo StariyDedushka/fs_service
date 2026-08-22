@@ -26,6 +26,7 @@ qt_add_qml_module(ui
         qml/DevicePage.qml
         qml/LabeledField.qml
         qml/LabeledCheckbox.qml
+        qml/AppCheckBox.qml
         qml/CustomComboBox.qml
         qml/CustomRangeSlider.qml
         qml/SnapSlider.qml
@@ -84,7 +85,6 @@ qt_add_resources(ui "shader_resources"
 qt_add_resources(ui "font_resources"
     PREFIX "/"
     FILES
-        ../../resources/fonts/Technology.ttf
         ../../resources/fonts/Segment7-4Gml.otf
 )
 

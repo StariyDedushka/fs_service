@@ -9,7 +9,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 20
-        color: "#abcee6"
+        color: AppTheme.wizardPanelAccent
         radius: AppTheme.radiusCard
 
         Column {

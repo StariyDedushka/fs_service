@@ -40,7 +40,7 @@ TextField {
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
         font: parent.font
-        color: "#aaaaaa"
+        color: AppTheme.textPlaceholder
         text: mask.replace(/#/g, placeholder)
         visible: !dateInput.text && !dateInput.activeFocus
     }
@@ -179,7 +179,7 @@ TextField {
     Rectangle {
         id: successIndicator
         anchors.fill: parent
-        color: "#90EE90"
+        color: AppTheme.successFlash
         opacity: 0
         radius: parent.background.radius
 
@@ -330,8 +330,8 @@ TextField {
         implicitWidth: 200
         implicitHeight: 36
         radius: 8
-        color: dateInput.activeFocus ? "#f0f8ff" : "#ffffff"
-        border.color: dateInput.activeFocus ? "#4a90d9" : "#999999"
+        color: dateInput.activeFocus ? AppTheme.accentSoft : AppTheme.surface
+        border.color: dateInput.activeFocus ? AppTheme.accent : AppTheme.mutedGray
         border.width: dateInput.activeFocus ? 2 : 1
 
         Behavior on border.color {

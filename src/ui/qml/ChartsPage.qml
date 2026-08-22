@@ -11,6 +11,26 @@ import QtMultimedia
 Item {
     id: root
 
+    // Set by Main.qml to true exactly when this tab is the StackLayout's current
+    // item. Drives chartSurfaceReady below — see that property's comment for why
+    // this exists (Windows Chart.js rendering bug).
+    property bool isActiveTab: false
+
+    // Latches true the first time this tab becomes active, and never resets.
+    // StackLayout gives every non-current child visible: false — since ChartsPage
+    // isn't the initial tab (MainPage is), its WebEngineView would otherwise be
+    // *constructed* while hidden. A QQuickWebEngineView's Chromium compositor
+    // surface initialized while hidden can fail to ever properly attach on some
+    // Qt/RHI/platform combinations (confirmed root cause of the chart not
+    // appearing on Windows 11, while the always-visible ChartExportView.qml's
+    // identical chart machinery works fine — see docs/claude/chartjs-windows.md).
+    // Deferring construction via the Loader below until the tab has been shown at
+    // least once avoids the "constructed hidden" state entirely; once attached,
+    // StackLayout toggling visible on/off again is fine.
+    property bool chartSurfaceReady: false
+    onIsActiveTabChanged: if (isActiveTab) chartSurfaceReady = true
+    Component.onCompleted: if (isActiveTab) chartSurfaceReady = true
+
     // Bumped whenever LogRepository.logsTimePeriodChanged fires — read (but
     // otherwise unused) inside formatRangeTime() purely to give its binding a
     // tracked dependency on "new logs arrived". getLogsStartTime()/getLogsEndTime()
@@ -97,10 +117,12 @@ Item {
         function pushVisibility() {
             // Guarded: assigning each checkbox's initial `checked:` literal below
             // fires checkedChanged during that checkbox's own construction — before
-            // later siblings in this Row exist yet (still null), and before
-            // dataBridgeWrapper (declared later, inside chartArea) exists at all.
-            if (!dataBridgeWrapper) return;
-            dataBridgeWrapper.visibleVariablesChanged({
+            // later siblings in this Row exist yet (still null), and before the
+            // chart surface (deferred behind chartLoader — see chartSurfaceReady's
+            // comment) has necessarily been loaded at all.
+            var bridge = (chartLoader && chartLoader.item) ? chartLoader.item.dataBridgeWrapper : null
+            if (!bridge) return;
+            bridge.visibleVariablesChanged({
                 temperatureIn: toggleTempIn ? toggleTempIn.checked : true,
                 temperatureOut: toggleTempOut ? toggleTempOut.checked : false,
                 humidityIn: toggleHumidIn ? toggleHumidIn.checked : true,
@@ -152,69 +174,88 @@ Item {
         border.color: AppTheme.border
         color: AppTheme.surface
 
-        QtObject {
-            id: dataBridgeWrapper
-            WebChannel.id: "dataBridge"
-
-            function getChartData() {
-                return appContext.dataBridge.getChartData()
-            }
-            function getControlRanges() {
-                return appContext.dataBridge.getControlRanges()
-            }
-            function saveChartImage(imageData) {
-                console.log("saveChartImage proxy called")
-                appContext.dataBridge.saveChartImage(imageData)
-            }
-            function getValueRanges() {
-                return appContext.dataBridge.getValueRanges()
-            }
-
-            signal dataUpdated(var data)
-            signal controlRangesUpdated(var ranges)
-            signal saveChartRequested()
-            // Purely QML-side — driven directly by the checkboxes below, not by any
-            // C++ signal, so no Component.onCompleted relay is needed for this one.
-            signal visibleVariablesChanged(var variables)
-
-            Component.onCompleted: {
-                appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
-                appContext.dataBridge.controlRangesUpdated.connect(dataBridgeWrapper.controlRangesUpdated)
-                appContext.dataBridge.saveChartRequested.connect(dataBridgeWrapper.saveChartRequested)
-            }
-        }
-
-        WebChannel {
-            id: channel
-            registeredObjects: [dataBridgeWrapper]
-        }
-
-        WebEngineView {
-            id: webView
+        // Deferred: see chartSurfaceReady's comment on root. Constructing the
+        // WebEngineView only once this tab has actually been shown avoids the
+        // hidden-at-construction state that broke chart rendering on Windows 11.
+        Loader {
+            id: chartLoader
             anchors.fill: parent
             anchors.margins: 15
-            url: "qrc:/charts/page.html"
-            settings.javascriptEnabled: true
-            webChannel: channel
+            active: root.chartSurfaceReady
+            sourceComponent: chartSurfaceComponent
+        }
+    }
 
-            onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
-                console.log("[JS]", message, "at line", lineNumber, "in", sourceID)
-            }
+    Component {
+        id: chartSurfaceComponent
 
-            onLoadingChanged: function(loadRequest) {
-                if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
-                    console.log("Chart page loaded")
+        Item {
+            id: chartSurface
+            // Exposed so code outside this Component (pushVisibility() above) can
+            // still reach the bridge via chartLoader.item.dataBridgeWrapper — ids
+            // declared inside a Component are scoped to it, not visible in the
+            // enclosing file's flat id namespace.
+            property alias dataBridgeWrapper: dataBridgeWrapper
+
+            QtObject {
+                id: dataBridgeWrapper
+                WebChannel.id: "dataBridge"
+
+                function getChartData() {
+                    return appContext.dataBridge.getChartData()
+                }
+                function getControlRanges() {
+                    return appContext.dataBridge.getControlRanges()
+                }
+                function saveChartImage(imageData) {
+                    console.log("saveChartImage proxy called")
+                    appContext.dataBridge.saveChartImage(imageData)
+                }
+                function getValueRanges() {
+                    return appContext.dataBridge.getValueRanges()
+                }
+
+                signal dataUpdated(var data)
+                signal controlRangesUpdated(var ranges)
+                signal saveChartRequested()
+                // Purely QML-side — driven directly by the checkboxes above, not by
+                // any C++ signal, so no Component.onCompleted relay is needed for
+                // this one.
+                signal visibleVariablesChanged(var variables)
+
+                Component.onCompleted: {
+                    appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
+                    appContext.dataBridge.controlRangesUpdated.connect(dataBridgeWrapper.controlRangesUpdated)
+                    appContext.dataBridge.saveChartRequested.connect(dataBridgeWrapper.saveChartRequested)
                 }
             }
 
-            profile: WebEngineProfile {
-                onDownloadRequested: function(download) {
-                    const path = StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace("file://", "")
-                    console.log("Path:", path)
-                    download.downloadDirectory = path
-                    download.downloadFileName = "chart.pdf"
-                    download.accept()
-                    console.log("State after accept:", download.state)
+            WebChannel {
+                id: channel
+                registeredObjects: [dataBridgeWrapper]
+            }
+
+            WebEngineView {
+                id: webView
+                anchors.fill: parent
+                url: "qrc:/charts/page.html"
+                settings.javascriptEnabled: true
+                webChannel: channel
+                // No custom profile: falls through to the shared default profile —
+                // matching ChartExportView.qml's exportWebView exactly, instead of
+                // the off-the-record anonymous profile this used to declare (whose
+                // onDownloadRequested handler was dead code from an earlier,
+                // since-superseded "print via browser download" approach — actual
+                // PDF export goes through ChartExportBridge/PdfExporter now).
+
+                onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
+                    console.log("[JS]", message, "at line", lineNumber, "in", sourceID)
+                }
+
+                onLoadingChanged: function(loadRequest) {
+                    if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
+                        console.log("Chart page loaded")
+                    }
                 }
             }
         }

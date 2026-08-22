@@ -80,7 +80,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            font.pointSize: 14
+                            font.pixelSize: 19
                             color: AppTheme.textPrimary
                             verticalAlignment: Text.AlignVCenter
                             text: {
@@ -115,7 +115,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            font.pointSize: 14
+                            font.pixelSize: 19
                             color: AppTheme.textPrimary
                             verticalAlignment: Text.AlignVCenter
                             // NOTE: was previously computed inside Component.onCompleted
@@ -199,7 +199,7 @@ Item {
             Rectangle {
                 id: tableBtnDivider
                 width: 2; height: readTableBtn.height
-                color: "#bbbbbb"
+                color: AppTheme.controlIdleBorder
                 anchors.left: readTableBtn.right
             }
             }

@@ -46,6 +46,7 @@ Item {
                 Label {
                     id: celsiusSign
                     text: "°C"
+                    color: AppTheme.textPrimary
                     font.pixelSize: 45
                     x: 0
                     y: 0
@@ -80,6 +81,7 @@ Item {
             Label {
                 id : humidityDisplayPercent
                 text: "%"
+                color: AppTheme.textPrimary
                 x: humidityDisplay.width + 10
                 y: 50
 
@@ -93,7 +95,7 @@ Item {
             LcdSign1 {
                 id: sensorInnerSign
                 width: 260; height: 30
-                fontSize: 16
+                fontSize: 21
                 backlightColor: background.color
                 contents: qsTr("ВНУТРЕННИЙ")
                 active: root.isInnerSensor
@@ -101,7 +103,7 @@ Item {
             LcdSign1 {
                 id: sensorOuterSign
                 width: 260; height: 30
-                fontSize: 16
+                fontSize: 21
                 backlightColor: background.color
                 contents: qsTr("ВНЕШНИЙ")
                 active: !root.isInnerSensor
@@ -145,6 +147,7 @@ Item {
                 id: colonSeparator
                 y: parent.y - 20
                 text: ":"
+                color: AppTheme.textPrimary
                 font.pixelSize: 70
             }
 
@@ -174,7 +177,7 @@ Item {
             id: controlLabel
             color: Qt.darker(background.color, 1.08)
             text: qsTr("КОНТРОЛЬ")
-            font.pointSize: 16
+            font.pixelSize: 21
             anchors.horizontalCenter: spacer3.horizontalCenter
         }
     }
@@ -256,7 +259,7 @@ Item {
                 id: alarmSign
                 width: 200; height: 25
                 anchors.horizontalCenter: parent.horizontalCenter
-                fontSize: 16
+                fontSize: 21
                 backlightColor: background.color
                 contents: qsTr("ТРЕВОГА")
                 active: false
@@ -271,7 +274,7 @@ Item {
                 id: memorySign
                 width: 160; height: 25
                 anchors.horizontalCenter: parent.horizontalCenter
-                fontSize: 16
+                fontSize: 21
                 backlightColor: background.color
                 contents: qsTr("ПАМЯТЬ")
                 active: false
@@ -280,7 +283,7 @@ Item {
                 id: inspectionSign
                 width: 160; height: 25
                 anchors.horizontalCenter: parent.horizontalCenter
-                fontSize: 16
+                fontSize: 21
                 backlightColor: background.color
                 contents: qsTr("ПОВЕРКА")
                 active: false

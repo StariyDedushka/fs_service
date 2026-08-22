@@ -1,6 +1,7 @@
 #include "application/applicationcontext.h"
 #include <QDir>
 #include <QApplication>
+#include <QQuickStyle>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtWebEngineQuick/QtWebEngineQuick>
 #include "logging.h"
@@ -18,6 +19,21 @@ int main(int argc, char *argv[])
 
   // Web Engine is used for Canvas.js to render charts in a web browser environment
   QtWebEngineQuick::initialize();
+  // Explicit, single cross-platform Quick Controls style — without this, Qt resolves
+  // a different native-feeling default per OS, so custom components built against
+  // one style's assumptions (e.g. AppCheckBox.qml) could look/behave subtly
+  // differently depending on which platform happened to run the app. "Fusion" (not
+  // "Basic") specifically: Fusion is what this app already rendered correctly with
+  // by default before this line existed (confirmed: this is Qt's own default
+  // resolution on Linux when nothing is set) and, unlike "Basic", it already applies
+  // sensible light-theme colors to unstyled native controls (TabBar/Popup/ComboBox/
+  // Label) that this app doesn't explicitly theme everywhere — switching to "Basic"
+  // turned several of those into black-on-black/invisible regressions, since Basic's
+  // own defaults assume the app themes every control explicitly, which this one
+  // doesn't (yet) do. Fusion gets the "one consistent style on every platform" goal
+  // just as well, since it's bundled with every desktop Qt6 install, with none of
+  // that regression risk.
+  QQuickStyle::setStyle("Fusion");
   QApplication a(argc, argv);
   QApplication::setOrganizationName("fs_corp");
   QApplication::setApplicationName("FS Service");

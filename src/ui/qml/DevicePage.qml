@@ -344,7 +344,8 @@ Item {
 
                             Label {
                                 text: qsTr("Дата и время")
-                                font.pointSize: 14
+                                color: AppTheme.textPrimary
+                                font.pixelSize: 19
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 

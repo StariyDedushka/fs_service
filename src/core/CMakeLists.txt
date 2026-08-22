@@ -36,6 +36,7 @@ target_link_libraries(core
     Qt6::Core
     Qt6::Qml
     PRIVATE
+    Qt6::QuickControls2
     services
     utils
 )

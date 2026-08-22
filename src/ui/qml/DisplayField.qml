@@ -28,7 +28,7 @@ Item {
             radius: 8
             Text {
                 id: contents
-                font.pointSize: 14
+                font.pixelSize: 19
                 color: AppTheme.textPrimary
                 anchors.centerIn: parent
                 text: "placeholder"

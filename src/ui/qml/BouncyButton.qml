@@ -23,12 +23,12 @@ Button {
     property color activeColor: AppTheme.accent
     property color normalBorderColor: AppTheme.controlIdleBorder
     property color normalTextColor: AppTheme.textPrimary
-    property color activeTextColor: "#ffffff"
+    property color activeTextColor: AppTheme.textOnAccent
 
     contentItem: Text {
         text: root.text
         font: root.font
-        color: root.enabled ? (root.activeLook ? root.activeTextColor : root.normalTextColor) : "#aaaaaa"
+        color: root.enabled ? (root.activeLook ? root.activeTextColor : root.normalTextColor) : AppTheme.textDisabled
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
 

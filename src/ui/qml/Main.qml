@@ -131,7 +131,14 @@ Window {
                 //                            stack.currentIndex = 1 :
                 //                            stack.currentIndex = 0
             }
-            ChartsPage { id: chartsPage }
+            ChartsPage {
+                id: chartsPage
+                // Drives chartSurfaceReady inside ChartsPage.qml — see that
+                // property's comment (Windows Chart.js rendering fix). Index 1
+                // matches this StackLayout position, same convention loadPage()
+                // already uses throughout this file.
+                isActiveTab: stack.currentIndex === 1
+            }
             // ReportsPage { id: reportsPage }
             DevicePage { id: devicePage }
             DaemonPage { id: daemonPage }

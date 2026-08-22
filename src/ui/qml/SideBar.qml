@@ -3,7 +3,7 @@ import QtQuick.Controls
 
 Rectangle {
     id: root
-    color: "#89bdd6"
+    color: AppTheme.sidebarBackground
     width: expanded ? expandedWidth : minimizedWidth
     height: parent.height
 

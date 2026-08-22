@@ -52,11 +52,11 @@ Rectangle {
 
         hoverEnabled: true
         onEntered: {
-            shader.targetColor = "#CCCCCC"
+            shader.targetColor = AppTheme.iconHoverTint
             cursorShape = Qt.PointingHandCursor
         }
         onExited: {
-            shader.targetColor = "#FFFFFF"
+            shader.targetColor = AppTheme.surface
             cursorShape = Qt.ArrowCursor
         }
     }

@@ -28,40 +28,29 @@ add_library(reports STATIC
     exportdataaggregator.h exportdataaggregator.cpp
 )
 
-# === Путь к собранной статической библиотеке QXlsx ===
-set(QXLSX_ROOT "/home/leonidas/programming/qt_projects/fs_service/include/QXlsx-1.5.0/install")
-
-# Автоматический выбор Debug/Release
-if(CMAKE_BUILD_TYPE MATCHES Debug)
-    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/debug/lib")
-    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/debug/include")
-else()
-    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/release/lib")
-    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/release/include")
-endif()
-
-# Если Debug версия не существует, используем Release
-if(NOT EXISTS "${QXLSX_LIB_DIR}/libQXlsx.a")
-    set(QXLSX_LIB_DIR "${QXLSX_ROOT}/release/lib")
-    set(QXLSX_INCLUDE_DIR "${QXLSX_ROOT}/release/include")
-endif()
-
-# === Подключение заголовочных файлов ===
-# ВАЖНО: QXlsx include сделан PUBLIC, чтобы core тоже видел эти заголовки
+# QXlsx::QXlsx comes from the root CMakeLists.txt's FetchContent_MakeAvailable(QXlsx)
+# — built fresh from source at configure time, so this works on any machine/fresh
+# checkout. This used to instead be a hardcoded absolute path
+# ("/home/leonidas/programming/qt_projects/fs_service/include/QXlsx-1.5.0/install/...")
+# to a manually pre-built libQXlsx.a — broken on any machine other than the one that
+# exact path was typed for (not just "a fresh checkout somewhere else", literally
+# any other username/directory layout), and even there it was a Linux ELF static
+# library, so it could never have worked for a Windows build regardless of path.
+# Its own CMakeLists.txt exports public include dirs via the target already, so no
+# separate QXLSX_INCLUDE_DIR is needed here (same pattern as spdlog::spdlog in
+# src/utils/CMakeLists.txt — see that file's comment for the fuller story).
 target_include_directories(reports
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${QXLSX_INCLUDE_DIR}           # ← ПУБЛИЧНЫЙ доступ к заголовкам QXlsx
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-# === Линковка библиотек ===
 target_link_libraries(reports
     PUBLIC
     Qt6::PrintSupport
     Qt6::Gui
-    ${QXLSX_LIB_DIR}/libQXlsx.a    # ← ПУБЛИЧНЫЙ линк, чтобы core тоже знал о QXlsx
+    QXlsx::QXlsx
     PRIVATE
     utils
     storage

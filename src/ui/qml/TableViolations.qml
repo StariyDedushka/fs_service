@@ -36,16 +36,16 @@ TableView {
             // console.log("QML norm row found: " + normRow)
 
             if(row % 2 != 0)
-                return "#ffffff"
+                return AppTheme.surface
             if(row < normRow)
-                return "#7fd7fa"
+                return AppTheme.tableRowBefore
             if(row > normRow)
-                return "#f5ba56"
-            return "#7ffa8a"
+                return AppTheme.tableRowAfter
+            return AppTheme.tableRowAtNorm
         }
 
         border.width: 1
-        border.color: "#DDDDDD"
+        border.color: AppTheme.border
 
         // Основное отображение текста
         Text {

@@ -7,14 +7,12 @@ Row {
     property alias checked: checkbox.checked
     property alias labelWidth: label.width
     property alias fontSize: label.font.pixelSize
-    property alias checkboxScale: checkbox.scale
     signal active()
     spacing: 15
 
-    CheckBox {
+    AppCheckBox {
         id: checkbox
         onCheckedChanged: root.active()
-        scale: 1.5
     }
 
     Label {

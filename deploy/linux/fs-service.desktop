@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FS Service
+Comment=Configuration and reporting tool for TMFC 102/212/SI-3K data loggers
+Exec=fs_service
+Icon=fs-service
+Terminal=false
+Categories=Utility;Engineering;
+StartupWMClass=fs_service

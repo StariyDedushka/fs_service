@@ -8,13 +8,13 @@ Rectangle {
     property bool active: true
     property color backlightColor: "#0d0d0d"
     property alias contents: contentsText.text
-    property alias fontSize: contentsText.font.pointSize
+    property alias fontSize: contentsText.font.pixelSize
     Text {
         id: contentsText
         anchors.fill: parent
         text: qsTr("ВНУТРЕННИЙ")
         color: root.backlightColor
-        font.pointSize: 16
+        font.pixelSize: 21
         font.bold: true
         horizontalAlignment: Text.AlignHCenter
     }

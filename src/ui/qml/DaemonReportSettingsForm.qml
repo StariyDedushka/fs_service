@@ -10,7 +10,6 @@ Column {
             id: checkDaemonGenReport
             labelText: qsTr("Отчет при запуске")
             checked: Settings.daemonGenReport
-            checkboxScale: 1.5
             onCheckedChanged: {
                 Settings.daemonGenReport = checked
             }
@@ -28,7 +27,6 @@ Column {
             id: checkDaemonGenTable
             labelText: qsTr("Таблица при запуске")
             checked: Settings.daemonGenTable
-            checkboxScale: 1.5
             onCheckedChanged: {
                 Settings.daemonGenTable = checked
             }
@@ -46,7 +44,6 @@ Column {
             id: checkLaunchGui
             labelText: qsTr("Запуск с интерфейсом")
             checked: Settings.daemonLaunchGui
-            checkboxScale: 1.5
             onCheckedChanged: {
                 Settings.daemonLaunchGui = checked
             }

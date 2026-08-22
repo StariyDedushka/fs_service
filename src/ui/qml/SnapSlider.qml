@@ -245,7 +245,7 @@ Item {
         height: track.height + 10
         radius: 5
         color: {
-            if (root.isFullRange) return "#999"
+            if (root.isFullRange) return AppTheme.mutedGray
             return centerMouseArea.pressed ? AppTheme.accentDark : AppTheme.accent
         }
         border { color: "white"; width: 2 }

@@ -1,7 +1,7 @@
 .gitignore
 build/
-*.user
 include/
+*.user
 legacy/
 AppDir/
 fs_service*

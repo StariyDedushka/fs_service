@@ -31,6 +31,30 @@ ComboBox {
         bottomRightRadius: root.popup.visible ? 0 : AppTheme.radiusControl
     }
 
+    // Vector-drawn dropdown arrow — every other visual part of this control (background,
+    // text, popup) is already explicitly themed via AppTheme above, but the indicator was
+    // still left to the QQuickStyle default, which pulls in a style-bundled arrow asset.
+    // Drawing it here removes that last dependency, the same reasoning as AppCheckBox.qml.
+    indicator: Canvas {
+        id: dropArrow
+        x: root.width - width - root.rightPadding / 2
+        y: root.topPadding + (root.availableHeight - height) / 2
+        width: 12
+        height: 8
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.reset()
+            ctx.fillStyle = AppTheme.textSecondary
+            ctx.beginPath()
+            ctx.moveTo(0, height * 0.2)
+            ctx.lineTo(width, height * 0.2)
+            ctx.lineTo(width / 2, height)
+            ctx.closePath()
+            ctx.fill()
+        }
+        Component.onCompleted: requestPaint()
+    }
+
     contentItem: Text {
         leftPadding: 15
         rightPadding: root.indicator.width + root.spacing

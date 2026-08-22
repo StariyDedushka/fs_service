@@ -152,7 +152,7 @@ Item {
                 text: qsTr("Прочитать с SD-карты")
                 font.pixelSize: AppTheme.fontBody
                 font.weight: Font.DemiBold
-                color: hoverHandler.hovered && readButton.enabled ? "#ffffff" : AppTheme.textSecondary
+                color: hoverHandler.hovered && readButton.enabled ? AppTheme.textOnAccent : AppTheme.textSecondary
                 Behavior on color { ColorAnimation { duration: AppTheme.animationNormal } }
             }
 

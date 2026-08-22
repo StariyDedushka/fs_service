@@ -30,6 +30,36 @@ QtObject {
 
     readonly property color textPrimary: "#1d1d1f"
     readonly property color textSecondary: "#6e6e73"
+    // Was scattered as "#aaaaaa"/"#BBBBBB"/"#bbbbbb" literals across several files for
+    // the same disabled/inactive-text role — unified to one value.
+    readonly property color textDisabled: "#bbbbbb"
+    readonly property color textPlaceholder: "#aaaaaa"
+    // Text drawn directly on an accent-colored fill (active buttons, hovered controls).
+    readonly property color textOnAccent: "#ffffff"
+
+    // Shared neutral mid-gray — was "#999999"/"#999" in a couple of unrelated
+    // components (an input's idle border, a slider's "full range" fill); same exact
+    // value, kept as one token rather than two near-duplicates.
+    readonly property color mutedGray: "#999999"
+    // Transient green flash shown on a successful inline form submission (date/time
+    // inputs) — distinct from the success/successSoft pair above, which are for
+    // persistent status text/badges, not a momentary flash.
+    readonly property color successFlash: "#90ee90"
+
+    // Data-table row highlighting (TableIntervals/TableViolations) relative to the
+    // "norm" row.
+    readonly property color tableRowBefore: "#7fd7fa"
+    readonly property color tableRowAfter: "#f5ba56"
+    readonly property color tableRowAtNorm: "#7ffa8a"
+
+    // Toolbar icon recolor target on hover (StackedIconButton's shader effect).
+    readonly property color iconHoverTint: "#cccccc"
+
+    // Two distinct saturated-blue panel backgrounds (SideBar, the Setup Wizard's
+    // report-settings step) — kept as separate tokens since nothing confirms they're
+    // meant to be the same color, just centralized out of inline literals.
+    readonly property color sidebarBackground: "#89bdd6"
+    readonly property color wizardPanelAccent: "#abcee6"
 
     readonly property int radiusCard: 12
     readonly property int radiusControl: 8
