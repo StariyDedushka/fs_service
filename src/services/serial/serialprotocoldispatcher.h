@@ -97,17 +97,17 @@ signals:
     void readingStarted();
     void readingFinished();
     void logsReadFinished();
+    void logsReadFailed();
 
 private slots:
     void onDisconnected();
     void onFailedToConnect();
 
 private:
+    // Used only by connectToDevice()'s "already know the protocol" path (reconnect,
+    // not a fresh multi-protocol search) -- searchWithAllProtocols() does its own
+    // full port x protocol scan in a single worker-thread call instead.
     void connectWithRecovery();
-    /**
-     * @brief searches for a device trying a new protocol until it receives a valid answer
-     */
-    void searchNextProtocol();
     /**
      * @brief this class is wrapping and controlling the serial manager class including routing signals through itself
      */
@@ -127,8 +127,8 @@ private:
 
     QString m_activeProtocol;
     QString m_activePort;
-    QStringList m_pendingProtocols;
-    // multithreading protection variable
+    // Guards against searchWithAllProtocols() being re-entered while a previous
+    // worker-thread scan is still in flight.
     bool m_isSearching = false;
 };
 

@@ -23,10 +23,14 @@ Item {
         }
         function onDeviceFound(id) {
             connected = true;
+            tableRight.violationsFailed = false;
+            tableRight.violationsResultReady = false;
         }
         function onDisconnected() {
             connected = false;
             dataReceived = false;
+            tableRight.violationsFailed = false;
+            tableRight.violationsResultReady = false;
         }
     }
 
@@ -222,19 +226,71 @@ Item {
 
             BouncyButton {
                 id: readViolationsBtn
-                enabled: tableRight.enabled && tableRight.rows !== 0
+                // Gated on violationsResultReady (an actual result has arrived), not
+                // a flag this button's own click handler sets -- readViolationCounters()
+                // is also called from the main "Загрузить" download flow (btnConnect's
+                // case 2 below), completely independent of this button ever being
+                // clicked. Tracking "checked" only from this button's own onClicked
+                // meant a result arriving via that other path never hid this button,
+                // leaving it visible on top of the result text once one appeared.
+                enabled: tableRight.isVisible && !tableRight.violationsResultReady
                 visible: enabled
-                anchors.top: tableRight.bottom
-                anchors.horizontalCenter: tableRight.horizontalCenter
-                anchors.margins: 20
-                topLeftRadius: 0
-                topRightRadius: 0
-                width: tableRight.width / 2; height: 40
+                anchors.centerIn: tableRight
+                width: 120; height: 50
                 text: qsTr("Прочитать")
                 onClicked: {
                     Si3kTableGateway.readViolationCounters()
                 }
+            }
 
+            // Shown instead of the button once a check has completed and found
+            // nothing -- same spot, styled to read as inactive/informational rather
+            // than as another actionable control. Gated on violationsResultReady --
+            // tableRight.rows is already 0 before the read even starts (the table
+            // starts empty), so checking rows === 0 alone made this text appear
+            // instantly on click, before any real result existed, and never got
+            // corrected to the failure text below if the read then actually failed.
+            Text {
+                anchors.centerIn: tableRight
+                visible: tableRight.violationsResultReady && !tableRight.violationsFailed && tableRight.rows === 0
+                color: "#444444"
+                font.pixelSize: 14
+                horizontalAlignment: Text.AlignHCenter
+                width: tableRight.width - 16
+                wrapMode: Text.WordWrap
+                text: qsTr("Данные нарушений не обнаружены")
+            }
+
+            // Shown instead of the button when the read itself failed (no/bad device
+            // response) -- distinct from the "checked, found nothing" text above.
+            Text {
+                anchors.centerIn: tableRight
+                visible: tableRight.violationsResultReady && tableRight.violationsFailed
+                color: "#444444"
+                font.pixelSize: 14
+                horizontalAlignment: Text.AlignHCenter
+                width: tableRight.width - 16
+                wrapMode: Text.WordWrap
+                text: qsTr("Таблица нарушений не найдена")
+            }
+
+            // Both a genuine failure and a genuine (possibly empty) result now come
+            // through explicit signals on Si3kTableGateway -- not inferred from the
+            // model resetting or from row count, both of which are indistinguishable
+            // from "nothing has happened yet" while a read is still in flight.
+            Connections {
+                target: Si3kTableGateway
+                function onViolationCountersReadFinished(count) {
+                    tableRight.violationsResultReady = true
+                    if (count === 0) {
+                        noViolationsPopup.show(qsTr("Данные нарушений не обнаружены"))
+                    }
+                }
+                function onViolationCountersReadFailed() {
+                    tableRight.violationsResultReady = true
+                    tableRight.violationsFailed = true
+                    connectionFailedSound.play()
+                }
             }
 
             TableIntervals {
@@ -251,6 +307,17 @@ Item {
             TableViolations {
                 id: tableRight
                 implicitWidth: 150; implicitHeight: 400
+                // Neither is tied to isVisible by a binding -- explicitly reset back
+                // to false on disconnect/failed-connect below (root's top Connections
+                // block), so a later reconnect gets the button back instead of it
+                // staying permanently used-up from an earlier session.
+                property bool violationsFailed: false
+                // True only once an actual result (success or failure) has arrived --
+                // drives both hiding readViolationsBtn and showing the right text.
+                // Deliberately not driven by that button's own onClicked: reading
+                // violation counters is also triggered from the main "Загрузить"
+                // download flow, independent of this button ever being clicked.
+                property bool violationsResultReady: false
                 isVisible: device === "si3k" && root.dataReceived
                 y: isVisible ? parent.y + 90 : 0
                 x: tableLeft.x + tableLeft.width + 50
@@ -328,6 +395,7 @@ Item {
                         btnConnect.btnState = 0
                         connectionFailedSound.play()
                         connectionProgress.running = false
+                        connectFailedPopup.show(qsTr("Не удалось подключиться к устройству"))
                     }
                     function onReadingStarted() {
                         loadingPopup.open()
@@ -359,6 +427,17 @@ Item {
                 property int counter: 0
                 readonly property int totalReadSteps: 9
                 opacity: 0
+
+                // Explicitly transparent rather than left at the style default: the
+                // visible "card" look already comes entirely from popupContent below,
+                // but leaving the Popup's own background unset meant it fell back to
+                // whatever Qt Quick Controls' active style draws behind/around that --
+                // on Windows specifically this showed up as a black border around the
+                // popup that never appeared on Linux (the two platforms' style
+                // defaults for an unstyled Popup background aren't guaranteed to
+                // match). Matches this session's established rule: no control should
+                // rely on an unthemed style default for something visibly onscreen.
+                background: Item {}
 
                 onOpened: {
                     // timeout.start()
@@ -426,8 +505,18 @@ Item {
                 }
                 Connections {
                     target: SerialDispatcher
-                    function onLogsReadFinished()        { loadingPopup.counter = 9; console.log("logs read succesful") }
+                    function onLogsReadFinished() {
+                        loadingPopup.counter = 9
+                        console.log("logs read succesful")
+                        downloadSuccessPopup.show(qsTr("Данные успешно загружены"))
+                    }
                     function onFailedToConnect()         { loadingPopup.close();   console.log("closing popup, failed to connect") }
+                    function onLogsReadFailed() {
+                        loadingPopup.close()
+                        console.log("closing popup, failed to download")
+                        downloadFailedPopup.show(qsTr("Не удалось загрузить данные с устройства"))
+                        connectionFailedSound.play()
+                    }
                 }
 
                 onCounterChanged: {
@@ -501,6 +590,27 @@ Item {
                         }
                     }
                 }
+            }
+
+            StatusPopup {
+                id: downloadSuccessPopup
+                isSuccess: true
+            }
+
+            StatusPopup {
+                id: connectFailedPopup
+                isSuccess: false
+            }
+
+            StatusPopup {
+                id: downloadFailedPopup
+                isSuccess: false
+            }
+
+            // No violations found is a good outcome, not a failure -- styled as success.
+            StatusPopup {
+                id: noViolationsPopup
+                isSuccess: true
             }
             }
         }

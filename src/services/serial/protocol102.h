@@ -104,6 +104,7 @@ public:
     uint8_t getControlFlagsEepromLength() const override;
     uint8_t parseControlFlags(const QByteArray &data) const override;
     QByteArray buildSetControlFlagsCommand(uint8_t flags) const override;
+    std::map<Sensors::ReadingType, std::pair<int, int>> decodeControlFlags(uint8_t flags) const override;
 
     QByteArray buildSaveSettingsCommand() const override;
     uint8_t getSaveSettingsCommand() const override { return 0x40; }

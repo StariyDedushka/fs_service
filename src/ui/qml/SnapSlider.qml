@@ -371,6 +371,22 @@ Item {
                     }
                 }
                 root.currentIndex = nearest
+                // rightIndex's own declarative binding (rightIndex: currentIndex + 1,
+                // see its property declaration above) only holds until the first time
+                // anything assigns to it directly -- setBothHandles() does exactly
+                // that (needed for three-handle mode, where left/right move
+                // independently), which permanently breaks the binding for every mode,
+                // single-handle included. From that point on, dragging this handle
+                // only ever updated currentIndex, leaving rightIndex stuck at whatever
+                // it was last explicitly set to -- once currentIndex drifted past that
+                // stale value, width (xForIndex(rightIndex) - xForIndex(currentIndex))
+                // went negative and the highlighted bar/handle both disappeared
+                // (the checkpoint dots stayed visible, which is exactly the "collapses
+                // into two points" symptom). Single-handle mode's own invariant is
+                // simply rightIndex === currentIndex + 1, so re-assert it explicitly
+                // here rather than relying on a binding that's already gone by the
+                // time any device's slider gets seeded via setBothHandles().
+                root.rightIndex = Math.min(nearest + 1, root.checkpoints.length - 1)
                 updateRange()
             }
         }

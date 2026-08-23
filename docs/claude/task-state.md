@@ -948,4 +948,699 @@ uncommitted local changes (the 8 bug fixes from the prior round, plus the
 *both* repos, so **neither fs_service's nor the daemon's uncommitted changes will be
 in the built RPM** until both are committed. The script prints a `WARNING` for each
 repo independently when it detects this, but won't block the build.
-project with its own version number, not mentioned in the request, left as-is.
+
+## Real hardware bug fixed: TMFC 102 device corrupted by every command (missing wake burst)
+
+User report: "212 and si3k work properly. 102 has a fatal flaw — something in our
+code is breaking the device completely. It sends the handshake without the first
+byte. It seems like every other request also receives a null first byte." Asked to
+cross-reference `/home/leonidas/programming/qt_projects/FSTool` — a separate,
+unrelated project the user confirmed is a guaranteed-working reference
+implementation for the same TMFC 102/212/si3k serial protocol.
+
+**Root cause, found by reading FSTool's `src/serialportmanager.cpp`
+`SerialPortManager::writeData()`**: before writing *any* command frame that starts
+with `F0 EA E5`, FSTool unconditionally writes a separate 3-byte "wake" burst
+(`F0 00 00`), waits for it to flush (`waitForBytesWritten(30)`), then a 2ms settle
+delay — only then does it write the real 7-byte command frame
+(`F0 EA E5 CMD D1 D2 CS`). This is applied identically to every protocol (102/212/
+si3k) and every command type (reads and writes), in FSTool's shared transport layer,
+not per-protocol code.
+
+**Confirmed absent in both of our implementations**: `fs_service`'s own
+`SerialTransport::requestData()`/`sendCommands()`
+(`src/services/serial/serialtransport.cpp`) and `fs_service_daemon`'s
+`SerialManager::requestData()`/`sendCommands()` both wrote the raw command frame
+directly (`m_serialPort->write(commandList[i])`) with no preceding wake burst at
+all — in either codebase, for any protocol. Also compared `protocol102.cpp` between
+our two repos and FSTool's equivalent handshake/command-byte logic: identical 7-byte
+frame layout (`F0 EA E5 CMD D1 D2 CS`) everywhere — the missing piece was never in
+protocol-specific code, only in the shared transport/write path.
+
+**Why only 102 fails and not 212/si3k, despite the missing wake burst being
+protocol-agnostic**: FSTool applies the wake burst unconditionally to all three
+protocols' frames alike — there's no protocol-specific gating in FSTool either. The
+most consistent read of the evidence is a hardware/firmware sensitivity difference
+between this specific 102 unit and the 212/si3k units already tested, not a
+code-level difference in how our three protocols are handled (there isn't one, in
+either repo) — some devices tolerate a "cold" UART start better than others, and
+this one apparently doesn't.
+
+**This also explains a comment I misdiagnosed two rounds ago**: the daemon's
+original (pre-fix) `SerialManager::splitCommands()` had `commandSize = 9` with a
+comment describing `F0 00 00 EA E5 CMD D1 D2 CS` — at the time I treated this as
+simply a wrong/stale comment and fixed the *size* mismatch bug it was causing
+(`commandSize` 9 → 7). In hindsight this was very likely someone's own earlier,
+incomplete attempt at the same wake-byte concept found here — just merged into one
+malformed 9-byte frame instead of FSTool's two separate writes with a settle delay
+in between. That size-mismatch fix was still correct for the bug it targeted; this
+round is the actual missing wake-burst mechanism itself.
+
+**Fix applied identically in both repos** — new private `writeFrame()` helper,
+replacing the direct `m_serialPort->write(commandList[i])` call in both
+`requestData()` and `sendCommands()`:
+- `fs_service/src/services/serial/serialtransport.h` / `.cpp`:
+  `SerialTransport::writeFrame(const QByteArray &frame)`.
+- `fs_service_daemon/src/serial/serialmanager.h` / `.cpp`:
+  `SerialManager::writeFrame(const QByteArray &frame)`.
+
+Both: if `frame` is ≥3 bytes and starts with `F0 EA E5`, write `F0 00 00` first,
+`waitForBytesWritten(30)`, `QThread::msleep(2)`, then write and return the result of
+writing the real frame — matching FSTool's sequence exactly, applied unconditionally
+(not gated to 102 specifically, matching FSTool's own lack of protocol-specific
+gating, and consistent with the "hardware sensitivity, not protocol-specific code"
+diagnosis above).
+
+**Verified**: full clean `cmake --build .` — both `fs_service` and
+`appfs_service_daemon` compile with no errors. `QT_QPA_PLATFORM=offscreen` smoke run
+of `fs_service` shows no new QML warnings. **Not verified against real hardware** —
+no 102/212/si3k device attached in this environment; the fix is a direct, exact port
+of FSTool's own confirmed-working sequence, not a novel guess, but only the user can
+confirm it actually resolves the corruption on the real 102 unit. Please test and
+report back — if the 102 unit still shows the same symptom, the next thing to check
+would be whether this specific unit needs a *longer* settle delay than FSTool's 2ms,
+or a wake burst before the very first (`0x15` handshake) command specifically issued
+right after `open()`/baud-rate changes, where the port may be "colder" than for a
+mid-session command.
+
+## Round 2: wake-burst fix wasn't enough — two more real bugs found (one fixed, one applied on request)
+
+After the wake-burst fix, user report: "It now doesn't respond to the handshake. It
+worked exactly once and broke after that. Also it returned local log time as year
+2080, which isn't written to its memory." Two separate, real bugs — both pre-existing
+(not introduced by the wake-burst fix; almost certainly just never reachable before
+since 102's handshake was broken until that fix, so a full `readLogs()` cycle for 102
+had likely never actually completed until now).
+
+### Fixed: `Protocol102::parseLogs()` — timestamp drift, not re-syncing to service points
+
+`src/services/serial/protocol102.cpp`. The 102 archive format embeds periodic
+"service point" records (flags `0x2`/`0x3`) throughout the log stream that
+re-establish the actual device timestamp — this is directly analogous to a
+resync/checkpoint marker. The old code read the base timestamp **once**, from a
+fixed bit offset (21) near the very start of the block, then just added 60 seconds
+per subsequent data record all the way to the end of the archive, never re-reading
+any of the embedded service-point records after the first. On a long enough archive
+(this device apparently has a lot of logged history), that single-running-`+60s`
+assumption drifts further from ground truth with every record with nothing to correct
+it — confirmed against FSTool's `SerialPortManager::getBlock()`, which re-reads
+`lastKnownTime` from *every* service-point record it encounters, not just the first.
+A wildly wrong date like 2080 the user confirmed isn't actually on the device is
+exactly the kind of result unbounded drift produces, not device-side corruption.
+
+Rewrote `parseLogs()`'s per-record loop to match FSTool's algorithm exactly: on a
+service-point record (`flag2`/`flag3`), re-extract `daysAfter2015`/`minutes` from
+*that* record's own byte offset (`selectBits(..., i)`, not a fixed offset-0 read) and
+reset `lastKnownTime` from it; on a data record (`flag1`), use the current
+`lastKnownTime` as that point's timestamp, then advance it by 60s for the next point,
+same as before — the difference is only that a later service-point record now
+overrides the running total instead of being ignored. Also switched the first data
+point after a checkpoint to use the checkpoint's own raw time directly (matching
+FSTool) rather than the old code's `+60s`-from-checkpoint convention for the very
+first point — a one-interval semantic difference, not the drift bug itself, but
+adopted for consistency with the reference implementation since there was no
+independent evidence the old convention was intentional.
+
+**Verified**: clean rebuild (`protocol102.cpp` recompiles with zero warnings),
+`fs_service`'s `libserial.a` relinks, full offscreen smoke test clean. **Not verified
+against real hardware or a real archive** — no device or captured log dump available
+in this environment; correctness is by direct structural correspondence to FSTool's
+confirmed-working algorithm, not by re-running the actual parse against real bytes.
+
+### Applied on request: log-read timeout raised 10s → 60s (likely explains "stops responding")
+
+Root cause theory, not proven against hardware but structurally well-supported:
+`SerialManager::readLogs()` reads the whole archive under a **fixed 10-second hard
+deadline** (`requestData(cmd, 100, 10000)`). `SerialTransport::requestData()`'s inner
+read loop keeps accepting new bytes as they arrive, but is still bounded by an
+absolute `QDeadlineTimer(globalTimeoutMs)` — once 10s of wall-clock time passes, it
+stops, *even if data is still actively streaming in*. FSTool's equivalent
+(`readFlashAddr`) has no such fixed cap at all: it resets its retry countdown every
+time new bytes arrive and only gives up after a sustained *stall* (~170 consecutive
+40ms slices with zero progress, not a fixed total time). If this 102 unit's archive
+(plausibly large, given "a lot of logged history" per the timestamp-drift bug above)
+takes longer than 10s to fully arrive even at 115200 baud, our code would cut the
+transfer off mid-stream — corrupting the tail of what `parseLogs()` then has to work
+with (compounding the date bug further) *and* leaving the device mid-transmission
+when the very next command (the baud-rate reset) goes out right after, which is a
+very plausible way for a device to end up ignoring/not-responding-to everything that
+follows. Consistent with 212 "working": 212's archive may simply be small enough to
+always finish inside the old 10s window. si3k never exercises this at all — its
+`buildSetBaudRateCommand`/`buildResetBaudRateCommand` are both stubbed to return
+empty in this codebase, so si3k's `readLogs()` never switches to 115200 or hits this
+timeout in the first place; it isn't a valid comparison point either way.
+
+**Deliberately not applied**: restructuring `SerialTransport::requestData()` itself
+into a fully progress-based (no fixed cap) wait, matching FSTool exactly — that
+method is shared by every command this app sends, including many small ones where an
+unbounded progress-based wait risks hanging far too long against a genuinely dead or
+disconnected port. Flagged as the more thorough fix if 60s still isn't enough, but a
+much bigger-blast-radius change than raising one call site's timeout, so left for a
+deliberate follow-up rather than bundled in here.
+
+**Change**: `SerialManager::readLogs()`'s `requestData(m_protocol->buildReadLogsCommand(), 100, 10000)`
+→ `..., 100, 60000)` — the log-read call only; no other `requestData()` call site
+touched. **Verified**: clean rebuild, no warnings. **Not verified against real
+hardware** — same standing limitation as the rest of this round; only the user can
+confirm whether 60s is actually enough for this device's archive, or whether the
+progress-based rewrite ends up being necessary after all.
+
+## Round 3: real hardware log obtained — both round-2 diagnoses were corrected
+
+User re-tested and reported: log read now completes fully, but the resulting date is
+"completely wrong - 2024" (previously 2080), and the device still stops responding
+after a safe disconnect. Then shared the actual pasted console output from a real
+102-device session, and separately it turned out the app's own spdlog file
+(`~/.fs_service/logs/logs.txt`) exists directly on this dev machine — the session was
+run here, not on a separate Windows box, with a real 102 logger attached. Reading
+that file directly (it has timestamps the pasted console log didn't) resolved both
+open questions with actual evidence instead of further guessing.
+
+### `parseLogs()`: the round-2 "fix" was itself wrong — reverted
+
+The pasted log showed 3933 parsed points collapsing into a reported date range of
+just 44 minutes (`15.11.2024 12:22:00` to `13:06:00`) — impossible for a 1-point-a-
+minute archive. Root cause: `Protocol212::parseLogs()` — confirmed still working —
+uses the exact single-fixed-header-read algorithm the *original* `Protocol102::parseLogs()`
+had, before round 2 changed it. The round-2 change modeled 102's `flags==2/3` records
+on FSTool's `getBlock()`, which re-syncs a timestamp from every such record — but
+that's the wrong model here: `Protocol102::parseControlRange()` independently reads
+the *same* bit range from a `flags==2/3` record as a control-range bitmask ("R"),
+not a timestamp. The archive's real format is one combined 48-bit header record at
+offset 0 (4 bits flags + 1 bit cntrl + 16-bit R + 16-bit DaysAfter2015 + 11-bit
+Minutes = 48 bits exactly, one 6-byte record) — not a repeating checkpoint. Reverted
+`parseLogs()` to the single-header-read algorithm, matching `Protocol212`'s proven
+version exactly (skip `flags==2/3` records rather than re-decoding them, single
+`+60s` running increment from the one header read at bit offset 21). Also added a
+diagnostic log line (`Protocol102::parseLogs header: DaysAfter2015=... Minutes=...
+first16B=...`) so the next real test's log file shows the actual decoded header
+values directly, rather than needing to infer them from the final chart/date-range
+output — the "2024" question (still off, by how much and why, is unresolved) needs
+that data point before guessing further.
+
+### `buildResetBaudRateCommand()`: found and fixed with actual reproducible evidence
+
+Grepping the real spdlog file for every past log-read across this device's history
+(spanning 2026-08-20 and 2026-08-22, three separate sessions) showed the baud-rate
+*reset* (back to 9600, sent via command byte `0x3C`) failing **every single time** —
+either "no response" or "rejected" — while the *switch to* 115200 (command 230, same
+command `buildSetBaudRateCommand` uses) succeeded every time in the same sessions
+("Baud rate changed on PC to 115200" / "Device confirmed working at 115200 baud
+rate"). This is the first hardware-communication finding in this whole
+investigation backed by actual reproducible log evidence rather than static-code
+comparison alone. Root cause: `Protocol102::buildResetBaudRateCommand()` sent a
+different, apparently-unsupported command (`0x3C`) instead of reusing command 230
+with 9600 encoded in the data bytes — which is exactly what FSTool's reference
+implementation does (no separate reset command exists there at all). Since our
+`resetSpeed()` unconditionally forces the *PC-side* port back to 9600 regardless of
+whether the device acknowledged, a device that never accepted the reset would be
+left listening at 115200 while the PC assumes 9600 — a real mismatch that fully
+explains "stops responding" after any session that read logs (which always switches
+to 115200 first).
+
+**Fix applied**: `Protocol102::buildResetBaudRateCommand()` now calls
+`buildSetBaudRateCommand(9600)` (reusing the already-proven-working 230 command);
+`parseResetBaudRateResponse()` now delegates to `parseBaudRateResponse()` (same ack
+byte, 230, since it's the same command now). `Protocol212`/`ProtocolSi3k` were
+**not** touched — they share the identical `0x3C`-based code, but the user has
+reported no issue with 212, and there's no equivalent log evidence for either of
+them failing, so left alone rather than changed on inference alone.
+
+**Verified**: clean rebuild, `protocol102.cpp` recompiles with zero warnings,
+`libserial.a`/`fs_service` relink, offscreen smoke test clean. **Not yet verified
+against real hardware** — this is applied but not yet re-tested on the actual 102
+device. Please re-run a full connect → read logs → disconnect cycle and check: (1)
+whether the device responds normally on the next connection attempt, and (2) the new
+`Protocol102::parseLogs header: ...` log line's `DaysAfter2015`/`Minutes` values, so
+the remaining date question can be resolved from actual decoded data instead of
+further inference.
+
+## Round 4: the "2080" date turned out to not be a bug at all
+
+User's own explanation, after seeing the round-3 findings: the device's log points
+were recorded while its *internal clock* had been set to an incorrect time by the
+user themselves; `parseLogs()` correctly returns whatever time was stored in each
+point, and that's confirmed correct against the chart display. Not a code bug —
+`Protocol102::parseLogs()` stays as reverted in round 3 (single fixed-header read,
+matching `Protocol212`'s proven-working algorithm). The diagnostic log line added in
+round 3 (`Protocol102::parseLogs header: DaysAfter2015=... Minutes=... first16B=...`)
+was left in place — harmless, and useful if a similar question comes up again.
+
+## Round 4: two Windows/UI fixes + three new status popups
+
+### Fixed: black border around the download popup, Windows-only
+
+`MainPage.qml`'s `loadingPopup` (the "Читаем дату и время устройства..." progress
+card) had no explicit `background:` on the `Popup` itself — the visible card look
+came entirely from a child `Rectangle`, but the `Popup`'s own background was left at
+whatever Qt Quick Controls' active style (Fusion) draws by default. Same root cause
+class as the earlier TabBar/ComboBox black-rectangle regressions this session: two
+platforms aren't guaranteed to render an unstyled control default identically. Fixed
+with `background: Item {}`, matching the "no control should rely on an unthemed
+style default for anything visibly onscreen" rule established earlier this session.
+
+### Added: three status popups + a reusable `StatusPopup.qml` component
+
+New file `src/ui/qml/StatusPopup.qml` — a small transient success/failure card
+(vector-drawn checkmark or X on a `Canvas`, same technique as `AppCheckBox.qml`'s
+checkmark; colors from `AppTheme.success`/`successSoft`/`danger`/`dangerSoft`),
+auto-dismissing after 2.5s via a `show(message)` function. Registered in
+`src/ui/CMakeLists.txt`'s `QML_FILES`.
+
+Three instances wired into `MainPage.qml`:
+- `downloadSuccessPopup` (success) — on `SerialDispatcher.onLogsReadFinished`.
+- `connectFailedPopup` (failure) — on `SerialDispatcher.onFailedToConnect` (in
+  `btnConnect`'s existing Connections block, alongside the button-state reset and
+  sound that were already there).
+- `downloadFailedPopup` (failure) — on a **new** `logsReadFailed()` signal.
+
+**New signal added**: `SerialManager::logsReadFailed()` (declared in
+`serialmanager.h`, forwarded through `SerialProtocolDispatcher::logsReadFailed()`
+the same way `logsReadFinished` already is). `SerialManager::readLogs()`'s
+empty-response early-return branch now emits this instead of `logsReadFinished()`.
+This is also a real, independent bug fix found while wiring the new popup: before
+this change, a *failed* log download emitted the exact same signal as a successful
+one, so `loadingPopup`'s completion step ("Чтение завершено!" text + success sound)
+would incorrectly fire even when the read had failed. `loadingPopup` now closes
+(without the success flourish) on `logsReadFailed` too.
+
+### Fixed + redesigned: si3k violation-counters button
+
+User report: "the violations table for the device doesn't show up, including the
+download button it's supposed to have." Root cause, found by reading
+`readViolationsBtn`'s binding: `enabled: tableRight.enabled && tableRight.rows !== 0`
+— the button that's supposed to populate the table required the table to
+**already have rows** before it would enable itself. Since nothing else ever
+populates that table, the button could never turn on through normal use. Removed
+that condition entirely; it now just tracks whether the table is visible and hasn't
+been checked yet this session (`enabled: tableRight.isVisible &&
+!tableRight.violationsChecked`).
+
+Redesigned per the user's request:
+- Size 80×30 (was `tableRight.width / 2` × 40), positioned `anchors.centerIn:
+  tableRight` (was anchored below the table) — appears centered over the table
+  once it's visible (`tableRight.isVisible`, driven by `root.dataReceived`, which
+  the existing top-level `Connections` block already only sets `true` on
+  `SerialDispatcher.onLogsReadFinished` — i.e. already exactly "after the logs are
+  read", no change needed there).
+- On click, sets a new `tableRight.violationsChecked` property and calls the
+  existing `Si3kTableGateway.readViolationCounters()`.
+- If violations are found (`tableRight.rows > 0` after the read), the button just
+  disappears and the table renders the rows normally (already worked once the
+  enable-bug was fixed — no rendering-side bug found).
+- If none are found, the button is replaced by a `Text` in the same spot reading
+  "Данные нарушений не обнаружены" in `AppTheme.textDisabled` (the "slightly grey,
+  looks inactive" token), and a new `noViolationsPopup` (`StatusPopup`, styled as
+  success — finding no violations is a good outcome, not a failure) shows the same
+  message transiently.
+- Detecting "the check just completed, and found nothing" needed `tableViolations`'s
+  `modelReset()` signal specifically, not a `tableRight.rows` change handler —
+  `rows` won't fire a change signal for a table that was already empty and stays
+  empty (0 → 0 isn't a change), which is exactly the case that needs to be detected
+  here. `modelReset()` (inherited from `QAbstractItemModel`, already emitted by the
+  existing `TableModelViolations::fillFromModel()` via `beginResetModel()`/
+  `endResetModel()`) fires unconditionally on every check, whether or not the row
+  count changed.
+- `tableRight.violationsChecked` resets to `false` in the existing top-level
+  `Connections { target: SerialDispatcher }` block's `onDeviceFound`/`onDisconnected`
+  handlers, alongside where `dataReceived`/`connected` already reset — otherwise a
+  second connect/download cycle later in the same app run would find the button
+  permanently used up from the first one.
+
+**Verified**: clean rebuild, no warnings; offscreen smoke test clean (no QML
+binding/parse errors, including the forward-references to `tableRight`/`tableViolations`
+from earlier-declared blocks, which QML resolves at binding-evaluation time rather
+than parse order, matching a pattern already used elsewhere in this same file).
+**Not verified against a real si3k device or a real display** — same standing
+limitation as all UI work this session; please exercise the actual button/popup/
+grey-text states on real hardware and report back.
+
+## Round 5: 102 control ranges (temperature/humidity) — three real bugs found, two fixed
+
+User: "102 has a very peculiar way to write control intervals... Cross-examine FS
+Tool and my application, check what's wrong. It currently doesn't accept values from
+range sliders in the DevicePage. Also sync the combobox for settings ranges on that
+page and the slider." Traced the full read/write/UI path for 102's control ranges
+specifically (102 is unique among the three protocols here — it uses a single raw
+"flags byte" scheme, `supportsControlFlags()`, where 212/si3k both use
+`supportsControlRanges()` instead, which already worked correctly per-sensor).
+
+### Bug 1 (fixed): the read path never actually populated the sliders
+
+`SerialManager::readControlFlags()` (the only control-range read path 102 actually
+takes) read the raw flags byte and emitted `controlRangeReadFinished(Sensors::Flags,
+flags, flags)` — and `DeviceStatus`'s handler for that signal, on seeing
+`type == Sensors::Flags`, only ever stored the raw byte into `m_controlFlags`
+(exposed via `getControlFlags()`, itself dead — grepped, never called from any QML)
+and never decoded it into `m_currentRanges[TemperatureIn]`/`[HumidityIn]`, the map
+`getControlRangeLower/Upper()` actually reads from. So for 102, `DeviceStatus`'s
+notion of the current temperature/humidity range stayed at its default (0, 0)
+forever, regardless of what the device actually reports.
+
+Compounding it: nothing in `DevicePage.qml` ever seeded the sliders from
+`DeviceStatus` on page load or device connect in the first place — the *only* place
+that ever called `sliderTemperature.setBothHandles(...)` from `DeviceStatus` was the
+212-only internal/external `TabBar`'s `onClicked` handlers. 102 has no such tab
+(hidden entirely for non-212 devices), so 102 had **no path at all**, not even a
+manual workaround, to ever show its real current range.
+
+**Fixed**:
+- New `AbstractSerialProtocol::decodeControlFlags(uint8_t flags)` virtual (defaulted
+  to `{}`, only `Protocol102` overrides it) — the exact inverse of the existing
+  `rangesToFlags()` encoder (same boundary tables, `{0,2,8,15,25,30}` for
+  temperature / `{0,20,30,50,65,80}` for humidity), turning the raw byte back into
+  `TemperatureIn`/`HumidityIn` bounds.
+- `SerialManager::readControlFlags()` now also calls `decodeControlFlags()` and
+  emits a proper `controlRangeReadFinished(TemperatureIn/HumidityIn, lower, upper)`
+  for each — reusing `DeviceStatus`'s existing generic (non-`Flags`) handler for
+  those, which already populates `m_currentRanges` correctly, no `DeviceStatus`
+  change needed for this part.
+- `readControlFlags()` now also emits `allControlRangesReadFinished()` at the end
+  (the `supportsControlRanges()` sibling path already did; 102's path never did,
+  which is also why the loading popup's progress counter visibly skipped from 3
+  straight to 6 in the real session log from a few rounds ago — cosmetic, now fixed
+  as a side effect).
+- New `Connections { target: DeviceStatus; function onAllControlRangesRead() {...} }`
+  block in `DevicePage.qml` that seeds both sliders from `DeviceStatus` once that
+  signal fires — the missing initial-seed path 102 never had. Applies to 212 too
+  (skipped for si3k, which uses a separate range-table UI entirely): 212 previously
+  only got seeded via the manual tab click, so this is a pure improvement there as
+  well, not a behavior change to the tab-click path itself (left untouched).
+
+### Bug 2 (fixed): combo and slider were two independent, unsynced controls
+
+`tempCombo` (a 4-option discrete picker) and `sliderTemperature` (continuous, but
+constrained by `checkpoints: [2, 8, 15, 25, 30]` to the same 4 boundaries) each
+called `DeviceStatus.setControlRange(Sensors.TemperatureIn, ...)` independently, with
+no connection to each other — moving one never updated the other. Added a `syncing`
+guard flag on `tempCombo` to prevent the two handlers re-triggering each other
+indefinitely, then: selecting a combo option now also calls
+`sliderTemperature.setBothHandles(...)`; moving the slider to exactly one of the 4
+combo boundary pairs now also sets `tempCombo.currentIndex` to match (a slider
+position spanning multiple checkpoints, e.g. 2–25, has no combo equivalent and just
+leaves the combo alone, which is correct — there's no single combo option to show).
+
+### Bug 3 (found, NOT applied — needs confirmation): control-flags EEPROM address is likely wrong
+
+Cross-referencing FSTool's two 102 control-range code paths:
+- Its **read** (`getControlRange()`): `readFlashAddr(0x0A, 0x02, 0x18, 2)` — reads
+  **2 bytes** starting at flash address `0x18` — but `controlSettings()` then uses
+  **`receivedData[1]`** (i.e., specifically the byte at `0x19`) as the actual mask;
+  byte `0x18` itself is read but deliberately never used.
+- Its **write** (`writeControlSettings()`): `writeToFlashByte(0x19, ...)` — writes
+  directly to `0x19`.
+
+Both of FSTool's paths agree: `0x19` is the real, meaningful control-range-flags
+byte; `0x18` is something else FSTool explicitly discards. `Protocol102::getControlFlagsEeprom()`
+currently returns **`0x18`** — used for *both* our read (`readControlFlags()`, via
+`buildReadEepromCommand`) and write (`buildSetControlFlagsCommand()`, via
+`buildWriteEepromCommand`) paths, which is why they're internally self-consistent
+(round-trips fine within this app) despite very likely targeting the wrong physical
+EEPROM cell — one the device's own firmware doesn't treat as the control-range
+setting at all. This would fully explain "doesn't accept values from range sliders":
+not a rejected write, just a write to a byte the device doesn't act on, while reads
+of that same wrong byte still return *something* self-consistent-looking (matches
+`"Control flags read: 0x04 (channels: 3)"` from an earlier real session — a
+plausible-looking but, per this finding, likely wrong value).
+
+**Applied on request** — user confirmed no authoritative protocol documentation
+exists either way, and approved going with the FSTool cross-reference:
+`Protocol102::getControlFlagsEeprom()` `return 0x18;` → `return 0x19;`.
+
+**Verified (all three bugs)**: clean rebuild across `protocol102.cpp/h`,
+`abstractserialprotocol.h` (triggered a rebuild of `protocol212.cpp`/`protocolsi3k.cpp`
+too, confirming the new defaulted virtual didn't require touching either — they
+correctly inherit the empty default), `serialmanager.cpp`, `devicestatus` (unchanged),
+and `DevicePage.qml`; offscreen smoke test clean after each change including the
+address fix. **Not verified against real hardware** — same standing limitation as
+all serial-communication work this session; this is the fix most worth checking
+first on a real 102 device, since it's the one with no fallback cross-check beyond
+FSTool's own code (no protocol documentation exists for either address).
+
+Address change applied: user confirmed no documentation exists on their end either,
+approved going with the FSTool cross-reference as-is.
+
+## Round 6: violations button sizing/failure state, SnapSlider desync bug, error sounds
+
+### si3k violations button: resized, added a distinct "read failed" state
+
+Resized `readViolationsBtn` 80×30 → 120×50. Added a second failure path alongside
+last round's "checked, found nothing" (`Данные нарушений не обнаружены`): a genuine
+read failure (no/insufficient device response, or wrong protocol active) now shows
+`Таблица нарушений не найдена` in the same spot instead. This needed a new signal
+end to end, since `Si3kRangeTableHandler::readViolationCounters()`'s two early-return
+branches never emitted anything at all before — QML had no way to distinguish
+"still waiting" from "already failed":
+- `Si3kRangeTableHandler::violationCountersReadFailed()` (new signal,
+  `si3ktablehandler.h`/`.cpp`) — emitted in both early-return branches (missing
+  si3k protocol; insufficient response size).
+- `Si3kTableGateway::violationCountersReadFailed()` (new signal,
+  `si3ktablegateway.h`) — the handler itself isn't a QML context property (it lives
+  worker-thread-side; only the gateway is exposed to QML), so this is a forwarding
+  hop, same shape as every other cross-thread signal already routed through
+  `ApplicationContext`.
+- `ApplicationContext`: one new `connect(..., Qt::QueuedConnection)` forwarding the
+  handler's signal to the gateway's.
+- `MainPage.qml`: `tableRight.violationsFailed` (new property, reset alongside
+  `violationsChecked` on disconnect/reconnect), a `Connections { target:
+  Si3kTableGateway }` block setting it and playing `connectionFailedSound` on
+  failure, and the new grey `Text` for the failure state (same position/styling as
+  the "found nothing" text, mutually exclusive with it).
+
+### Fixed: SnapSlider losing sync between its two indices after any programmatic seek
+
+User: "The range slider for temperature is failing on si3k when trying to change
+it. It just collapses into two points, no bar visible, nothing. It comes back after
+selecting a different range in the combobox." Root cause, in `SnapSlider.qml`:
+`rightIndex` is declared with a *reactive binding* (`property int rightIndex:
+checkpoints.length > 1 ? currentIndex + 1 : 0`) — but `setBothHandles()` directly
+*assigns* to `rightIndex` (needed for three-handle mode, where the two ends move
+independently), which in QML permanently destroys that property's binding from then
+on, for every mode, not just three-handle. Once broken, single-handle mode's own
+drag handler (`onReleased`) only ever updated `currentIndex`, leaving `rightIndex`
+stuck at whatever it was last explicitly set to. Once the user then dragged past
+that stale value, `currentIndex > rightIndex`, making `width` (`xForIndex(rightIndex)
+- xForIndex(currentIndex)`) negative — the accent track segment and the handle
+Rectangle both have this as their effective width and silently disappear, while the
+checkpoint dots (which don't depend on width) keep rendering — exactly the
+"collapses into two points" symptom. Selecting a combo option calls
+`setBothHandles()` again, which re-syncs both indices correctly, matching "comes
+back after selecting a different range."
+
+This isn't si3k-specific in the code — 102 takes the identical single-handle code
+path and would hit the same bug under the same sequence (drag after any
+`setBothHandles()` call, which now happens routinely: the auto-seed-on-connect and
+combo-sync work from a couple of rounds ago both call it) — si3k is just what
+surfaced it. **Fix**: the single-handle `onReleased` handler now also explicitly
+sets `root.rightIndex = Math.min(nearest + 1, root.checkpoints.length - 1)`,
+re-asserting single-handle mode's own invariant (`rightIndex === currentIndex + 1`)
+directly rather than relying on a binding that's already gone by the time any
+device's slider has been seeded even once.
+
+### Error sound on read/handshake failures
+
+`failedToConnect` already played `connectionFailedSound` (from earlier work).
+Added it to the two it was missing: `logsReadFailed` (log download failure) and the
+new `violationCountersReadFailed` (added this round, see above). **Scope note**:
+individual sub-reads during `updateAllData()` (serial number, firmware, timezone,
+etc.) don't have their own failure signals at all currently — they just log an
+error and silently return, with no user-visible failure state of any kind. Adding
+sound there would mean adding a distinct failure signal to each of those first
+(a materially larger change than "add a sound call"), so left out of this round;
+flagging in case per-field failure feedback is wanted as a separate, explicit task.
+
+**Verified**: clean rebuild across `si3ktablehandler.cpp/h`, `si3ktablegateway.h`,
+`applicationcontext.cpp`, `SnapSlider.qml`, `MainPage.qml`; offscreen smoke test
+clean. **Not verified against real hardware/display** — same standing limitation as
+all UI/serial work this session.
+
+## Round 7: violations race condition, and two "live edit leaks into read-only display" bugs
+
+### Fixed: violations empty/failed text still didn't actually show (real bug, not untested)
+
+User: "You didn't add text when violations read failed or returned 0 entries." Found
+a genuine race, not a missing feature: the "found nothing" `Text`'s visibility was
+`tableRight.violationsChecked && !violationsFailed && tableRight.rows === 0`. But
+`tableRight.rows` is **already 0 before the read even starts** (the table starts
+empty) and `violationsChecked` flips true **immediately on click** (not once a
+result arrives) — so that text became visible the instant the button was pressed,
+before any real result existed. If the read then genuinely failed,
+`violationsFailed` would flip true a moment later, but nothing ever re-evaluated
+away from the "found nothing" text the click had already shown, since there was no
+signal telling QML "an actual result just arrived" as opposed to "a click just
+happened, wait and see."
+
+Root problem: neither `Si3kRangeTableHandler::violationCountersReadFinished` (only
+reaches `TableModelViolations::fillFromModel` in C++, never QML directly) nor its
+resulting model reset were being used as the trigger — QML was inferring
+"completed" from row count, which can't distinguish "not started" from "completed
+with 0 rows" without another signal.
+
+**Fixed**: added `Si3kTableGateway::violationCountersReadFinished(int count)`
+(forwarded from the handler's full-vector signal via a lambda in
+`ApplicationContext`, since the signatures differ — `QVector<...>` can't
+signal-to-signal connect to `int`) alongside the existing `violationCountersReadFailed()`
+forward. `MainPage.qml` now has a `tableRight.violationsResultReady` property, set
+`true` only by these two signals (never by the click itself), and both Text
+elements' `visible` conditions now gate on `violationsResultReady` instead of
+`violationsChecked`. Reset alongside the other two on disconnect/reconnect.
+
+### Fixed: DevicePage slider/combo edits were live-updating the chart's control-range band
+
+User: "When the combobox or slider for temperature changes, it also changes the
+control range displayed on the chart, which is completely incorrect behavior."
+Confirmed, traced the exact path: `ApplicationContext::initConnections()` had
+**two** sources feeding `DataBridge::onControlRangeReady()` (which drives the
+chart's control-range band via `dataBridge.controlRangesUpdated` →
+`temp_chart.js`): `SerialManager::controlRangeReadFinished` (correct — an actual
+device read) *and* `DeviceStatus::controlRangesChanged` (wrong — fires from
+`DeviceStatus::setControlRange()`/`setControlRangeLower/Upper()`, which is exactly
+what the DevicePage sliders and combo call on every drag/selection, long before
+anything is written to the device). The second connection's own comment said it
+was there to "match pre-existing behavior" — a real, if old, bug, not something
+introduced this session. **Fixed**: removed the `DeviceStatus::controlRangesChanged`
+connection entirely; the chart now only ever updates from confirmed device reads.
+
+### Fixed: the same leak for date/time — display fields jumping to unsaved edits
+
+User: "The same thing applies to time read from device. It also changes when you
+set current time via a button, which shouldn't happen as we only care about the
+time on the device itself." `DeviceStatus::dateTime` was doing double duty: it's
+both the DevicePage date/time input's staged-edit buffer (intentionally, so editing
+or clicking "set to computer's time" needs to change it) *and* what
+`DisplayScreen.qml`'s live clock and `DevicePage.qml`'s own read-only "Время" field
+both bound to directly — so either one immediately jumped to an unsaved edit the
+moment the user touched the date/time input or clicked that button, before writing
+anything to the device.
+
+**Fixed**: added a new, read-only `DeviceStatus::deviceDateTime` property/signal,
+populated *only* by `SerialManager::dateTimeReadFinished` (an actual device read) —
+`dateTime` itself is untouched and still gets seeded from the same read (a sensible
+starting point for editing), it's just no longer the only thing available to bind
+to. `DisplayScreen.qml`'s `currentDateTime` and `DevicePage.qml`'s `timeDisplay`
+field now bind to `deviceDateTime` instead; `dateTimeInput`/`setDtNowBtn` are
+untouched, still using the staging `dateTime` property as intended.
+
+**Verified**: clean rebuild across `devicestatus.h/cpp`, `applicationcontext.cpp`,
+`DisplayScreen.qml`, `DevicePage.qml`; offscreen smoke test clean. **Not verified
+against real hardware/display** — same standing limitation as all UI/serial work
+this session; the chart/display-freeze-on-edit behavior in particular needs a real
+run to confirm, since it can't be exercised meaningfully offscreen.
+
+## Round 8: violations button/text overlap — a real bug in round 7's own fix
+
+User: "The violations button is still not hidden after the error. Also it has
+faint grey unreadable text over it." Root cause: `Si3kTableGateway.readViolationCounters()`
+is called from **two** places — `readViolationsBtn`'s own `onClicked`, *and*
+independently from the main "Загрузить" (download) button's flow
+(`btnConnect`'s case 2: `SerialDispatcher.downloadData(); Si3kTableGateway.readViolationCounters()`),
+with no dependency on `readViolationsBtn` ever being clicked at all. Round 7's fix
+still set the "hide the button" flag (`violationsChecked`, at the time) only inside
+`readViolationsBtn.onClicked` — so a result arriving via the download-flow trigger
+correctly showed the result text (that part *was* driven by the real
+`violationCountersReadFinished`/`Failed` signals) but never hid the button, since
+its own click never happened. Button and text ended up rendered on top of each
+other — the "faint grey unreadable text" was `AppTheme.textDisabled` (`#bbbbbb`)
+sitting on `readViolationsBtn`'s own face.
+
+**Fixed**: `readViolationsBtn`'s `enabled` now checks `!tableRight.violationsResultReady`
+directly (the same flag the result text already used, set only by the two real
+result signals) instead of a separate, click-only flag — removed the now-redundant
+`violationsChecked` property entirely (declaration, its one setter in `onClicked`,
+and both resets in the top-level disconnect/reconnect `Connections` block). Also
+changed both result texts' color from `AppTheme.textDisabled` (`#bbbbbb`, per the
+user too faint to read) to a literal `#444444`, per the user's explicit request.
+
+**Verified**: clean rebuild, no warnings; offscreen smoke test clean. **Not verified
+against real hardware/display** — same standing limitation as the rest of this
+session's UI work.
+
+## Round 9: device-search performance — port-outer/protocol-inner restructuring + baud recovery
+
+User: search takes 4-5 seconds, wants investigation + optimization, "ask me when
+changing interfacing logic." Root cause confirmed with hard numbers on this
+machine: `/dev/ttyS0`-`ttyS31` are Linux's 32 legacy phantom UART nodes (always
+exist, always fail to open) plus the one real `/dev/ttyUSB0` — exactly matching
+the pasted log's 32 `Serial transport error: 6` per protocol attempt. The old
+search structure was **protocol-outer, port-inner**: `SerialProtocolDispatcher`
+tried each of the 3 registered protocols in turn, and for *each one*,
+`SerialConnectionManager::autoSearchComPorts()` re-enumerated and re-opened every
+port from scratch — so all 32 dead ports got opened and rejected 3 separate times
+per search, despite a port failing to open having nothing to do with which
+protocol would be tried on it.
+
+User's response: approved the restructuring, and separately clarified
+`connectWithRecovery()`'s original intent (never actually reachable — dead,
+commented-out code) was baud-mismatch recovery, asking for it back but "only when
+the port is openable and sends data back from the wrong protocol" — i.e., targeted
+at ports with real signs of life, not blindly on every failure.
+
+### Implemented: `SerialManager::autoSearchAllProtocols()`
+
+New method, port-outer/protocol-inner: enumerates ports once, and for each port
+that opens, tries every registered protocol's handshake (via `setProtocol()` +
+the existing `requestData()`/`m_connection->identifyDevice()`) before moving to the
+next port. If none match but at least one probe got a non-empty response (as
+opposed to timeout/silence), attempts baud recovery once — reusing the existing,
+already-correct `SerialConnectionManager::tryRecoverFromSpeedConflict()` verbatim
+(switches to 115200, checks, resets to 9600, checks again) rather than writing new
+recovery logic. Picks the recovery driver deliberately: `ProtocolSi3k::buildSetBaudRateCommand()`
+returns empty (si3k doesn't support baud switching at all), so the scan tracks
+which responding candidate *does* support it and uses that one to drive recovery,
+rather than whichever protocol happened to be tried last (which, iterating a
+`QMap`'s alphabetically-sorted keys, would always have been "si3k" — a no-op every
+time). After a recovery attempt (which always resyncs the PC side back to 9600
+before returning, success or not), re-scans every candidate once more, since
+recovery might have unstuck a different protocol's device than the one used to
+drive the attempt itself.
+
+Deliberately scoped to *not* fire this recovery dance for the 32 phantom/silent
+ports — only for a port that returned real, non-empty data. That keeps the
+expensive path rare (realistically: at most the one real port, if it happens to be
+at the wrong baud) rather than adding several extra round trips to every failed
+port in the scan.
+
+### `SerialProtocolDispatcher` simplified around the new method
+
+- `searchWithAllProtocols()`: now one `QMetaObject::invokeMethod` call handing the
+  *entire* `m_protocolFactories` map to the worker thread, instead of orchestrating
+  three separate scans via `setActiveProtocol()` + `connectWithRecovery()`, retried
+  from `onFailedToConnect()` via the now-deleted `searchNextProtocol()`.
+- `searchNextProtocol()` and `m_pendingProtocols` deleted entirely — nothing else
+  referenced either.
+- `onFailedToConnect()` simplified to just reset `m_isSearching` and emit — no more
+  per-protocol retry-on-failure branching, since the scan itself already tried
+  everything before giving up.
+- `onDeviceFound()`: now also sets `m_activeProtocol`/`activeProtocolChanged` (from
+  `deviceType`, the actual protocol that was just found) — the old design relied on
+  `setActiveProtocol()` having been called right before each attempt during the
+  scan to keep this in sync, which no longer happens since protocol-switching moved
+  entirely worker-side. Also fixes a latent inaccuracy in the old design: `activeProtocol`
+  now always reflects the protocol that actually succeeded, not just whichever one
+  happened to be mid-attempt.
+- `connectWithRecovery()` kept, simplified: still used by `connectToDevice()`'s
+  "reconnect to an already-known protocol" path (`WizardStepConnect.qml`) via the
+  existing single-protocol `SerialManager::autoSearchComPorts()` — untouched, zero
+  risk to that path. Removed the dead `if(!found) { emit failedToConnect(); }`
+  branch flagged earlier: `QMetaObject::invokeMethod(..., Qt::QueuedConnection)`'s
+  return value only ever reflects whether the call was successfully *queued*, never
+  the callee's actual result — that branch could never run; the real result was
+  always already delivered via `SerialManager`'s own `deviceFound`/`failedToConnect`
+  signals, connected separately.
+
+### Not changed, deliberately
+
+The 150ms per-attempt delay and the timeouts inside `identifyDevice()`/`requestData()`
+calls are untouched — the user approved the structural fix and the recovery
+behavior specifically, not a general pass over every timing constant. Flagged
+these as available further optimizations in the original proposal but didn't
+touch them without separate confirmation.
+
+**Verified**: clean rebuild across `serialmanager.h/cpp`, `serialprotocoldispatcher.h/cpp`;
+offscreen smoke test clean, no new warnings. **Not verified against real hardware** —
+this is the highest-stakes change of this kind so far this session (a real
+restructuring of the connect/search flow, not just a constant or a single command
+byte) — no way to measure the actual before/after search time or confirm the
+recovery path fires correctly against a genuinely baud-stuck device in this
+environment. Please time a real search and, if you have a way to reproduce a
+stuck-baud device, confirm recovery actually finds it.

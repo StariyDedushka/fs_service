@@ -104,6 +104,26 @@ void SerialTransport::flush()
     if (m_serialPort) m_serialPort->flush();
 }
 
+qint64 SerialTransport::writeFrame(const QByteArray &frame)
+{
+    // TMFC devices need a wake burst before the real command frame -- confirmed
+    // against FSTool (the known-working reference implementation, /home/leonidas/
+    // programming/qt_projects/FSTool's SerialPortManager::writeData()): without it,
+    // the device's UART is still waking up and drops/corrupts the frame's leading
+    // byte(s), desyncing every response that follows. Applied unconditionally to any
+    // F0 EA E5-prefixed frame, matching FSTool exactly (not just for one protocol --
+    // this is a transport-level device quirk, not a protocol-specific one).
+    if (frame.size() >= 3
+        && static_cast<uint8_t>(frame[0]) == 0xF0
+        && static_cast<uint8_t>(frame[1]) == 0xEA
+        && static_cast<uint8_t>(frame[2]) == 0xE5) {
+        m_serialPort->write(QByteArray::fromHex("f00000"));
+        m_serialPort->waitForBytesWritten(30);
+        QThread::msleep(2);
+    }
+    return m_serialPort->write(frame);
+}
+
 QByteArray SerialTransport::requestData(const QByteArray &commands,
                                         int interPacketTimeoutMs,
                                         int globalTimeoutMs,
@@ -120,7 +140,7 @@ QByteArray SerialTransport::requestData(const QByteArray &commands,
     for (int i = 0; i < commandList.size(); ++i) {
         m_serialPort->clear(QSerialPort::Input);
 
-        qint64 written = m_serialPort->write(commandList[i]);
+        qint64 written = writeFrame(commandList[i]);
         if (written != commandList[i].size()) {
             Logger::logWarning(QString("Write failed: wrote %1 of %2 bytes")
                                    .arg(written).arg(commandList[i].size()));
@@ -175,7 +195,7 @@ void SerialTransport::sendCommands(const QByteArray &commands)
     QList<QByteArray> commandList = splitCommands(commands);
     for(int i = 0; i < commandList.size(); ++i) {
         if (m_serialPort->isOpen()) {
-            m_serialPort->write(commandList[i]);
+            writeFrame(commandList[i]);
             m_serialPort->waitForBytesWritten(500);
             QThread::msleep(70);
         }

@@ -144,6 +144,85 @@ bool SerialManager::autoSearchComPorts()
     return false;
 }
 
+bool SerialManager::autoSearchAllProtocols(const QMap<QString, std::function<std::unique_ptr<AbstractSerialProtocol>()>> &factories)
+{
+    if (factories.isEmpty()) {
+        Logger::logError("autoSearchAllProtocols: no protocols registered");
+        emit failedToConnect();
+        return false;
+    }
+
+    const auto ports = QSerialPortInfo::availablePorts();
+    for (const QSerialPortInfo &info : ports) {
+        if (!m_transport->openNamed(info.portName()))
+            continue;
+
+        bool sawAnyResponse = false;
+        // A protocol type known to support switching baud rate, seen among this
+        // port's responses -- si3k doesn't support it at all (buildSetBaudRateCommand
+        // returns empty), so it can never usefully drive a recovery attempt below.
+        QString recoveryCandidateType;
+
+        for (auto it = factories.constBegin(); it != factories.constEnd(); ++it) {
+            auto candidate = it.value()();
+            if (!candidate) continue;
+            setProtocol(std::move(candidate));
+
+            QByteArray probe = requestData(m_protocol->buildHandshakeCommand(), 70, 600);
+            if (!probe.isEmpty()) {
+                sawAnyResponse = true;
+                if (recoveryCandidateType.isEmpty() && !m_protocol->buildSetBaudRateCommand(115200).isEmpty())
+                    recoveryCandidateType = it.key();
+            }
+
+            if (m_protocol->isValidHandshakeResponse(probe)) {
+                auto identify = m_connection->identifyDevice();
+                if (identify.success) {
+                    emit deviceStateRead(identify.state, identify.state);
+                    emit deviceFound(identify.deviceType, info.portName());
+                    return true;
+                }
+            }
+        }
+
+        // Nothing matched at the port's current baud rate. If at least one probe
+        // above got a real, non-empty response -- not silence/timeout -- this port
+        // likely has an actual device on it, just possibly stuck at a mismatched baud
+        // rate left over from an interrupted previous session, rather than nothing
+        // connected at all. Only attempt this for ports that showed real signs of
+        // life -- the overwhelming majority of a scan is ports that never respond at
+        // all (or don't even open), and this recovery dance costs several extra
+        // round trips that would be pure waste there.
+        if (sawAnyResponse && !recoveryCandidateType.isEmpty()) {
+            Logger::logWarning(QString("Port %1: got a response but no protocol matched -- "
+                                        "trying baud-mismatch recovery").arg(info.portName()));
+            setProtocol(factories.value(recoveryCandidateType)());
+            // Always resyncs the PC side back to 9600 by the time it returns,
+            // regardless of whether it actually found anything -- safe to
+            // unconditionally re-scan every candidate afterward either way.
+            m_connection->tryRecoverFromSpeedConflict();
+
+            for (auto it = factories.constBegin(); it != factories.constEnd(); ++it) {
+                auto candidate = it.value()();
+                if (!candidate) continue;
+                setProtocol(std::move(candidate));
+                auto identify = m_connection->identifyDevice();
+                if (identify.success) {
+                    emit deviceStateRead(identify.state, identify.state);
+                    emit deviceFound(identify.deviceType, info.portName());
+                    return true;
+                }
+            }
+        }
+
+        m_transport->close();
+    }
+
+    Logger::logError("autoSearchAllProtocols found no devices");
+    emit failedToConnect();
+    return false;
+}
+
 void SerialManager::manualPortConnect()
 {
     if (!m_protocol) return;
@@ -293,6 +372,20 @@ void SerialManager::readControlFlags()
                         .arg(flagsStr.isEmpty() ? " none" : flagsStr));
 
     emit controlRangeReadFinished(Sensors::Flags, flags, flags);
+
+    // The raw flags byte above is the diagnostic value (getControlFlags() on
+    // DeviceStatus); nothing turned it into the actual per-sensor bounds the
+    // DevicePage sliders/combo bind to until now -- decodeControlFlags() is the
+    // inverse of whatever encoded ranges into that byte in the first place.
+    const auto decoded = m_protocol->decodeControlFlags(flags);
+    for (auto it = decoded.begin(); it != decoded.end(); ++it) {
+        emit controlRangeReadFinished(it->first, it->second.first, it->second.second);
+    }
+
+    // readControlRanges() (the supportsControlRanges() sibling path, used by
+    // 212/si3k) already emits this at its own end; readControlFlags() didn't,
+    // leaving nothing to ever signal "control range read done" for 102.
+    emit allControlRangesReadFinished();
 }
 
 void SerialManager::readControlRanges()
@@ -562,12 +655,20 @@ void SerialManager::readLogs()
     m_connection->setHighBaudRate();
 
     timer.start();
-    QByteArray response = requestData(m_protocol->buildReadLogsCommand(), 100, 10000);
+    // 10s was too tight for a large archive still actively streaming in -- FSTool's
+    // equivalent (readFlashAddr) has no fixed total-time cap at all, only a
+    // no-progress-for-a-while giveup, so a device with enough logged history could
+    // get cut off mid-transfer here well before it actually finished, corrupting the
+    // tail of the read and leaving the device mid-transmission for whatever command
+    // comes next. Raised to 60s as a lower-risk fix than restructuring requestData()
+    // into a fully progress-based wait (which every other, much smaller call through
+    // this shared method would also inherit).
+    QByteArray response = requestData(m_protocol->buildReadLogsCommand(), 100, 60000);
 
     if (response.isEmpty()) {
         Logger::logWarning("Received empty log data");
         m_connection->resetSpeed(); // don't leave the link stuck at 115200 on a failed download
-        emit logsReadFinished();
+        emit logsReadFailed();
         return;
     }
 

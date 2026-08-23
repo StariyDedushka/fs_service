@@ -53,43 +53,26 @@ void SerialProtocolDispatcher::searchWithAllProtocols()
 {
     if (m_isSearching)
         return;
-
-    m_pendingProtocols = m_protocolTypes;
-    // multithreading guard
     m_isSearching = true;
-    searchNextProtocol();
-}
 
-void SerialProtocolDispatcher::searchNextProtocol()
-{
-    if (m_pendingProtocols.isEmpty()) {
-        m_isSearching = false;
-        emit failedToConnect();
-        return;
-    }
-
-    const QString type = m_pendingProtocols.takeFirst();
-    setActiveProtocol(type);
-    connectWithRecovery();
-
+    // One worker-thread call does the entire scan: every available port, every
+    // registered protocol tried against each port that opens, with baud-mismatch
+    // recovery attempted only where a port actually responded but didn't match --
+    // see SerialManager::autoSearchAllProtocols(). Replaces the old approach of
+    // this class re-triggering itself once per protocol (searchNextProtocol(), via
+    // onFailedToConnect()) after each full port scan failed, which scanned the same
+    // port list from scratch three times over.
+    QMetaObject::invokeMethod(m_manager, [this, factories = m_protocolFactories]() {
+        m_manager->autoSearchAllProtocols(factories);
+    }, Qt::QueuedConnection);
 }
 
 void SerialProtocolDispatcher::connectWithRecovery() {
-    // garbage recovery is currently unsupported hence the commented code
     QTimer::singleShot(150, this, [this]() {
-        bool found = QMetaObject::invokeMethod(m_manager, [this]() {
+        QMetaObject::invokeMethod(m_manager, [this]() {
             m_manager->autoSearchComPorts();
         }, Qt::QueuedConnection);
-        if(!found) {
-            // bool recovered = m_manager->tryRecoverFromSpeedConflict();
-            // if(!recovered) {
-            //     emit failedToConnect();
-            //     return;
-            // }
-            emit failedToConnect();
-        }
     });
-
 }
 
 void SerialProtocolDispatcher::connectToDevice()
@@ -121,6 +104,15 @@ void SerialProtocolDispatcher::downloadData()
 void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QString& port)
 {
     m_isSearching = false;
+    // Correct for both paths that lead here: the multi-protocol search (which no
+    // longer calls setActiveProtocol() during the scan itself -- protocol-switching
+    // now happens entirely worker-side, see searchWithAllProtocols()) and the
+    // reconnect-to-a-known-protocol path (where it's already correct, but setting
+    // it again from deviceType is harmless and one less thing to keep in sync).
+    if (m_activeProtocol != deviceType) {
+        m_activeProtocol = deviceType;
+        emit activeProtocolChanged(m_activeProtocol);
+    }
     m_activePort = port;
     emit activePortChanged(port);
     if(!m_manager->isConnected()) {
@@ -148,11 +140,12 @@ void SerialProtocolDispatcher::onDisconnected()
 
 void SerialProtocolDispatcher::onFailedToConnect()
 {
-    if (m_isSearching)
-        searchNextProtocol();
-    else {
-        emit failedToConnect();
-    }
+    // No more per-protocol retry here -- autoSearchAllProtocols() already tried
+    // every registered protocol against every port before giving up and emitting
+    // this. Covers both that path and the single-protocol reconnect path
+    // identically now.
+    m_isSearching = false;
+    emit failedToConnect();
 }
 
 void SerialProtocolDispatcher::connectManagerSignals()
@@ -174,5 +167,8 @@ void SerialProtocolDispatcher::connectManagerSignals()
             Qt::QueuedConnection);
     connect(m_manager, &SerialManager::logsReadFinished,
             this, &SerialProtocolDispatcher::logsReadFinished,
+            Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::logsReadFailed,
+            this, &SerialProtocolDispatcher::logsReadFailed,
             Qt::QueuedConnection);
 }

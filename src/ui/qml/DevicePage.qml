@@ -7,6 +7,31 @@ import fs_service.Sensors
 Item {
     id: root
 
+    // Seeds the sliders/combo from the device's actual current control ranges once
+    // they've been read -- previously the only way to populate them at all was
+    // clicking the (212-only) internal/external tab buttons, so 102 (which has no
+    // such tab) never got them seeded from the device and always showed whatever the
+    // sliders' own default values happened to be, regardless of the real setting.
+    Connections {
+        target: DeviceStatus
+        function onAllControlRangesRead() {
+            if (DeviceStatus.modelDevice === "si3k") return
+            sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
+            sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
+            sliderTemperature.setBothHandles(
+                DeviceStatus.getControlRangeLower(Sensors.TemperatureIn),
+                DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
+            )
+
+            sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityIn)
+            sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
+            sliderHumidity.setBothHandles(
+                DeviceStatus.getControlRangeLower(Sensors.HumidityIn),
+                DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
+            )
+        }
+    }
+
     Row {
         id: mainRow
         anchors.centerIn: parent
@@ -63,7 +88,12 @@ Item {
                     height: 40
                     width: 250
                     contentsText: {
-                        var dt = DeviceStatus.dateTime
+                        // deviceDateTime (read-only, only ever set from an actual
+                        // device read), not dateTime (the staged edit buffer used
+                        // just below by dateTimeInput/setDtNowBtn) -- this field is a
+                        // read-only device-info summary, same row as S/N and firmware
+                        // version, and shouldn't jump to an unsaved edit either.
+                        var dt = DeviceStatus.deviceDateTime
                         var datePart = dt.toLocaleString(Qt.locale(), "dd.MM.yyyy")
                         var timePart = dt.toLocaleString(Qt.locale(), "hh:mm")
                         var offset = DeviceStatus.timezoneShift
@@ -244,21 +274,31 @@ Item {
                             enabled: DeviceStatus.modelDevice !== "212"
                             visible: enabled
                             dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
+                            // Guards against the combo <-> slider mutual-update calls
+                            // below re-triggering each other indefinitely.
+                            property bool syncing: false
                             onSelectedItemChanged: {
+                                if (syncing) return
+                                syncing = true
                                 switch(tempCombo.currentIndex) {
                                 case 0:
+                                    sliderTemperature.setBothHandles(2, 8)
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, 2, 8)
                                     break
                                 case 1:
+                                    sliderTemperature.setBothHandles(8, 15)
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, 8, 15)
                                     break
                                 case 2:
+                                    sliderTemperature.setBothHandles(15, 25)
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, 15, 25)
                                     break
                                 case 3:
+                                    sliderTemperature.setBothHandles(25, 30)
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, 25, 30)
                                     break
                                 }
+                                syncing = false
                             }
                         }
 
@@ -274,6 +314,19 @@ Item {
                                     DeviceStatus.setControlRange(Sensors.TemperatureOut, sliderTemperature.from, sliderTemperature.to)
                                 } else {
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
+                                    // Reflect the slider's position on the combo too,
+                                    // whenever it lands exactly on one of the combo's 4
+                                    // discrete options -- tempCombo isn't shown at all
+                                    // for 212 (only 102/si3k), which is the only case
+                                    // this branch runs for anyway.
+                                    if (!tempCombo.syncing) {
+                                        tempCombo.syncing = true
+                                        if (from === 2 && to === 8) tempCombo.currentIndex = 0
+                                        else if (from === 8 && to === 15) tempCombo.currentIndex = 1
+                                        else if (from === 15 && to === 25) tempCombo.currentIndex = 2
+                                        else if (from === 25 && to === 30) tempCombo.currentIndex = 3
+                                        tempCombo.syncing = false
+                                    }
                                 }
                             }
                         }

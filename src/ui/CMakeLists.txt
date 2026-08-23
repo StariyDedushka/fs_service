@@ -43,6 +43,7 @@ qt_add_qml_module(ui
         qml/DateInput.qml
         qml/AppTheme.qml
         qml/ProgressIndicator.qml
+        qml/StatusPopup.qml
         QML_FILES qml/DaemonPage.qml
         QML_FILES qml/DaemonReportSettingsForm.qml
         QML_FILES qml/SetupWizardPage.qml

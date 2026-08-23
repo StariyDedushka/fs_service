@@ -247,8 +247,14 @@ void DeviceStatus::connectManagerSignals()
             }, Qt::QueuedConnection);
     connect(m_manager, &SerialManager::dateTimeReadFinished,
             this, [this](const QDateTime &dt) {
+                // m_dateTime still gets seeded here too -- it's the DevicePage date/
+                // time input's edit buffer, and starting an edit from the device's
+                // actual current time is the right default. It just no longer is the
+                // only thing display-only consumers can bind to (see deviceDateTime).
                 m_dateTime = dt;
                 emit dateTimeChanged();
+                m_deviceDateTime = dt;
+                emit deviceDateTimeChanged();
             }, Qt::QueuedConnection);
     connect(m_manager, &SerialManager::deviceStateRead,
             this, [this](Device::DeviceState state, Device::DeviceState prevState) {

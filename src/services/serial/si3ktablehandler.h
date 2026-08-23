@@ -26,6 +26,11 @@ signals:
     void rangeTableReadFinished(const QVector<TableIntervals::RangeTableEntry> &table);
     void rangeTableWriteFinished();
     void violationCountersReadFinished(const QVector<TableViolations::ViolationCounters> &counters);
+    // Distinct from violationCountersReadFinished() with an empty result: this fires
+    // when the read itself didn't succeed (no/insufficient device response, or no
+    // si3k protocol active), so QML can tell "checked, found nothing" apart from
+    // "the check failed".
+    void violationCountersReadFailed();
 
 private:
     SerialManager *m_manager = nullptr;

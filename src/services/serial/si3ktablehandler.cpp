@@ -82,6 +82,7 @@ void Si3kRangeTableHandler::readViolationCounters()
     auto *proto = dynamic_cast<ProtocolSi3k*>(m_manager->protocol());
     if (!proto) {
         Logger::logInfo("Violation counters not supported by current protocol");
+        emit violationCountersReadFailed();
         return;
     }
 
@@ -93,6 +94,7 @@ void Si3kRangeTableHandler::readViolationCounters()
 
     if (violationData.size() < 12 || totalTimeData.size() < 12) {
         Logger::logError("Failed to read violation counters");
+        emit violationCountersReadFailed();
         return;
     }
 

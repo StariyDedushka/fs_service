@@ -33,6 +33,18 @@ public:
 
     void initComPort();
     bool autoSearchComPorts();
+    // Scans every available port once, trying every registered protocol's handshake
+    // against each port that actually opens, instead of the old approach of scanning
+    // every port once per protocol (three full passes over the same port list,
+    // including every port that fails to even open -- see docs/claude/task-state.md
+    // for the measured cost of that on a machine with many phantom serial devices).
+    // Falls back to a one-shot baud-mismatch recovery attempt (matching
+    // tryRecoverFromSpeedConflict()'s existing approach) only for a port that
+    // actually returned *some* response but didn't match any protocol -- not for
+    // ports that stayed silent, which covers the overwhelming majority of ports on
+    // a typical scan and would otherwise make every failed port cost a full
+    // recovery-dance's worth of extra round trips.
+    bool autoSearchAllProtocols(const QMap<QString, std::function<std::unique_ptr<AbstractSerialProtocol>()>> &factories);
     void manualPortConnect();
     void closeSerialPort();
     bool isConnected() const { return m_transport && m_transport->isOpen(); }
@@ -86,6 +98,10 @@ signals:
     void readingFinished();
     void logsReadStarted();
     void logsReadFinished();
+    // Distinct from logsReadFinished(): fired instead of it when the device returned
+    // no log data at all, so QML can tell a genuine completion from a failed read
+    // rather than treating both the same way.
+    void logsReadFailed();
     void logDataReady(const ProcessedLogBatch& data);
     void dateTimeReadFinished(const QDateTime &dateTime);
     void firmwareVersionReadFinished(const QString &version);

@@ -143,39 +143,49 @@ ProcessedLogBatch Protocol102::parseLogs(const QByteArray &data, int interval)
     }
 
     // --- Извлечение базовой временной метки из заголовка блока ---
+    // REVERTED: an earlier attempt here treated every flags==2/3 "service" record
+    // throughout the whole archive as a fresh timestamp checkpoint (modeled on
+    // FSTool's SerialPortManager::getBlock(), a *different* code path used there for
+    // a from/to date-range summary, not full per-point log data). That was wrong for
+    // this archive format: Protocol212::parseLogs() -- confirmed working -- uses this
+    // exact single-header-read algorithm, and Protocol102's own parseControlRange()
+    // independently confirms flags==2/3 records elsewhere in the stream carry a
+    // control-range bitmask ("R"), not a timestamp, at the very same bit offsets --
+    // so re-decoding them as fresh days/minutes on every occurrence was reading the
+    // wrong field and produced an even-more-wrong result (a 3933-point archive
+    // collapsed into a reported 44-minute span). Back to the original: the archive's
+    // only real timestamp header is the very first 6-byte record (offset 0), which
+    // packs flags(4 bits) + control-range cntrl+R(17 bits) + this DaysAfter2015(16
+    // bits) + Minutes(11 bits) = 48 bits exactly -- one record, read once.
     uint8_t from = 21;
-
-    // Копируем, так как selectBits модифицирует startBit
     uint8_t startBit = from;
     uint16_t DaysAfter2015 = selectBits(const_cast<QByteArray&>(data), startBit, 16, 0);
     uint16_t Minutes = selectBits(const_cast<QByteArray&>(data), startBit, 11, 0);
 
-    // Базовая дата: 01.01.2015
+    Logger::logInfo(QString("Protocol102::parseLogs header: DaysAfter2015=%1 Minutes=%2 "
+                             "first16B=%3")
+                         .arg(DaysAfter2015).arg(Minutes)
+                         .arg(QString(data.left(16).toHex(' '))));
+
     QDate baseDate(2015, 1, 1);
     QDate blockDate = baseDate.addDays(DaysAfter2015);
-
-    // Базовое время
     QTime baseTime(0, 0, 0);
     QTime blockTime = baseTime.addSecs(Minutes * 60);
-
-    // Время первой точки данных (на 1 минуту больше базового)
     QTime pointTime = blockTime.addSecs(60);
     QDateTime pointDateTime(blockDate, pointTime);
 
     // --- Парсинг записей данных ---
     for (int i = 0; i <= data.size() - 6; i += 6) {
-        uint8_t flags = data[i] >> 4;
+        uint8_t flags = static_cast<uint8_t>(data[i]) >> 4;
         bool flag1 = flags & 0x01;  // Запись данных
         bool flag2 = flags & 0x02;  // Служебная запись
         bool flag3 = flags & 0x04;
-        bool flag4 = flags & 0x08;
 
-        // служебные записи
+        // служебные записи пропускаются, а не переинтерпретируются как временная метка
         if (flag2 || flag3) {
             continue;
         }
 
-        // Обрабатываем только записи с флагом данных
         if (!flag1) {
             continue;
         }
@@ -449,7 +459,13 @@ float Protocol102::parseTemperatureHumidity(Sensors::ReadingType type, const QBy
 
 uint8_t Protocol102::getControlFlagsEeprom() const
 {
-    return 0x18;
+    // Was 0x18 -- FSTool's read (readFlashAddr(0x0A, 0x02, 0x18, 2)) fetches 2 bytes
+    // starting there but deliberately only uses receivedData[1] (i.e. the byte at
+    // 0x19) as the actual mask, and its write (writeToFlashByte) targets 0x19
+    // directly. Both of FSTool's paths agree the real control-range-flags byte is
+    // 0x19; 0x18 is something else it explicitly discards. No protocol
+    // documentation exists to confirm this beyond that cross-reference.
+    return 0x19;
 }
 
 uint8_t Protocol102::getControlFlagsEepromLength() const
@@ -469,6 +485,48 @@ uint8_t Protocol102::parseControlFlags(const QByteArray &data) const
 QByteArray Protocol102::buildSetControlFlagsCommand(uint8_t flags) const
 {
     return buildWriteEepromCommand(flags, getControlFlagsEeprom());
+}
+
+std::map<Sensors::ReadingType, std::pair<int, int>> Protocol102::decodeControlFlags(uint8_t flags) const
+{
+    // Inverse of rangesToFlags(): that function sets bit i (temperature) / bit i+4
+    // (humidity) whenever the written range covers boundary[i]..boundary[i+1].
+    // Decoding walks the same boundary tables and reconstructs the lowest/highest
+    // covered edge -- this is what feeds DeviceStatus's control-range values (and
+    // from there, the DevicePage sliders/combo) for 102, which reads control ranges
+    // as a single raw flags byte rather than per-sensor bounds directly (unlike
+    // 212/si3k). Without this, nothing ever turned the flags byte read from the
+    // device back into actual TemperatureIn/HumidityIn bounds.
+    static const uint8_t tempBoundaries[] = {0, 2, 8, 15, 25, 30};
+    static const uint8_t humidBoundaries[] = {0, 20, 30, 50, 65, 80};
+
+    std::map<Sensors::ReadingType, std::pair<int, int>> result;
+
+    const uint8_t tempMask = flags & 0x0F;
+    if (tempMask != 0) {
+        int lower = -1, upper = -1;
+        for (int i = 0; i < 4; ++i) {
+            if (tempMask & (1 << i)) {
+                if (lower < 0) lower = tempBoundaries[i];
+                upper = tempBoundaries[i + 1];
+            }
+        }
+        result[Sensors::TemperatureIn] = {lower, upper};
+    }
+
+    const uint8_t humidMask = (flags >> 4) & 0x0F;
+    if (humidMask != 0) {
+        int lower = -1, upper = -1;
+        for (int i = 0; i < 4; ++i) {
+            if (humidMask & (1 << i)) {
+                if (lower < 0) lower = humidBoundaries[i];
+                upper = humidBoundaries[i + 1];
+            }
+        }
+        result[Sensors::HumidityIn] = {lower, upper};
+    }
+
+    return result;
 }
 
 bool Protocol102::hasControlRange(Sensors::ReadingType range)
@@ -502,7 +560,15 @@ QByteArray Protocol102::buildSetBaudRateCommand(uint32_t baud)
 }
 
 QByteArray Protocol102::buildResetBaudRateCommand() {
-    return buildCommand(0x3C, 0x00, 0x60);
+    // Used to send command byte 0x3C, a distinct command from the set-baud command's
+    // 230 -- confirmed against real hardware logs to never be acknowledged (every
+    // reset attempt across multiple real sessions came back "no response"/"rejected",
+    // while switching TO 115200 via command 230 succeeded every time). FSTool's
+    // reference implementation has no separate reset command either -- it reuses the
+    // same 230 command for both directions, just with 9600 encoded in the data bytes
+    // instead of 115200. Matching that here, reusing the command already proven to
+    // work on this device.
+    return buildSetBaudRateCommand(9600);
 }
 
 bool Protocol102::parseBaudRateResponse(const QByteArray& data)
@@ -514,11 +580,9 @@ bool Protocol102::parseBaudRateResponse(const QByteArray& data)
 
 bool Protocol102::parseResetBaudRateResponse(const QByteArray& data)
 {
-    // buildResetBaudRateCommand() uses command byte 0x3C, distinct from the
-    // set-baud command's 230 — the ack needs to be checked against that byte instead.
-    if(data.contains(static_cast<char>(0x3C)))
-        return true;
-    return false;
+    // buildResetBaudRateCommand() now reuses command 230, same ack byte as the
+    // set-baud-rate command.
+    return parseBaudRateResponse(data);
 }
 
 uint8_t Protocol102::rangesToFlags(

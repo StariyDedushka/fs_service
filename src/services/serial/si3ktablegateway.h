@@ -32,6 +32,20 @@ public:
     Q_INVOKABLE void writeDataToTable(const QVector<TableIntervals::RangeTableEntry> &preset);
     Q_INVOKABLE void readViolationCounters();
 
+signals:
+    // Forwarded from Si3kRangeTableHandler::violationCountersReadFailed() -- QML
+    // only has access to this gateway (the handler itself lives worker-thread-side
+    // and isn't a context property), so the failure needs a hop through here same as
+    // every other cross-thread signal in this class already implicitly does via
+    // ApplicationContext's wiring.
+    void violationCountersReadFailed();
+    // Forwarded from Si3kRangeTableHandler::violationCountersReadFinished(), reduced
+    // to just the count -- QML needs to know a *result* (not just a click) arrived,
+    // to tell "check completed with 0 entries" apart from "check hasn't finished
+    // yet" (both look identical if you only look at the table's own row count,
+    // since it's 0 in both cases until a result actually arrives).
+    void violationCountersReadFinished(int count);
+
 private:
     Si3kRangeTableHandler *m_handler = nullptr;
 };

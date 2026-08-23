@@ -38,6 +38,13 @@ class DeviceStatus : public QObject
     Q_PROPERTY(QString modelDevice READ modelDevice NOTIFY modelDeviceChanged)
     Q_PROPERTY(Device::DeviceState deviceState READ deviceState NOTIFY deviceStateChanged)
     Q_PROPERTY(QDateTime dateTime READ dateTime WRITE setDateTime NOTIFY dateTimeChanged)
+    // Distinct from dateTime above, which doubles as the staged, not-yet-written edit
+    // buffer for the DevicePage date/time input (so it changes the moment the user
+    // starts editing or clicks "set to computer's time", before anything is actually
+    // written to the device). This one only ever reflects what the device itself last
+    // reported -- for display-only consumers (DisplayScreen's live clock, DevicePage's
+    // own read-only "Время" field) that should never jump to an unsaved local edit.
+    Q_PROPERTY(QDateTime deviceDateTime READ deviceDateTime NOTIFY deviceDateTimeChanged)
     Q_PROPERTY(uint timezoneShift READ timezoneShift NOTIFY timezoneShiftChanged)
     Q_PROPERTY(int measureInterval READ measureInterval WRITE setMeasureInterval NOTIFY measureIntervalChanged)
     Q_PROPERTY(int startDelay READ startDelay WRITE setStartDelay NOTIFY startDelayChanged)
@@ -60,6 +67,7 @@ public:
     QString modelDevice() const { return m_modelDevice; }
     Device::DeviceState deviceState() const { return m_deviceState; }
     QDateTime dateTime() const { return m_dateTime; }
+    QDateTime deviceDateTime() const { return m_deviceDateTime; }
     uint timezoneShift() const { return m_timezoneShift; }
     int measureInterval() const { return m_measureInterval; }
     int startDelay() const { return m_startDelay; }
@@ -109,6 +117,7 @@ signals:
     void modelDeviceChanged(const QString &model);
     void deviceStateChanged();
     void dateTimeChanged();
+    void deviceDateTimeChanged();
     void timezoneShiftChanged();
     void measureIntervalChanged();
     void startDelayChanged();
@@ -135,6 +144,7 @@ private:
     QString m_modelDevice;
     Device::DeviceState m_deviceState = Device::NOP;
     QDateTime m_dateTime;
+    QDateTime m_deviceDateTime;
     uint m_timezoneShift = 0;
     int m_measureInterval = 1;
     int m_startDelay = 15;

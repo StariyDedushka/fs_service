@@ -56,6 +56,10 @@ private slots:
 
 private:
     QSerialPort *m_serialPort = nullptr;
+
+    // Writes a wake burst before an F0 EA E5-prefixed frame, then the frame itself.
+    // See serialtransport.cpp for why.
+    qint64 writeFrame(const QByteArray &frame);
 };
 
 #endif // SERIALTRANSPORT_H

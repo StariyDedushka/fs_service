@@ -201,11 +201,13 @@ void ApplicationContext::initConnections()
     // sources — SerialProtocolDispatcher no longer proxies these; see its class doc)
     connect(m_serialManager, &SerialManager::controlRangeReadFinished,
             m_dataBridge, &DataBridge::onControlRangeReady, Qt::QueuedConnection);
-    // Second source for the same DataBridge slot: fires when a control range is edited
-    // from QML (not read from the device) — matches the pre-existing behavior where
-    // DataBridge::onControlRangeReady could be triggered from either path.
-    connect(m_deviceStatus, &DeviceStatus::controlRangesChanged,
-            m_dataBridge, &DataBridge::onControlRangeReady);
+    // Deliberately not also connected to DeviceStatus::controlRangesChanged (which
+    // fires from the DevicePage sliders/combo while the user is still editing,
+    // before anything is written to the device) -- the chart's control-range band
+    // must only ever reflect what the device actually reports, not an in-progress,
+    // unsaved local edit. That second connection used to exist here and made the
+    // chart's band jump around live as the sliders were dragged on a completely
+    // different page.
 
     // logDataReady doesn't carry the control-range values scoreRecords() needs — those
     // live on DeviceStatus, so a small lambda reads them synchronously here. Safe: this
@@ -283,6 +285,15 @@ void ApplicationContext::initConnections()
     // === Таблицы (si3k) — подключены напрямую к моделям, без промежуточного storage ===
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFinished,
             m_tableViolations, &TableModelViolations::fillFromModel, Qt::QueuedConnection);
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFailed,
+            m_si3kTableGateway, &Si3kTableGateway::violationCountersReadFailed, Qt::QueuedConnection);
+    // Different signature (QVector<...> vs int) than the sibling forward above, so
+    // this can't be a plain signal-to-signal connect -- reduced to just the count,
+    // which is all QML actually needs (see the signal's own doc comment).
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFinished,
+            m_si3kTableGateway, [gateway = m_si3kTableGateway](const QVector<TableViolations::ViolationCounters> &counters) {
+                emit gateway->violationCountersReadFinished(counters.size());
+            }, Qt::QueuedConnection);
 }
 
 void ApplicationContext::registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context)

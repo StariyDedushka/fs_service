@@ -112,6 +112,13 @@ public:
     virtual uint8_t getControlFlagsEepromLength() const = 0;
     virtual uint8_t parseControlFlags(const QByteArray &data) const = 0;
     virtual QByteArray buildSetControlFlagsCommand(uint8_t flags) const = 0;
+    // Decodes a raw control-flags byte (as returned by parseControlFlags()) back
+    // into per-sensor ranges -- the inverse of whatever a protocol using the raw
+    // flags-byte scheme encodes ranges into that byte with. Defaulted empty since
+    // only protocols where supportsControlFlags() is true (currently just 102) need
+    // it; protocols using supportsControlRanges() instead already get per-sensor
+    // ranges directly via parseControlRange().
+    virtual std::map<Sensors::ReadingType, std::pair<int, int>> decodeControlFlags(uint8_t flags) const { Q_UNUSED(flags); return {}; }
 
     virtual bool supportsControlFlags() const = 0;
     virtual bool supportsControlRanges() const = 0;

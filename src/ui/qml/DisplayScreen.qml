@@ -131,7 +131,11 @@ Item {
         anchors.right: root.right
         anchors.top: root.top
         spacing: 10
-        property date currentDateTime: DeviceStatus.dateTime
+        // deviceDateTime, not dateTime -- the latter doubles as DevicePage's staged,
+        // not-yet-written date/time edit buffer, so binding to it here would make
+        // this display jump to an unsaved edit (or "now", from the "set to computer's
+        // time" button) instead of showing what the device actually reports.
+        property date currentDateTime: DeviceStatus.deviceDateTime
 
         Row {
             height: 70
