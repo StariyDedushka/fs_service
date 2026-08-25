@@ -1644,3 +1644,505 @@ byte) — no way to measure the actual before/after search time or confirm the
 recovery path fires correctly against a genuinely baud-stuck device in this
 environment. Please time a real search and, if you have a way to reproduce a
 stuck-baud device, confirm recovery actually finds it.
+
+## Six-area architecture pass: violations gating, Setup Wizard, versioning, popup border, autostart, daemon deployment
+
+Large follow-up spec (Russian), root-cause-only, no symptom patches. Six areas, all
+implemented and verified to the extent possible on this machine. See
+`setup-wizard.md`, `versioning.md`, `deployment.md`, `autostart.md` for the full
+per-area detail — this entry is a summary + correction of stale claims elsewhere in
+this file.
+
+**1. Violations-not-found block for non-si3k devices**: `Si3kTableGateway.
+readViolationCounters()` was called unconditionally from `MainPage.qml` (`btnConnect`
+case 2) and `WizardStepDownload.qml` — the C++ `dynamic_cast<ProtocolSi3k*>` guard
+correctly rejected non-si3k devices, but nothing on the QML side checked device type
+before calling, so the failure signal fired (and its result `Text` rendered) for
+every device. Both call sites gated on `DeviceStatus.modelDevice === "si3k"`;
+`MainPage.qml`'s two result `Text` elements gained the same guard.
+
+**2. Setup Wizard instant-failure bug**: `WizardStepConnect.qml` was calling
+`SerialDispatcher.connectToDevice()`, which only does a real multi-protocol scan
+while `m_activeProtocol` is empty — otherwise it silently routes into
+`connectWithRecovery()`'s narrow single-protocol reconnect. **Correction to an
+earlier entry in this file**: the entry above documenting `searchNextProtocol()`'s
+removal claimed `connectWithRecovery()` "is still used by `connectToDevice()`'s
+'reconnect to an already-known protocol' path (`WizardStepConnect.qml`)" as
+correct/intended behavior — this was actually the bug. Fixed: `WizardStepConnect.qml`
+now calls `SerialDispatcher.searchWithAllProtocols()` directly (matches
+`MainPage.qml`'s already-working button). Compounding bug also fixed at the root:
+`SerialTransport::open()` now closes an already-open port before reopening it —
+previously nothing guarded against reopening while already open, which fails/misbehaves
+per-platform. `SerialProtocolDispatcher` gained no new methods/state.
+
+**3. Version single source of truth**: `CMakeLists.txt`'s `PROJECT_VERSION` → generated
+`version.h` → `QApplication::setApplicationVersion()` (`main.cpp`) →
+`ApplicationContext.appVersion` (Q_PROPERTY, reads `QCoreApplication::
+applicationVersion()`) → `Main.qml` footer + window title. Exe filename versioned via
+`OUTPUT_NAME "fs_service-${PROJECT_VERSION}"`. Windows-only `version.rc.in` →
+`generated/version.rc` for FileVersion/ProductVersion/ProductName exe metadata.
+`fs-service.spec` renames to a fixed name on install (Linux convention); Windows
+installer scripts (`build_installer.ps1`, `fs_service.iss`) thread the real versioned
+name through three places that previously hardcoded the unversioned literal — found
+during plan review, would otherwise have broken `windeployqt` staging and the
+installer's shortcuts/uninstall entry outright.
+
+**4. Report popup black border**: mechanical — `ChartsPage.qml`'s `popup` (:391) and
+`settingsPopup` (:503) were the only 2 of 5 `Popup{}` declarations in `src/ui/qml/`
+still missing `background: Item {}`, same fix already proven on `loadingPopup`/
+`StatusPopup.qml`. No style-level cause (`QQuickStyle::setStyle("Fusion")` ordering
+in `main.cpp` already confirmed correct).
+
+**5. Autostart**: user confirmed both (a) and (b) when asked to disambiguate.
+(a) `Settings::daemonGenReport/daemonGenTable/daemonLaunchGui` defaults changed
+`false` → `true` (fresh installs only). (b) New `AutostartManager`
+(`src/core/application/autostartmanager.h/.cpp`), QML singleton `Autostart`
+(`fs_service.Storage` module), single `osAutostartEnabled` property. Windows: HKCU
+`...\Run` registry value via `QSettings::NativeFormat`. Linux: `~/.config/autostart/
+fs-service-daemon.desktop`, `Exec=fs_service_daemon --execpath /usr/bin/fs_service`
+(wrapper command, not the raw binary). Defaults `true`, reconciled against the real
+OS state on every launch (not just on toggle). New 4th checkbox in
+`DaemonReportSettingsForm.qml`. Verified end-to-end on Linux (file created/removed
+correctly, passes `desktop-file-validate`); Windows registry path unverified (no
+Windows machine here).
+
+**6. Daemon "QtCore/QtSerialPort missing"**: RPATH bug, not a code bug — confirmed
+empirically via `readelf`/`ldd` on this machine (built binary's RUNPATH was baked to
+the *build machine's own* Qt path). Fix: `BUILD_WITH_INSTALL_RPATH TRUE` +
+`INSTALL_RPATH "$ORIGIN/../lib"` on both `appfs_service_daemon` and `fs_service`
+targets. Purely additive — the existing wrapper scripts' `LD_LIBRARY_PATH` still
+takes priority when set. **Verified end-to-end**: staged the built daemon binary plus
+its real Qt shared libs into a simulated `/opt/fs_service` layout and ran it directly
+with `LD_LIBRARY_PATH` unset — started clean, no missing-library error. This also
+means local dev/IDE runs of the raw build-tree binaries now need Qt on
+`LD_LIBRARY_PATH` explicitly (previously the old absolute-path RUNPATH happened to
+make this work without it) — expected tradeoff for a relocatable install layout, and
+already how Qt Creator's own run configurations set things up.
+
+**Verification performed this pass**: clean rebuild after each area, offscreen smoke
+test after each, plus the two concrete end-to-end checks above (RPATH/daemon,
+autostart `.desktop`). One real regression caught by the smoke test itself: the new
+4th checkbox's initial binding evaluation (`checked: Autostart.osAutostartEnabled`)
+also fires `onCheckedChanged` → `Autostart.osAutostartEnabled = checked`, and
+`AutostartManager`'s first-run guard (originally gated on "value already persisted",
+not just "value already matches") let that reentrant write through unguarded,
+producing a genuine `QML AppCheckBox: Binding loop detected` warning on first launch.
+Fixed by persisting the first-run default in the constructor before QML ever
+evaluates the binding, and simplifying the setter's guard to a plain value
+comparison — matching `Settings::setDaemonGenReport()` etc.'s existing pattern
+exactly (why the other three checkboxes never hit this). Re-verified clean after the
+fix. **Not verified**: anything requiring a real Windows machine (popup border
+rendering, registry autostart write, Windows exe naming/metadata end-to-end,
+`windeployqt`/Inno Setup), and anything requiring real si3k/102/212 hardware
+(wizard's actual "device found → setup continues" path — only the "no device
+attached, scan runs for real instead of failing instantly" half was checked here).
+
+## Device session lifecycle, logging, Control Range unification, daemon polling lifecycle
+
+Four architecturally-linked areas, all root-cause fixed. See `device-session.md`,
+`logging.md`, `daemon-lifecycle.md`, `control-range.md` for full detail.
+
+**1. Journals/Charts stuck disabled after reconnect**: root cause was a cross-thread
+race in `SerialProtocolDispatcher::downloadData()` — it read `m_manager->isConnected()`
+directly from the main thread with no synchronization (`m_manager` lives on the
+worker thread). A stale read after reconnect silently routed `downloadData()` into
+`connectToDevice()` instead of `updateAllData()`, so `logsReadFinished()` never
+fired. Fixed with a plain `bool m_connected` member on the dispatcher, kept in sync
+by its own already-queued signal handlers — no cross-thread read needed at all.
+Added `DeviceStatus.dataReady` (backed by `logsReadFinished`, reset in
+`resetDeviceStatus()`) as the shared "data actually received this session" source;
+`WizardStepDownload.qml` now binds to it directly (its own local copy was never
+reset on disconnect at all — a second, worse instance of the same class of bug);
+`MainPage.qml`'s broader `dataReceived` (device OR SD-import) now derives its
+live-device half from the same property instead of independently re-deriving it.
+Also fixed: `LogRepository` had no `clear()` at all (old session's log data
+persisted indefinitely after disconnect) — added, wired to
+`disconnected`/`failedToConnect` in `ApplicationContext::initConnections()`, emits
+`logsTimePeriodChanged` too (easy to miss — `ChartsPage.qml`'s range slider/label
+are driven exclusively by that signal). Also fixed a duplicate-connection
+accumulation in `SerialManager::setupPollTimer()` (a `connect()` call that lived
+inside the function body reran on every reconnect) — moved to the constructor.
+
+**2. Logging**: `~/.fs_service/logs`/`applicationDirPath()/logs` split (Linux/Windows
+respectively) was already correct in principle but undocumented and fighting a dead
+CWD-relative `QDir("logs")` in `main.cpp` that never did anything — removed. Replaced
+an uncaught `throw std::runtime_error` on directory-creation failure with a graceful
+`qWarning()`-and-continue fallback. Added `Logger::startSession(launchMode)` writing
+a version/timestamp/mode header block at the top of every run, and an explicit
+`--launch-mode <daemon|manual>` CLI option (the daemon passes `--launch-mode daemon`
+when launching the GUI) replacing the previous device/port-presence inference for
+this specific purpose (that inference still exists and still legitimately drives
+`m_nogui`, a different concern — not removed). Daemon previously had no logger at
+all (only invisible `qDebug` calls under `WIN32_EXECUTABLE TRUE`) — linked the GUI's
+existing `utils` library into it and reused `Logger` as-is, plus gave the daemon its
+own `version.h.in`/`configure_file()` (same pattern as the GUI, its own independent
+single source of truth from its own `CMakeLists.txt` `project(... VERSION 0.1 ...)`).
+
+**3. Control Range 102 vs 212**: confirmed via protocol-level read that 102's
+single-segment-only slider restriction was a UI leftover, not a device capability
+limit (`rangesToFlags()` already supports arbitrary multi-segment spans against the
+same boundary tables `DevicePage.qml` already hardcodes). Unified `tempCombo`
+(si3k-only now) and both sliders' `threeHandleMode` (`!== "si3k"` for both, identical
+expression) in `DevicePage.qml`. Left `externalSensorBar` 212-only — the one real
+capability difference (`Protocol102::integratedControlRange() == true`, confirmed
+via `protocol102.cpp`). No backend/protocol changes.
+
+**4. Daemon polling lifecycle**: root cause was `main.cpp` calling
+`QCoreApplication::quit()` right after launching the GUI — the daemon process
+exited entirely, not just its poll timer. `ApplicationInterface::openApplication()`
+also used `QProcess::startDetached()`, which returns no process handle, so even a
+surviving daemon process couldn't have detected GUI closure. Fixed: removed the
+`quit()` call; `ApplicationInterface` now tracks the launched PID and polls its
+liveness on a 2-second `QTimer` (`isProcessRunning()`, platform-specific: Win32
+`OpenProcess`+`GetExitCodeProcess` vs. POSIX `kill(pid, 0)`), emitting
+`serviceProgramClosed()` once the PID is gone, which `main.cpp` wires to
+`dispatcher.startPollTimer()`. **Design correction during planning**: a tracked,
+non-detached `QProcess` was considered first and rejected — Qt kills a still-running
+child if its `QProcess` wrapper is destroyed while running, which would have tied
+the GUI's lifetime to the daemon's (a real regression against "daemon must never be
+a hard dependency for the GUI to keep running"). The PID-poll approach keeps both
+processes fully independent, exactly as before this fix.
+
+**Verification performed**: clean rebuild after each section (GUI + daemon
+together), offscreen smoke test after each (zero new QML warnings throughout).
+Concrete end-to-end checks: (a) fresh-install run confirmed `~/.fs_service/logs/logs.txt`
+created with the correct startup header (real version, `Start mode: manual`); (b)
+daemon run confirmed its own log file/header (`Start mode: daemon`) and its own
+`version.h`-sourced version string; (c) a standalone compiled test harness
+(`ApplicationInterface` + a real `QProcess`/`QTimer`, no daemon `main()` needed)
+confirmed `serviceProgramStarted`/`serviceProgramClosed` fire correctly across three
+consecutive launch/close cycles with a short-lived dummy process standing in for the
+GUI. **Not verified**: anything requiring real si3k/102/212 hardware (the actual
+Journals/Charts reconnect cycle against a live device, the daemon's real
+`deviceFound` → launch path, Control Range slider behavior against real device
+writes) or a Windows machine (the `applicationDirPath()/logs` path, the
+`isProcessRunning()` Win32 branch) — all flagged explicitly rather than assumed.
+
+## CRITICAL: EEPROM 102 corruption bug — forensic analysis + fix
+
+Full analysis in `eeprom-102-forensics.md`; protocol reference in
+`eeprom-102-protocol.md`; test design in `eeprom-102-testing.md`. Summary:
+
+**Root cause (CONFIRMED)**: `SerialManager::writeMeasureInterval()`/
+`writeStartDelay()` had no protocol-capability guard (unlike `writeControlRange()`,
+which correctly checks `hasControlRange()` per field) — they unconditionally built
+and sent an EEPROM write using whatever address the active protocol reported, for
+every protocol, on every `writeAllSettings()` call. `Protocol102::
+getMeasureIntervalEeprom()`/`getStartDelayEeprom()` both returned `0x00` — an
+unresearched placeholder shared with two other never-implemented 102 fields (its
+read side for these two fields was stubbed to return an empty `QByteArray()`), not a
+real address. `DevicePage.qml`'s single, model-ungated "Записать настройки" button
+reads `intervalField.contents`/`delayField.contents` unconditionally even though
+those fields are hidden for 102 (`enabled: DeviceStatus.modelDevice === "si3k"`) —
+`parseInt("")` on their always-empty `text` is `NaN`, which Qt/QML's standard
+JS-to-C++-`int` marshalling coerces to `0` (ECMAScript `ToInt32(NaN) = 0`). Net
+effect: **every** "apply settings" click on a connected 102 device — regardless of
+what the user actually changed — silently sent `F0 EA E5 08 00 00 08` (write value
+`0x00` to EEPROM address `0x00`) twice.
+
+**Cross-referenced against the reference implementation**
+(`/home/leonidas/programming/qt_projects/FSTool`, read-only, not modified): its 102
+write path performs exactly one write (control-range mask byte to `0x19`) and never
+writes to address `0x00` for any device, under any operation (confirmed via an
+exhaustive grep of every `writeToFlashByte`/`createCommand(0x08,...)` call site in
+its source). Frame format, checksum algorithm, and the value-before-address byte
+ordering all matched between the two codebases exactly — ruling out several other
+hypothesized discrepancy classes (byte order, checksum, framing) before landing on
+this one. What is *not* independently confirmed by either codebase: the precise
+physical meaning of EEPROM address `0x00` on real 102 hardware — flagged as HIGH
+CONFIDENCE, not CONFIRMED, in the forensics doc; the core finding (an unconditional,
+unguarded write to an unresearched placeholder address, which FSTool never performs)
+stands regardless of that one open detail.
+
+**Fix (minimal, matches the existing `hasControlRange()` guard pattern)**: added two
+independent flags, `AbstractSerialProtocol::supportsMeasureInterval()` /
+`supportsStartDelay()` (both default `true`, matching 212/si3k which both have real
+addresses and working reads; kept separate rather than one combined flag since a
+protocol could plausibly support only one of the two fields), overridden to `false`
+in `Protocol102`; guarded `SerialManager::writeMeasureInterval()`/`writeStartDelay()`
+each with its own flag. No command IDs, addresses, checksums, or other protocol
+constants changed anywhere. `DevicePage.qml` was deliberately **not** touched — the
+backend guard alone is sufficient (it doesn't matter what garbage value ends up in
+`DeviceStatus.measureInterval`/`startDelay` for 102 if `SerialManager` refuses to
+act on it), and fixing at that layer protects every current and future caller, not
+just this one button.
+
+**Regression tests added**: `tests/serial/test_protocol102_eeprom.cpp` (new —
+first test target in this project), via a new `tests/CMakeLists.txt` wired into the
+root `CMakeLists.txt` (`option(BUILD_TESTING ON)` + `enable_testing()` +
+`add_subdirectory(tests)`). Uses a `TestableSerialManager` mock (overrides the newly
+`virtual` `SerialManager::sendCommands()` to record instead of touching a real
+transport — no `SerialTransport`/`SerialConnectionManager` changes needed). 9 tests,
+all passing; **verified the tests actually catch the bug** by temporarily removing
+the guard and re-running (2 tests failed, both reporting the exact `cmd=0x08,
+address=0x00` corruption pattern), then restored the fix and re-confirmed green.
+
+**Real device**: NOT written to at any point during this investigation or fix — not
+possible from this environment (no hardware attached), and explicitly prohibited by
+the task until the fix was proven safe via static analysis + mock-based tests
+regardless. Manual verification on real hardware is a decision for the user once
+they've reviewed this analysis, not something performed here.
+
+## Windows-only "1943 to 1943" log date-range / empty chart
+
+Full analysis in `windows-epoch-forensics.md`. Summary: `long` was used throughout
+the log-timestamp pipeline for Unix epoch-second values — 8 bytes on Linux (LP64),
+only 4 bytes on Windows (LLP64). Traced end-to-end from `LogRepository::
+setLogTimePeriod()`'s narrowing (`quint64` from `Data::LogPoint::timestamp` → `long`)
+through to `getLogsStartTime()`/`getLogsEndTime()` (the exact `Q_INVOKABLE long`
+getters `ChartsPage.qml`'s `formatRangeTime()` calls to build the displayed date
+range). **Empirically verified the mechanism** (not just reasoned about it):
+temporarily narrowed those two getters to `qint32`, fed a real timestamp
+(3,000,000,000) through the real `setLogData()` path, and got back
+`-1294967296` — the exact two's-complement-wrapped value this class of bug
+produces. The empty chart is very likely the same root cause: `cutLogData()`'s
+filter bounds are computed from the same corrupted `m_logStartTime`/`m_logEndTime`,
+so a wrapped value no longer brackets the real per-point timestamps and every point
+gets filtered out.
+
+**Fix**: `long` → `qint64` everywhere in the pipeline (`data_structures.h`'s
+`Inspection`, `LogRepository`'s start/end time state + both getters +
+`setLogTimePeriod()`/`formatDuration()`, `SerialManager::m_lastLogStartTime`,
+`AbstractSerialProtocol::parseInspectionDateTime()` and all three protocol
+overrides, `LogProcessor`'s six duration calculators for consistency). No command
+IDs, protocol bytes, or device data formats changed.
+
+**Also found during the audit** (same session, same investigation): `Protocol212::
+parseLogs()` was missing a `static_cast<uint8_t>` cast before shifting a signed
+`char` that `Protocol102::parseLogs()` already has — fixed to match, though
+confirmed to have zero observable effect today (only bits 0-3 of the result are
+ever tested, unaffected by the sign-extension either way). And: only `ProtocolSi3k`
+makes 8 separate per-byte serial round trips to read its log's start/end date
+(102/212 both embed it in the main log response instead) — a failed/timed-out byte
+read used to be silently zero-padded with no logging at all; added warning logs so
+a future Windows test run will show directly whether this is happening, without
+changing the existing 70ms/800ms timeouts or the fallback behavior itself (per the
+same "don't touch serial timing without verified justification" discipline as the
+EEPROM-102 investigation).
+
+**"Windows connects slower"**: diagnosed, not fixed — confirmed zero
+`Q_OS_WIN`-conditional code exists anywhere in the serial connection/transport
+layer, so this is very likely inherent to Windows' COM-port enumeration/driver-stack
+latency (more phantom ports + slower per-port open, multiplied by this codebase's
+existing multi-port × multi-protocol × per-port-timeout scan cost) rather than a
+bug in this codebase. Not fixed, since changing scan/probe timeouts without a real
+Windows machine to verify against would repeat exactly what the EEPROM-102
+incident's process was designed to prevent.
+
+**Tests added**: `tests/storage/test_log_timestamp_types.cpp` (new) — feeds a
+timestamp beyond `INT32_MAX` through the real `LogRepository::setLogData()` path
+and asserts it round-trips exactly; verified this test actually catches the
+regression the same way as the EEPROM tests (temporarily narrowed the getters,
+confirmed the exact `-1294967296` failure, restored, re-confirmed green). Neither
+this test nor the daemon's own copy of these protocol files (untouched — it has no
+log-display/chart functionality, so this bug class doesn't manifest there) needed
+real hardware or a Windows machine.
+
+## Application icon slot + HelpPage device links
+
+**Icon**: `resources/icon.png` is a recognized-but-not-repo-included file — see
+`docs/claude/app-icon.md` for the full mechanism and CMake reconfigure caveat.
+First attempt used a QML `icon:` property directly on `Main.qml`'s `Window`;
+confirmed at runtime (both here and via an isolated `qml` test) that neither
+`Window` nor `ApplicationWindow` actually have a scriptable `icon` property in this
+Qt version — switched to the correct mechanism, `QApplication::setWindowIcon()` in
+`main.cpp`.
+
+**HelpPage links**: added a new `"link"` block type to `HelpBlock.qml` (rich-text
+`Text` with `onLinkActivated: Qt.openUrlExternally(...)`, matching the file's own
+documented "adding a new type means one branch here" extension pattern) and three
+new device-named sections in `HelpContent.qml` ("102", "212", "si3k"), each with one
+link block to the corresponding ccbox.ru page. The two existing `"[Название
+раздела]"` placeholder sections were left in place — not part of this request.
+
+## HelpPage cleanup + SD card model-selector removal
+
+**HelpPage**: removed the two leftover empty "[Название раздела]" placeholder
+sections from `HelpContent.qml` (the ones the prior entry above deliberately left
+alone) and renamed the three device sections from "102"/"212"/"si3k" to
+"ТМФЦ-102"/"ТМФЦ-212"/"СИ3-К" per explicit user request.
+
+**SD card page**: removed the `CustomComboBox` model selector from
+`SDCardPage.qml` entirely, per user request ("All SD cards are proposed to be
+equally coded"). Confirmed via code reading that this is true for *decoding*
+(`Protocol102`/`Protocol212::parseLogs()` are structurally identical, and the SD
+container format has no model-identifying marker), but the removed selector also
+drove which PDF/table *report template* got activated downstream
+(`ExportManager::setActiveTable`/`setActivePdf`, genuinely different between
+102/212) — asked the user directly rather than assuming; confirmed answer: always
+use the "102" template for SD imports, no selector of any kind. Implemented as a
+fixed `readonly property string sdReportModel: "102"` on `SDCardPage.qml`, passed
+to `SDManager.readFile()` in place of the old combo box value; no C++/backend
+changes needed since `ApplicationContext`'s existing SD wiring already just reads
+back whatever model string `readFile()` was called with. `readButton`'s anchor
+was re-pointed from the removed column to `cardStatusRow.bottom`. Known, accepted
+tradeoff: a card actually written by a real 212 device now gets a 102-template
+report. See `docs/claude/sd-card.md`'s "QML page" section for the full writeup.
+
+Unrelated to this task but discovered blocking the build: `resources/{save,load,
+stats,journal,menu-burger}.png` were present in git but missing from the working
+tree (deleted on disk, uncommitted) — `src/ui/CMakeLists.txt`'s `ICON_FILES` list
+references them unconditionally, so the build failed at the `qrc_icon_resources`
+step until they were restored via `git checkout -- resources/*.png`. Not
+investigated further (predates this task; nothing in this session's history
+explains the deletion) — flagging here in case it recurs.
+
+Verified: full rebuild clean, `ctest` 2/2 passing (both existing suites,
+unaffected by this QML-only change), offscreen smoke run with zero new
+warnings/errors from either changed file.
+
+## Application icon: two real bugs found and fixed
+
+User reported the icon still didn't show up after adding `resources/icon.png`.
+Two independent bugs, both confirmed by instrumenting `main.cpp` with temporary
+debug logging (reverted after each was confirmed fixed):
+
+1. **The supplied file was WebP content saved with a `.png` name.** `file
+   resources/icon.png` → `RIFF (little-endian) data, Web/P image, lossless, with
+   alpha, 3840x3840`. This Qt 6.11.0 install (`~/Qt/6.11.0/gcc_64/plugins/
+   imageformats/`) has no `libqwebp` plugin (only `gif`/`ico`/`jpeg`/`pdf`/`svg`),
+   so `QIcon(":/...")` silently returned a null icon — no crash, no visible error,
+   confirmed directly via `appIcon.isNull()` logging (`true`). Fixed by
+   losslessly re-decoding the file with Pillow (`Image.open(...).save(...,
+   format='PNG')` — verified identical pixels/size/mode before and after, only the
+   container format changed) then, per the user's follow-up ("compress the icon
+   file to at least 256x256"), downscaling the re-encoded image to 256×256 with
+   `Image.resize((256,256), Image.LANCZOS)`. Both steps applied directly to the
+   user-supplied file's own pixel data — no new artwork was generated.
+2. **`main.cpp` was loading the wrong resource path.** `QIcon(":/icon.png")` —
+   wrong the entire time this feature existed, just never noticed because a
+   missing/null icon and a wrong-path icon look identical (silent no-op fallback
+   to the platform default), and no real `resources/icon.png` existed yet to
+   expose it. `qt_add_resources()` derives each file's embedded qrc path from its
+   location relative to the repo root, so `../../resources/icon.png` (from
+   `src/ui`) becomes `qrc:/resources/icon.png` — matching how every other asset
+   here is already addressed (`SideBar.qml`'s `"qrc:/resources/save.png"` etc.),
+   not `qrc:/icon.png`. Confirmed by dumping the actual embedded tree at startup
+   via `QDirIterator(":/", QDirIterator::Subdirectories)` — `:/resources/icon.png`
+   was there, `:/icon.png` was not. Fixed the one call site in `main.cpp` and its
+   comment (see `docs/claude/app-icon.md`, "How it's wired" / "Image format
+   requirements" for the full writeup).
+
+Verified with `appIcon.isNull()`/`availableSizes()` logging: after both fixes,
+`isNull(): false`, `sizes: QSize(256, 256)` — then the debug logging was removed
+and a final clean rebuild + `ctest` (2/2) + offscreen smoke run confirmed nothing
+regressed.
+
+## Interactive chart not resizing correctly
+
+User report: ChartsPage's chart only renders correctly at the window's initial
+size or fullscreen, wrong at any intermediate resize. Root cause: `createChart()`
+in `temp_chart.js` had `responsive: true, maintainAspectRatio: true`, which makes
+Chart.js install its own internal aspect-locked resize listener *in addition to*
+the page's own pre-existing manual one (`ResizeObserver` on `#myChart` +
+`updateCanvasSize()` + `chart.resize()`, needed because Chart.js's internal
+listener isn't reliable inside a QtWebEngine view — same quirk family as
+`docs/claude/chartjs-windows.md`). Two uncoordinated resize mechanisms racing for
+control of the same canvas, no guaranteed ordering between them — explains the
+size-dependent correctness. Fix: `responsive: false, maintainAspectRatio: false`,
+matching `renderExportChart()`'s already-working sibling options exactly (that
+path never had this bug). See `docs/claude/chart-resize.md` for the full writeup.
+
+Verified via rebuild clean + `ctest` 2/2 (JS-only change, embedded via `qrc`, no
+C++/QML touched) — **not** verified via an actual live resize test: no
+`xdotool`/`wmctrl` available in this environment to drive one, and the chart only
+constructs once real log data exists (device/SD import), which an unattended
+offscreen smoke run doesn't reach. Flagged explicitly for the user to confirm
+visually.
+
+**Follow-up**: the `responsive:false` fix above then made the chart go blank on
+resize instead (reappearing only "by chance" or when a checkbox was toggled).
+Root cause: `updateCanvasSize()`'s `canvas.width = ...`/`canvas.height = ...`
+write clears the canvas immediately (standard HTML canvas behavior), but the
+redraw that's meant to follow it, `chart.resize()`, goes through Chart.js's
+animation system (`animation: { duration: 300 }` is set) — deferred via
+`requestAnimationFrame`, not synchronous. A resize event landing within that
+300ms window (routine during a drag) clears the canvas again before the prior
+animated redraw finishes, so the chart never completes a frame. The
+checkbox-toggle path never hit this because it already calls
+`chart.update({ duration: 0 })` (synchronous, no animation). Fix: added the same
+`chart.update({ duration: 0 })` call right after `chart.resize()` in
+`updateCanvasSize()`. See `docs/claude/chart-resize.md`'s "Follow-up" section.
+Verified the same way as the first fix (rebuild clean, `ctest` 2/2) — same live
+visual-test gap, flagged the same way.
+
+**Follow-up 2**: user then reported needing two resizes before the chart caught
+up. Root cause: `updateCanvasSize()` ran synchronously on every single
+`ResizeObserver` tick, and a continuous drag fires many in quick succession;
+reading `getBoundingClientRect()` immediately on a given tick can catch the
+WebEngineView's viewport mid-reflow, so the last tick of one drag could measure a
+stale size, only corrected by the next drag's ticks observing the by-then-settled
+layout. Fix, per the user's explicit request: debounce with a 200ms trailing
+timer (`scheduleCanvasResize()`, `setTimeout`/`clearTimeout`) before calling
+`updateCanvasSize()` — same idiom as `ChartsPage.qml`'s existing 300ms
+`rangeUpdateTimer`. `scheduleSave()`'s own direct `updateCanvasSize()` call
+(triggered by new data, not dragging) was left as-is. See
+`docs/claude/chart-resize.md`'s "Follow-up 2" section. Verified the same way as
+the prior two fixes (rebuild clean, `ctest` 2/2) — same live visual-test gap.
+
+## Application icon: system-level icons (Windows exe, Linux desktop/RPM)
+
+User: the runtime window icon (fixed earlier this session) was correct, but "the
+in-system icon that shows up on the desktop or in a folder" wasn't — and asked
+for every icon the app needs to come from the same `resources/icon.png`. Found
+two separate, pre-existing gaps (both already flagged as known gaps in the deploy
+READMEs, just not fixed until now):
+
+1. **Windows `.exe` had no embedded icon at all** — `version.rc.in` never had an
+   `ICON` resource statement, so Explorer/taskbar/Alt-Tab showed the generic
+   default. Windows `ICON` resources need a real `.ico` container, not a
+   `qrc`-embedded PNG, so generated `resources/icon.ico` from `resources/icon.png`
+   (Pillow, multi-size: 16/24/32/48/64/128/256) and committed it as a plain
+   asset — **not** regenerated at build time, since no PNG→ICO tool can be
+   assumed present on an arbitrary Windows build machine; regenerate by hand if
+   `icon.png` changes (exact command in `docs/claude/app-icon.md`). Root
+   `CMakeLists.txt` now computes an `IDI_ICON1 ICON "..."` line
+   (`if(EXISTS resources/icon.ico)`-guarded) substituted into `version.rc.in` via
+   the existing `WIN32`-only `configure_file()` call. Verified the substitution
+   itself in isolation (a standalone `configure_file(@ONLY)` test, since this
+   machine can't compile the actual `WIN32` branch) — produced valid RC syntax,
+   no leftover `@...@` placeholders. Also added `fs_service.iss`'s
+   `SetupIconFile=` (installer wizard's own icon / Add-Remove-Programs entry),
+   `#if FileExists(...)`-guarded the same way. Shortcuts in `[Icons]` needed no
+   change — they already default to the target exe's own icon.
+2. **`build_rpm.sh` referenced the wrong filename entirely** —
+   `resources/app-icon.png` (never existed) with a silent fallback to
+   `resources/journal.png` (an unrelated toolbar icon) if missing. Fixed to
+   reference the actual `resources/icon.png` and fail loudly (not silently
+   substitute the wrong image) if it's absent — the `.desktop`
+   file's `Icon=fs-service` / `fs-service.spec`'s install-to-icon-theme path were
+   already correctly wired, only the source filename was wrong.
+
+Updated `docs/claude/app-icon.md`'s "Scope" section (previously explicitly said
+these two weren't covered) and both `deploy/*/README.md`'s "Icon" sections to
+match. Verified: full rebuild + `ctest` 2/2 on this Linux machine (the `WIN32`
+block is inert here by construction); RC substitution verified in isolation as
+above. **Not verified**: an actual Windows build producing an exe with the icon
+visible in Explorer, or a real `rpmbuild` run — no Windows machine and no `rpmbuild`
+invoked here, flagged the same way prior deploy-script work in this session was.
+
+**Discovered along the way, fixed with the user's explicit go-ahead**: `.gitignore`
+had three overly-broad, pre-existing patterns (`*.png`, `*.sh`, `fs_service*`/
+`FS_service*`) silently swallowing real source files as untracked — including
+`resources/icon.png`/`icon.ico` themselves (meaning this whole icon fix would
+have silently reverted to "no icon" on a fresh clone or in CI), plus
+`deploy/linux/build_rpm.sh`, `deploy/windows/fs_service.iss`,
+`deploy/linux/fs-service-wrapper.sh`, `deploy/linux/fs-service-daemon-wrapper.sh`,
+`src/services/reports/catall.sh` — all real, hand-authored files, none of them
+build output. (Already-tracked files with the same names, e.g. `resources/
+save.png`, were unaffected — gitignore rules don't apply retroactively to files
+already in the index, which is exactly why this had gone unnoticed.) Fixed:
+- `*.png` → kept (protects against stray/generated PNGs elsewhere), plus
+  `!resources/**/*.png` to exempt real assets.
+- `*.sh` → removed outright — every `.sh` file found in the repo was legitimate
+  hand-authored source, none looked like generated/build output.
+- `fs_service*`/`FS_service*` → anchored to repo root (`/fs_service*`,
+  `/FS_service*`) so they still catch what they were actually for (a stray
+  root-level build binary, or `FS_Service.ini`/`fs_service.png` — both already
+  tracked, confirmed via `git log`) without matching nested paths like
+  `deploy/windows/fs_service.iss`.
+`git add`ed (not committed) `.gitignore` plus the 4 originally-flagged files
+(`resources/icon.png`, `resources/icon.ico`, `deploy/linux/build_rpm.sh`,
+`deploy/windows/fs_service.iss`) per the user's explicit choice. The 3 other
+now-visible files (`fs-service-wrapper.sh`, `fs-service-daemon-wrapper.sh`,
+`catall.sh`) were left unstaged — out of the scope the user actually approved.

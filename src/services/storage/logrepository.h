@@ -58,8 +58,12 @@ public:
     QVector<Data::LogPoint> getFilteredLogData() const { return m_logsCut; }
     QVector<Data::Inspection> getInspectionDateTimes() const { return m_inspectionDates; }
 
-    Q_INVOKABLE long getLogsStartTime() const { return m_logStartTime; }
-    Q_INVOKABLE long getLogsEndTime() const { return m_logEndTime; }
+    // qint64, not long -- this exact QML-visible getter (called directly from
+    // ChartsPage.qml's formatRangeTime()) was traced as the source of the
+    // Windows-only "1943 to 1943" display bug: long is 32-bit on Windows, 64-bit on
+    // Linux. See docs/claude/windows-epoch-forensics.md.
+    Q_INVOKABLE qint64 getLogsStartTime() const { return m_logStartTime; }
+    Q_INVOKABLE qint64 getLogsEndTime() const { return m_logEndTime; }
 
     QString getLogStartTimeString() const;
     QString getLogEndTimeString() const;
@@ -113,6 +117,11 @@ public slots:
     void setMeasureInterval(int minutes) { m_measureInterval = minutes; }
 
     Q_INVOKABLE void setLogDataRange(double from, double to);
+    // Resets every cached field back to empty/default -- wired to
+    // SerialProtocolDispatcher::disconnected/failedToConnect in
+    // ApplicationContext::initConnections() so old session's log data can't still
+    // render as if it were current after a disconnect. See docs/claude/device-session.md.
+    void clear();
 
 signals:
     void logsDataChanged(const QVector<Data::LogPoint>& filteredLogs);
@@ -122,7 +131,7 @@ signals:
     void inspectionDatesChanged();
 
 private:
-    void setLogTimePeriod(long start, long end);
+    void setLogTimePeriod(qint64 start, qint64 end);
     void updateFilteredLogs();
     void cutLogData(QVector<Data::LogPoint>& data) const;
     void decimateLogToSize(QVector<Data::LogPoint>& data) const;
@@ -130,7 +139,7 @@ private:
     QString getDaysSuffix(int days) const;
     QString getHoursSuffix(int hours) const;
     QString getMinutesSuffix(int minutes) const;
-    QString formatDuration(long minutes) const;
+    QString formatDuration(qint64 minutes) const;
 
     std::unique_ptr<LogProcessor> m_processor;
 
@@ -138,8 +147,10 @@ private:
     QVector<Data::LogPoint> m_logsCut;
     QVector<Data::Inspection> m_inspectionDates;
 
-    long m_logStartTime = 0;
-    long m_logEndTime = 0;
+    // qint64, not long -- see getLogsStartTime()/getLogsEndTime() above and
+    // docs/claude/windows-epoch-forensics.md.
+    qint64 m_logStartTime = 0;
+    qint64 m_logEndTime = 0;
     double m_logDataStart = 0;
     double m_logDataEnd = 1;
     int m_measureInterval = 1;

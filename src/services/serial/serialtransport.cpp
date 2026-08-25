@@ -42,6 +42,14 @@ void SerialTransport::initPort()
 bool SerialTransport::open()
 {
     if (!m_serialPort) return false;
+    // Idempotency guard: re-opening an already-open QSerialPort fails or
+    // misbehaves per-platform instead of cleanly reconnecting. Callers used to
+    // have to remember to close() first themselves -- nothing did, on the path
+    // the Setup Wizard's first search takes after any prior connect in the same
+    // run, producing an instant spurious failure instead of a real scan. Closing
+    // here instead makes every caller of open()/openNamed() safe by construction.
+    if (m_serialPort->isOpen())
+        close();
     if (!m_serialPort->open(QIODevice::ReadWrite))
         return false;
     emit opened();

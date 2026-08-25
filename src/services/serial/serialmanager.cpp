@@ -35,6 +35,13 @@ SerialManager::SerialManager(QObject *parent)
     });
     connect(this, &SerialManager::readingStarted, this, &SerialManager::stopPollTimer);
     connect(this, &SerialManager::readingFinished, this, &SerialManager::setupPollTimer);
+    // One-time wiring, not inside setupPollTimer() -- that function runs again on
+    // every reconnect (via the deviceFound/readingFinished connections above), and a
+    // connect() call living inside it would add another duplicate disconnected->
+    // stopPollTimer connection each cycle (harmless individually, since
+    // stopPollTimer() no-ops when already stopped, but an accumulating leak across
+    // repeated reconnects regardless).
+    connect(this, &SerialManager::disconnected, this, &SerialManager::stopPollTimer);
 }
 
 SerialManager::~SerialManager()
@@ -52,8 +59,6 @@ void SerialManager::setupPollTimer()
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readTempHumid);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::readDateTimeFromDevice);
     connect(m_pollTimer, &QTimer::timeout, this, &SerialManager::pollPorts);
-
-    connect(this, &SerialManager::disconnected, this, &SerialManager::stopPollTimer);
     m_pollTimer->start();
 }
 
@@ -313,6 +318,15 @@ void SerialManager::writeControlRange(const QMap<Sensors::ReadingType, std::pair
 void SerialManager::writeMeasureInterval(int minutes)
 {
     if (!m_protocol) return;
+    // See docs/claude/eeprom-102-forensics.md: without this guard, a protocol whose
+    // getMeasureIntervalEeprom() is an unresearched placeholder (not a real address)
+    // still got an unconditional EEPROM write to that placeholder on every settings
+    // apply -- this is what corrupted device 102's EEPROM. Matches the same
+    // per-field capability check writeControlRange() already uses (hasControlRange()).
+    if (!m_protocol->supportsMeasureInterval()) {
+        Logger::logWarning("writeMeasureInterval: not supported by this protocol, skipping EEPROM write");
+        return;
+    }
     QByteArray command = m_protocol->buildWriteEepromCommand(
         static_cast<uint8_t>(minutes),
         m_protocol->getMeasureIntervalEeprom());
@@ -322,6 +336,11 @@ void SerialManager::writeMeasureInterval(int minutes)
 void SerialManager::writeStartDelay(int minutes)
 {
     if (!m_protocol) return;
+    // See writeMeasureInterval() above -- same guard, same reason.
+    if (!m_protocol->supportsStartDelay()) {
+        Logger::logWarning("writeStartDelay: not supported by this protocol, skipping EEPROM write");
+        return;
+    }
     QByteArray command = m_protocol->buildWriteEepromCommand(
         static_cast<uint8_t>(minutes),
         m_protocol->getStartDelayEeprom());
@@ -674,11 +693,34 @@ void SerialManager::readLogs()
 
     response.append(';');
 
+    // Currently only si3k has a non-zero getLogTimestampEepromLength() (8 -- one
+    // round trip per byte, see docs/claude/windows-epoch-forensics.md); 102/212
+    // both return 0 here and this loop never runs for them, since they read their
+    // log's start date from a header already embedded in the main log response
+    // instead. A failed/timed-out single-byte read used to be silently padded with
+    // a fake 0x00 byte, with no record anywhere that it happened -- if the device's
+    // real timestamp byte at that position was ever actually 0x00 this is
+    // indistinguishable from a genuine read, but logging every occurrence at least
+    // makes a *consistent* run of failures (e.g. from a serial link with higher
+    // per-request latency than this fixed 800ms cap allows for) visible instead of
+    // manifesting only as a silently wrong displayed log date range downstream.
     QByteArray timestampData;
+    bool anyTimestampByteFailed = false;
     for (int i = 0; i < m_protocol->getLogTimestampEepromLength(); ++i) {
         QByteArray cmd = m_protocol->buildReadLogTimestampCommand(i);
         QByteArray r = requestData(cmd, 70, 800);
+        if (r.isEmpty()) {
+            anyTimestampByteFailed = true;
+            Logger::logWarning(QString("readLogs: log-timestamp byte %1/%2 read failed (empty response) "
+                                       "-- substituting 0x00, log date range may be wrong")
+                                   .arg(i + 1)
+                                   .arg(m_protocol->getLogTimestampEepromLength()));
+        }
         timestampData.append(r.isEmpty() ? QByteArray(1, 0) : r);
+    }
+    if (anyTimestampByteFailed) {
+        Logger::logWarning("readLogs: one or more log-timestamp bytes failed to read -- "
+                           "the displayed log start/end date range for this download may be incorrect.");
     }
     response.append(timestampData);
 

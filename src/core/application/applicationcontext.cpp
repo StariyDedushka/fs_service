@@ -2,6 +2,7 @@
 
 #include "logging.h"
 #include "settings.h"
+#include "autostartmanager.h"
 #include "serialmanager.h"
 #include "serialprotocoldispatcher.h"
 #include "devicestatus.h"
@@ -85,6 +86,11 @@ ApplicationContext::~ApplicationContext()
 
 void ApplicationContext::initSettings() {
     m_settings = new Settings(this);
+    // Reconciles the real OS-level autostart entry against the persisted preference
+    // on every construction (see AutostartManager's own constructor) -- constructed
+    // unconditionally here, same as m_settings, but only exposed to QML in
+    // initializeQmlTypes() (gated on !m_nogui like everything else there).
+    m_autostartManager = new AutostartManager(this);
 }
 
 void ApplicationContext::parseOptions(const QMap<QString, bool>& options)
@@ -197,6 +203,14 @@ void ApplicationContext::initExportManager()
 
 void ApplicationContext::initConnections()
 {
+    // Old session's log data must not still look current after a disconnect — same
+    // signals DeviceStatus::resetDeviceStatus() already listens to. See
+    // docs/claude/device-session.md.
+    connect(m_serialDispatcher, &SerialProtocolDispatcher::disconnected,
+            m_logRepository, &LogRepository::clear);
+    connect(m_serialDispatcher, &SerialProtocolDispatcher::failedToConnect,
+            m_logRepository, &LogRepository::clear);
+
     // === Данные от устройства === (connected directly to the real worker-thread
     // sources — SerialProtocolDispatcher no longer proxies these; see its class doc)
     connect(m_serialManager, &SerialManager::controlRangeReadFinished,
@@ -321,6 +335,7 @@ void ApplicationContext::initializeQmlTypes()
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "SDManager", m_sdManager);
     qmlRegisterSingletonInstance("fs_service.Services", 1, 0, "ExporterProxy", m_exporterProxy);
     qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "Settings", m_settings);
+    qmlRegisterSingletonInstance("fs_service.Storage", 1, 0, "Autostart", m_autostartManager);
 
     qmlRegisterSingletonInstance("fs_service.Reports", 1, 0, "ExportManager", m_exportManager);
 

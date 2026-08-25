@@ -262,7 +262,7 @@ QByteArray Protocol102::buildWriteInspectionCommand(uint8_t shift) const
     return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QVector<std::pair<long, long>> Protocol102::parseInspectionDateTime(const QByteArray& data, long startTime)
+QVector<std::pair<qint64, qint64>> Protocol102::parseInspectionDateTime(const QByteArray& data, qint64 startTime)
 {
     QString year = QString::number(bcdToByte(data[28]))
                  + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26

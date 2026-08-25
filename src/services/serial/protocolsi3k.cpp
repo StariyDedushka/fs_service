@@ -299,9 +299,9 @@ QByteArray ProtocolSi3k::buildWriteInspectionCommand(uint8_t shift) const
     return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QVector<std::pair<long, long>> ProtocolSi3k::parseInspectionDateTime(const QByteArray& data, long logStartTime)
+QVector<std::pair<qint64, qint64>> ProtocolSi3k::parseInspectionDateTime(const QByteArray& data, qint64 logStartTime)
 {
-    QVector<std::pair<long, long>> result;
+    QVector<std::pair<qint64, qint64>> result;
     int totalRecords = data.size() / 5;
     if (totalRecords == 0) return result;
 

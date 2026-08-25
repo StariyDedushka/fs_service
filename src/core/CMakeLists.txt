@@ -6,6 +6,8 @@ add_library(core STATIC
     # application/daemoncore.h
     application/settings.cpp
     application/settings.h
+    application/autostartmanager.cpp
+    application/autostartmanager.h
 
     # ViewModels
     viewmodels/tablemodelintervals.cpp
@@ -28,6 +30,10 @@ target_include_directories(core
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     # Где внешние проекты будут искать заголовки этой библиотеки
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    # Generated version.h (see root CMakeLists.txt's configure_file() call) -- main.cpp
+    # is compiled both here (into core.a) and directly into the fs_service executable
+    # target, so this needs to be PUBLIC to reach both.
+    ${CMAKE_BINARY_DIR}/generated
 )
 
 

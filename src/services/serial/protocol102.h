@@ -67,7 +67,7 @@ public:
     QByteArray buildReadInspectionSizeCommand() const override;
     uint8_t getWriteInspectionCommand() const override { return 0x12; }
     QByteArray buildWriteInspectionCommand(uint8_t shift) const override;
-    QVector<std::pair<long, long>> parseInspectionDateTime(const QByteArray& data, long startTime) override;
+    QVector<std::pair<qint64, qint64>> parseInspectionDateTime(const QByteArray& data, qint64 startTime) override;
     int parseInspectionSize(const QByteArray &data) const override;
 
     // Firmware
@@ -113,6 +113,16 @@ public:
     bool supportsControlRanges() const override;
 
     // Интервал и задержка
+    // getMeasureIntervalEeprom()/getStartDelayEeprom() below are unresearched
+    // placeholders (both 0x00, same as this protocol's other never-implemented
+    // fields) -- NOT real EEPROM addresses. supportsMeasureInterval()/
+    // supportsStartDelay() == false is what actually matters: it stops
+    // SerialManager from ever building/sending a write using these placeholder
+    // values. Confirmed via cross-reference against FSTool (the reference
+    // implementation): FSTool never writes a measure-interval or start-delay value
+    // for a 102 device anywhere in its source. See docs/claude/eeprom-102-forensics.md.
+    bool supportsMeasureInterval() const override { return false; }
+    bool supportsStartDelay() const override { return false; }
     uint8_t getMeasureIntervalEeprom() const override { return 0x00; }
     uint8_t getStartDelayEeprom() const override { return 0x00; }
     QByteArray buildReadMeasureIntervalCommand() const override;

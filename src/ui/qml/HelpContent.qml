@@ -22,6 +22,7 @@ import QtQuick
 //   { type: "note",         content: string }
 //   { type: "warning",      content: string }
 //   { type: "image",        source: string, caption: string }   // caption optional
+//   { type: "link",         content: string, url: string }      // opens externally
 //
 // HelpBlock.qml is the single place that interprets `type` — adding a new
 // block type later means adding one branch there, not touching this file's
@@ -30,15 +31,21 @@ import QtQuick
 QtObject {
     readonly property var sections: [
         {
-            title: qsTr("[Название раздела]"),
+            title: "ТМФЦ-102",
             blocks: [
-                { type: "text", content: qsTr("[Содержимое раздела будет добавлено]") }
+                { type: "link", content: "https://ccbox.ru/gigrometr/gigrometr_tmfc-102", url: "https://ccbox.ru/gigrometr/gigrometr_tmfc-102" }
             ]
         },
         {
-            title: qsTr("[Название раздела]"),
+            title: "ТМФЦ-212",
             blocks: [
-                { type: "text", content: qsTr("[Содержимое раздела будет добавлено]") }
+                { type: "link", content: "https://ccbox.ru/gigrometr/gigrometr_tmfc-212", url: "https://ccbox.ru/gigrometr/gigrometr_tmfc-212" }
+            ]
+        },
+        {
+            title: "СИ3-К",
+            blocks: [
+                { type: "link", content: "https://ccbox.ru/termoregistrator/", url: "https://ccbox.ru/termoregistrator/" }
             ]
         }
     ]

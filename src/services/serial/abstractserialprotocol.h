@@ -77,7 +77,10 @@ public:
     virtual uint8_t getWriteInspectionCommand() const = 0;
     virtual QByteArray buildWriteInspectionCommand(uint8_t shift) const = 0;
     virtual int parseInspectionSize(const QByteArray &data) const = 0;
-    virtual QVector<std::pair<long, long>> parseInspectionDateTime(const QByteArray& data, long startTime) = 0;
+    // qint64, not long -- these are Unix epoch-seconds values; long is 32-bit on
+    // Windows (LLP64) but 64-bit on Linux (LP64). See
+    // docs/claude/windows-epoch-forensics.md.
+    virtual QVector<std::pair<qint64, qint64>> parseInspectionDateTime(const QByteArray& data, qint64 startTime) = 0;
 
     // Firmware
     virtual uint8_t getReadFirmwareCommand() const = 0;
@@ -128,6 +131,19 @@ public:
     virtual QByteArray buildReadStartDelayCommand() const = 0;
     virtual uint8_t getMeasureIntervalEeprom() const = 0;
     virtual uint8_t getStartDelayEeprom() const = 0;
+    // False only for a protocol where this specific EEPROM address was never
+    // actually researched (getMeasureIntervalEeprom()/getStartDelayEeprom() is an
+    // unimplemented placeholder, not a real address) -- SerialManager::
+    // writeMeasureInterval()/writeStartDelay() must not attempt an EEPROM write at
+    // all when the corresponding flag is false, matching the existing
+    // hasControlRange() guard pattern writeControlRange() already uses for the same
+    // kind of per-field capability check. Kept as two independent flags rather than
+    // one combined one -- a protocol could plausibly support only one of the two
+    // fields, and conflating them would silently misrepresent that case. Default
+    // true matches every protocol that actually implements the field (has a real
+    // address and a working read). See docs/claude/eeprom-102-forensics.md.
+    virtual bool supportsMeasureInterval() const { return true; }
+    virtual bool supportsStartDelay() const { return true; }
 
     // Температура/Влажность
     virtual uint8_t getReadTempHumidCommand() const = 0;

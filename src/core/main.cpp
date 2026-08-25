@@ -2,9 +2,11 @@
 #include <QDir>
 #include <QApplication>
 #include <QQuickStyle>
+#include <QIcon>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtWebEngineQuick/QtWebEngineQuick>
 #include "logging.h"
+#include "version.h"
 
 
 class Logger;
@@ -14,9 +16,6 @@ Q_IMPORT_QML_PLUGIN(fs_service_UIPlugin)
 
 int main(int argc, char *argv[])
 {
-  QDir dir("logs");
-  dir.mkpath(".");
-
   // Web Engine is used for Canvas.js to render charts in a web browser environment
   QtWebEngineQuick::initialize();
   // Explicit, single cross-platform Quick Controls style — without this, Qt resolves
@@ -37,6 +36,21 @@ int main(int argc, char *argv[])
   QApplication a(argc, argv);
   QApplication::setOrganizationName("fs_corp");
   QApplication::setApplicationName("FS Service");
+  QApplication::setApplicationVersion(APP_VERSION);
+  // Window/taskbar icon for every window in the app -- QtQuick's Window/
+  // ApplicationWindow types have no scriptable `icon` QML property to set this
+  // per-window (confirmed at runtime: rejected as "non-existent property"), so this
+  // is the actual mechanism, same as any QGuiApplication-based app. resources/
+  // icon.png isn't part of the repo by default (see CMakeLists.txt's ICON_FILES) --
+  // QIcon(":/resources/icon.png") is silently null if it's absent, which
+  // QApplication::setWindowIcon() already handles gracefully (falls back to the
+  // platform default), so this is safe to call unconditionally either way. The
+  // ":/resources/..." prefix (not ":/icon.png") matches every other asset here --
+  // qt_add_resources() derives the qrc path from icon.png's location relative to
+  // the repo root, same as save.png/load.png/etc (see SideBar.qml's "qrc:/resources/
+  // save.png" for the same pattern) -- confirmed at runtime via QDirIterator(":/",
+  // Subdirectories) after ":/icon.png" turned out to silently resolve to nothing.
+  QApplication::setWindowIcon(QIcon(":/resources/icon.png"));
 
   QCommandLineParser parser;
   parser.setApplicationDescription("The application for downloading and parsing data from 102/212/SI-3K TMFC devices.");
@@ -49,11 +63,20 @@ int main(int argc, char *argv[])
   QCommandLineOption reportOption("report", "Run program with only the report function");
   parser.addOption(reportOption);
 
+  // Explicit, not inferred from device/port argument presence -- the daemon passes
+  // this directly (ApplicationInterface::openApplication()) when it launches this
+  // executable. Kept separate from the "daemonlaunch" bool below, which still
+  // legitimately gates silent/report-only startup based on device+port presence --
+  // a different concern from what the log header should say. See docs/claude/logging.md.
+  QCommandLineOption launchModeOption("launch-mode", "How the application was launched: daemon or manual", "mode", "manual");
+  parser.addOption(launchModeOption);
+
   parser.addPositionalArgument("device", "Launch the application assuming the specified device is already found");
   parser.addPositionalArgument("port", "Port that the found device communicates on");
 
   parser.process(a);
 
+  Logger::startSession(parser.value(launchModeOption));
 
   // bool noGuiMode = parser.isSet(noGuiOption);
 

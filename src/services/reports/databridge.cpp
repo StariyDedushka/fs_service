@@ -12,6 +12,14 @@ DataBridge::DataBridge(QObject *parent)
         {"temperature", QVariantMap{{"lower", -10}, {"upper", 40}}},
         {"humidity", QVariantMap{{"lower", 0}, {"upper", 100}}}
     };
+    // Same nested shape as m_valueRanges above -- previously m_lastRanges was a flat
+    // {lower,upper} map holding only the temperature control range, so the chart
+    // never had anything to draw a humidity control-range band from. See
+    // onControlRangeReady() and temp_chart.js's buildDatasets()/updateChart().
+    m_lastRanges = QVariantMap{
+        {"temperature", QVariantMap{{"lower", 0}, {"upper", 0}}},
+        {"humidity", QVariantMap{{"lower", 0}, {"upper", 0}}}
+    };
 }
 
 
@@ -91,8 +99,17 @@ void DataBridge::onLogDataReady(const QVector<Data::LogPoint>& data)
 
 void DataBridge::onControlRangeReady(Sensors::ReadingType type, int lower, int upper)
 {
-    if (type != Sensors::TemperatureIn) return;
-    m_lastRanges = {{"lower", lower}, {"upper", upper}};
+    // Mirrors the chart's own dataset choices (Температура/Влажность use the
+    // *In readings, see chart-datasets.js) -- the *Out ranges aren't shown as a
+    // band here for the same reason the *Out series themselves are opt-in via the
+    // chart's checkboxes, not part of this always-on band.
+    if (type == Sensors::TemperatureIn) {
+        m_lastRanges["temperature"] = QVariantMap{{"lower", lower}, {"upper", upper}};
+    } else if (type == Sensors::HumidityIn) {
+        m_lastRanges["humidity"] = QVariantMap{{"lower", lower}, {"upper", upper}};
+    } else {
+        return;
+    }
     emit controlRangesUpdated(m_lastRanges);
 }
 

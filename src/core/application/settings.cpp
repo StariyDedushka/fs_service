@@ -36,7 +36,7 @@ void Settings::sync()
 
 bool Settings::daemonGenReport() const
 {
-    return value("daemon/genReport", false).toBool();
+    return value("daemon/genReport", true).toBool();
 }
 
 void Settings::setDaemonGenReport(bool enabled)
@@ -49,7 +49,7 @@ void Settings::setDaemonGenReport(bool enabled)
 
 bool Settings::daemonGenTable() const
 {
-    return value("daemon/genTable", false).toBool();
+    return value("daemon/genTable", true).toBool();
 }
 
 void Settings::setDaemonGenTable(bool enabled)
@@ -62,7 +62,7 @@ void Settings::setDaemonGenTable(bool enabled)
 
 bool Settings::daemonLaunchGui() const
 {
-    return value("daemon/launchGui", false).toBool();
+    return value("daemon/launchGui", true).toBool();
 }
 
 void Settings::setDaemonLaunchGui(bool enabled)

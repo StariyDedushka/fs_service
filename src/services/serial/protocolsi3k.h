@@ -67,7 +67,7 @@ public:
     QByteArray buildReadInspectionSizeCommand() const override;
     uint8_t getWriteInspectionCommand() const override { return 0x12; }
     QByteArray buildWriteInspectionCommand(uint8_t shift) const override;
-    QVector<std::pair<long, long>> parseInspectionDateTime(const QByteArray& data, long startTime) override;
+    QVector<std::pair<qint64, qint64>> parseInspectionDateTime(const QByteArray& data, qint64 startTime) override;
     int parseInspectionSize(const QByteArray &data) const override;
 
     // Firmware

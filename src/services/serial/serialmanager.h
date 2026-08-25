@@ -53,7 +53,11 @@ public:
                            int interPacketTimeoutMs = 50,
                            int globalTimeoutMs = 500);
     QList<QByteArray> splitCommands(const QByteArray& commands);
-    void sendCommands(const QByteArray &commands);
+    // virtual so tests can override it to record commands instead of forwarding to
+    // a real SerialTransport -- no existing override anywhere, so this is a
+    // zero-behavior-change addition for production code. See
+    // tests/serial/test_protocol102_eeprom.cpp / docs/claude/eeprom-102-testing.md.
+    virtual void sendCommands(const QByteArray &commands);
     bool tryRecoverFromSpeedConflict();
 
 public slots:
@@ -144,7 +148,9 @@ private:
     // cross-thread access, same staleness characteristics as before (both are already
     // "last successfully read" values, not live device state).
     int m_measureInterval = 1;
-    long m_lastLogStartTime = 0;
+    // qint64, not long -- holds a Unix epoch-seconds value; long is 32-bit on
+    // Windows. See docs/claude/windows-epoch-forensics.md.
+    qint64 m_lastLogStartTime = 0;
 };
 
 #endif // SERIALMANAGER_H

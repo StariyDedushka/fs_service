@@ -26,6 +26,12 @@ TextField {
     signal dateTimeAccepted(string formattedString)  // Новый сигнал при подтверждении
 
     // Настройки внешнего вида
+    // Explicit text color -- without it this fell back to the active style's
+    // default TextField text color, which isn't guaranteed to match across
+    // platforms (confirmed unreadable: white-on-white on Windows). Same rule this
+    // session already applied to Popup backgrounds: no control should rely on an
+    // unthemed style default for something visibly onscreen.
+    color: AppTheme.textPrimary
     font.pixelSize: 14
     font.family: "monospace"
     horizontalAlignment: TextInput.AlignHCenter

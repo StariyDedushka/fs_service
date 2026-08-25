@@ -192,8 +192,8 @@ int LogProcessor::calculateIntervalViolationTime(const QVector<TableIntervals::R
     return minutes;
 }
 
-long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     time = calculateOverheatTime(data, timeStep)
            + calculateOvercoolTime(data, timeStep)
            + calculateUnderHumidTime(data, timeStep)
@@ -201,8 +201,8 @@ long LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data, i
     return time;
 }
 
-long LogProcessor::calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     for(auto& point : data) {
         if(!point.tooHot && !point.tooCold)
             time += timeStep;
@@ -210,16 +210,16 @@ long LogProcessor::calculateNormTime(const QVector<Data::LogPoint>& data, int ti
     return time;
 }
 
-long LogProcessor::calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     for(auto& point : data)
         if(point.tooHot)
             time += timeStep;
     return time;
 }
 
-long LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     for(auto& point : data)
         if(point.tooCold)
             time += timeStep;
@@ -227,16 +227,16 @@ long LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, in
 }
 
 
-long LogProcessor::calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     for(auto& point : data)
         if(point.tooHumid)
             time += timeStep;
     return time;
 }
 
-long LogProcessor::calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
-    long time = 0;
+qint64 LogProcessor::calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
+    qint64 time = 0;
     for(auto& point : data)
         if(point.tooDry)
             time += timeStep;

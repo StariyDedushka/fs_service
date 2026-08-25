@@ -9,7 +9,12 @@ Window {
     minimumWidth: 1000
     minimumHeight: 360
     visible: true
-    title: qsTr("FS Service")
+    title: qsTr("FS Service") + " " + appContext.appVersion
+    // Window/taskbar icon is set application-wide in main.cpp
+    // (QApplication::setWindowIcon()) -- QtQuick's Window/ApplicationWindow types
+    // have no scriptable `icon` QML property in this Qt version (confirmed: both
+    // reject it at runtime with "Cannot assign to non-existent property"), unlike
+    // QtWidgets' QMainWindow. See docs/claude/app-icon.md.
 
     // Hidden PDF chart rendering surface — see ChartExportView.qml's doc comment.
     ChartExportView {
@@ -122,7 +127,7 @@ Window {
             anchors.top: topBarContainer.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            anchors.bottom: footerBar.top
             currentIndex: 0
 
             MainPage {
@@ -148,6 +153,35 @@ Window {
                 onFinished: loadPage(0)
             }
             SDCardPage { id: sdCardPage }
+        }
+
+        // Bottom footer -- shows the single-source-of-truth app version (see
+        // ApplicationContext.appVersion / docs/claude/versioning.md). Not part of
+        // the StackLayout's pages: always visible, regardless of active tab.
+        Rectangle {
+            id: footerBar
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 24
+            color: AppTheme.surface
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: AppTheme.border
+            }
+
+            Text {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: 10
+                color: AppTheme.textSecondary
+                font.pixelSize: 11
+                text: qsTr("Версия %1").arg(appContext.appVersion)
+            }
         }
     }
 

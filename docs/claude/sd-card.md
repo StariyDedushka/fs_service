@@ -63,9 +63,27 @@ it"), that's the next place to look.
 `src/ui/qml/SDCardPage.qml`, added as the last tab in `Main.qml` ("SD-карта", index 6).
 No file picker — the read button reads whatever `SDManager.cardFilePath` currently holds
 (see "Card presence" below). **Deliberately independent of any connected device** — an
-earlier pass used `DeviceStatus.modelDevice` for the model type, which the user
-explicitly asked to remove (the card can be present with no device around at all); a
-`CustomComboBox` model selector (`"102"`/`"212"`) on the page supplies it instead.
+earlier pass used `DeviceStatus.modelDevice` for the model type, which the user asked to
+remove (the card can be present with no device around at all); a `CustomComboBox` model
+selector (`"102"`/`"212"`) on the page supplied it instead for a while.
+
+**Model selector removed entirely** (later pass, per explicit user request: "All SD
+cards are proposed to be equally coded"). Confirmed true for *reading*: `Protocol102::
+parseLogs()`/`Protocol212::parseLogs()` are structurally identical and the SD container
+format carries no model-identifying marker to auto-detect from either way (see "Source of
+truth" above) — so which protocol instance decodes the bytes never mattered. It's *not*
+fully true one level up, though: the model also used to select which report/export
+template applied (`ExportManager::setActiveTable`/`setActivePdf`, which really do differ
+between `PdfExporter102`/`PdfExporter212`). Asked the user directly rather than guessing;
+the answer was to fix this on the "102" template unconditionally rather than adding any
+other selection UI — `SDCardPage.qml`'s `readonly property string sdReportModel: "102"`
+is passed to `SDManager.readFile()` in place of the old combo box's value, and
+`ApplicationContext`'s existing `SDManager::logDataReady` handler (which calls
+`m_sdManager->lastModelType()` to drive `setActiveTable`/`setActivePdf`) needed no change
+— it already just reads back whatever `readFile()` was called with. **Known tradeoff,
+accepted deliberately**: an SD card actually written by a real 212 device now produces a
+report using the 102 template/labeling, not a 212-specific one.
+
 Statistics (file size, read duration, entry count, covered time period — now describing
 just the retained latest session) are exposed as `SDManager` `Q_PROPERTY`s
 (`lastFileSize`/`lastReadDurationMs`/`lastEntryCount`/`lastPeriodStart`/
@@ -292,8 +310,8 @@ entries matched exactly, including the computed epoch-seconds values.
   the one gap only a real file can close. Confidence is much higher now than before the
   timestamp fix (the fix came from getting the *actual* algorithm, not a guess), but
   "verified against real data" still isn't a claim that can honestly be made yet.
-- No QML file-picker or model-selector — `SDCardPage.qml` auto-discovers the SD volume
-  and uses whatever `DeviceStatus.modelDevice` currently is; a real file-picker/model
-  selector for offline imports (no device connected) is future work.
-- No automated test suite entry — this project doesn't have one yet; both verification
-  harnesses above were one-off, not committed anywhere.
+- No QML file-picker — `SDCardPage.qml` auto-discovers the SD volume only; a real
+  file-picker for offline imports (no device connected) is future work.
+- No automated test suite entry — this project doesn't have one yet (predates
+  `tests/` being added elsewhere in the project); both verification harnesses above
+  were one-off, not committed anywhere.

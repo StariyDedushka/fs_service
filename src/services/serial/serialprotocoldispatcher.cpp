@@ -92,7 +92,7 @@ void SerialProtocolDispatcher::closeActivePort()
 
 void SerialProtocolDispatcher::downloadData()
 {
-    if (!m_manager->isConnected()) {
+    if (!m_connected) {
         connectToDevice();
         return;
     }
@@ -104,6 +104,8 @@ void SerialProtocolDispatcher::downloadData()
 void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QString& port)
 {
     m_isSearching = false;
+    m_connected = true;
+    emit connected();
     // Correct for both paths that lead here: the multi-protocol search (which no
     // longer calls setActiveProtocol() during the scan itself -- protocol-switching
     // now happens entirely worker-side, see searchWithAllProtocols()) and the
@@ -135,6 +137,7 @@ void SerialProtocolDispatcher::onDeviceFound(const QString &deviceType, const QS
 
 void SerialProtocolDispatcher::onDisconnected()
 {
+    m_connected = false;
     emit disconnected();
 }
 
@@ -145,6 +148,7 @@ void SerialProtocolDispatcher::onFailedToConnect()
     // this. Covers both that path and the single-protocol reconnect path
     // identically now.
     m_isSearching = false;
+    m_connected = false;
     emit failedToConnect();
 }
 

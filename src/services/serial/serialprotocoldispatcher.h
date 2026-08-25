@@ -130,6 +130,17 @@ private:
     // Guards against searchWithAllProtocols() being re-entered while a previous
     // worker-thread scan is still in flight.
     bool m_isSearching = false;
+    // Mirrors connection state on the main thread, kept in sync purely by this
+    // class's own already-queued signal handlers (onDeviceFound/onDisconnected/
+    // onFailedToConnect) -- exists so downloadData() never has to read
+    // m_manager->isConnected() directly. That used to be an unsynchronized
+    // cross-thread read (m_manager lives on the worker thread, downloadData() is
+    // called from an arbitrary-timing UI click with no synchronizing event between
+    // the two threads at that point) -- a stale read there silently routed
+    // downloadData() into connectToDevice() instead of updateAllData() after a
+    // reconnect, so logsReadFinished() never fired and Journals/Charts never
+    // re-enabled. See docs/claude/device-session.md.
+    bool m_connected = false;
 };
 
 #endif // SERIALPROTOCOLDISPATCHER_H

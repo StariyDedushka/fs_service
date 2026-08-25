@@ -70,7 +70,11 @@ tar -xzf %{SOURCE4} -C ..
 
 %install
 # --- The application binary itself ---
-install -Dm755 %{_vpath_builddir}/fs_service %{buildroot}/opt/fs_service/bin/fs_service
+# The built exe is versioned (fs_service-%{version}, see the root CMakeLists.txt's
+# OUTPUT_NAME) -- renamed to a fixed name on install here, matching Linux convention
+# (the version lives in the package name/Version: tag, not the installed binary
+# name) and what the wrapper scripts already assume (exec "$HERE/bin/fs_service").
+install -Dm755 %{_vpath_builddir}/fs_service-%{version} %{buildroot}/opt/fs_service/bin/fs_service
 
 # --- Launcher wrapper (this is what ends up on PATH / what the .desktop Exec= runs) ---
 install -Dm755 %{SOURCE3} %{buildroot}%{_bindir}/fs_service
@@ -87,7 +91,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/fs-service.desktop
 # against that lives under %{qt_prefix} (Qt's own libs) — system libc/libstdc++/etc.
 # are deliberately left off the distro, same as any other native package.
 mkdir -p %{buildroot}/opt/fs_service/lib
-ldd %{_vpath_builddir}/fs_service | awk '{print $3}' | grep -E "^%{qt_prefix}/lib/" | while read -r lib; do
+ldd %{_vpath_builddir}/fs_service-%{version} | awk '{print $3}' | grep -E "^%{qt_prefix}/lib/" | while read -r lib; do
     cp -Ln "$lib" %{buildroot}/opt/fs_service/lib/
 done
 

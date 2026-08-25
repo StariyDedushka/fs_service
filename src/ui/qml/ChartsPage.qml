@@ -401,6 +401,11 @@ Item {
         property bool isError: false
         opacity: 0
 
+        // Explicitly transparent rather than left at the style default -- see
+        // MainPage.qml's loadingPopup for why (unstyled Popup background differs
+        // between Windows and Linux, showing as a black border on Windows).
+        background: Item {}
+
         onOpened: {
             timeout.start()
             opacity = 1.0
@@ -506,6 +511,12 @@ Item {
         anchors.centerIn: root
         modal: true
         focus: true
+
+        // Explicitly transparent rather than left at the style default -- see
+        // MainPage.qml's loadingPopup for why (unstyled Popup background differs
+        // between Windows and Linux, showing as a black border on Windows).
+        background: Item {}
+
         Rectangle {
             id: settingsPopupRect
             anchors.fill: parent

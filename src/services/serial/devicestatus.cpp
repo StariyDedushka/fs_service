@@ -20,6 +20,8 @@ DeviceStatus::DeviceStatus(SerialManager *manager,
             this, &DeviceStatus::resetDeviceStatus);
     connect(dispatcher, &SerialProtocolDispatcher::failedToConnect,
             this, &DeviceStatus::resetDeviceStatus);
+    connect(dispatcher, &SerialProtocolDispatcher::logsReadFinished,
+            this, &DeviceStatus::onLogsReadFinished);
 }
 
 void DeviceStatus::onDeviceFound(const QString &deviceType)
@@ -28,6 +30,12 @@ void DeviceStatus::onDeviceFound(const QString &deviceType)
     emit connectedChanged(true);
     m_modelDevice = deviceType;
     emit modelDeviceChanged(deviceType);
+}
+
+void DeviceStatus::onLogsReadFinished()
+{
+    m_dataReady = true;
+    emit dataReadyChanged(true);
 }
 
 void DeviceStatus::setModelFromSdRead(const QString &modelType)
@@ -46,6 +54,9 @@ void DeviceStatus::resetDeviceStatus()
     // device was connected before.
     m_connected = false;
     emit connectedChanged(false);
+
+    m_dataReady = false;
+    emit dataReadyChanged(false);
 
     m_modelDevice.clear();
     emit modelDeviceChanged(m_modelDevice);

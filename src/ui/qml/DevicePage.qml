@@ -271,7 +271,10 @@ Item {
                             id: tempCombo
                             width: 250
                             height: 30
-                            enabled: DeviceStatus.modelDevice !== "212"
+                            // si3k-only now -- 102's control range is unified with
+                            // 212's (free-drag slider, no discrete-preset combo). See
+                            // docs/claude/control-range.md.
+                            enabled: DeviceStatus.modelDevice === "si3k"
                             visible: enabled
                             dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
                             // Guards against the combo <-> slider mutual-update calls
@@ -306,7 +309,10 @@ Item {
                             id: sliderTemperature
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
-                            threeHandleMode: DeviceStatus.modelDevice === "212"
+                            // Unified with 212 -- 102 gets the same free two-handle
+                            // drag mode; only si3k keeps the combo-driven single-span
+                            // mode. See docs/claude/control-range.md.
+                            threeHandleMode: DeviceStatus.modelDevice !== "si3k"
 
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
@@ -316,9 +322,10 @@ Item {
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
                                     // Reflect the slider's position on the combo too,
                                     // whenever it lands exactly on one of the combo's 4
-                                    // discrete options -- tempCombo isn't shown at all
-                                    // for 212 (only 102/si3k), which is the only case
-                                    // this branch runs for anyway.
+                                    // discrete options -- tempCombo is only shown for
+                                    // si3k now, which is the only case this branch
+                                    // has any visible effect for (harmless no-op on a
+                                    // hidden control otherwise).
                                     if (!tempCombo.syncing) {
                                         tempCombo.syncing = true
                                         if (from === 2 && to === 8) tempCombo.currentIndex = 0
@@ -349,14 +356,11 @@ Item {
                         SnapSlider {
                             id: sliderHumidity
                             enabled: DeviceStatus.modelDevice !== "si3k"
-                            threeHandleMode: {
-                                var device = DeviceStatus.modelDevice
-                                if(device === "102")
-                                    return false
-                                else if(device === "212")
-                                    return true
-                                else return false
-                            }
+                            // Unified with 212 -- same gating expression as
+                            // sliderTemperature.threeHandleMode above, both sliders
+                            // now share the identical mechanism/model. See
+                            // docs/claude/control-range.md.
+                            threeHandleMode: DeviceStatus.modelDevice !== "si3k"
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
                             checkpoints: [20, 30, 50, 65, 80]

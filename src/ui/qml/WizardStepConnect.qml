@@ -57,7 +57,13 @@ Item {
                 onClicked: {
                     root.searching = true
                     root.connected = false
-                    SerialDispatcher.connectToDevice()
+                    // A full multi-protocol scan, not connectToDevice() -- that call
+                    // only does a real scan while no protocol has ever been detected
+                    // yet in this run. By the time a user reaches the wizard,
+                    // m_activeProtocol is very likely already set (MainPage, a prior
+                    // wizard attempt, or daemon-launch), which routes connectToDevice()
+                    // into a narrow single-protocol reconnect instead of a real search.
+                    SerialDispatcher.searchWithAllProtocols()
                 }
             }
 

@@ -4,9 +4,14 @@ import fs_service.Services
 
 // Entry point for importing device logs from an SD card file. Deliberately
 // independent of any connected device — the card can be read with no device present
-// at all, so the model type is picked here explicitly instead of following
-// DeviceStatus.modelDevice. Card presence (a mounted volume named FARMSIBSD) is polled
-// reactively by SDManager, not just checked on click. See docs/claude/sd-card.md.
+// at all. No model picker: the SD card file format is identical for 102/212 (same
+// byte layout, no model-specific parsing -- confirmed via Protocol102::parseLogs()/
+// Protocol212::parseLogs() being structurally identical), and the format carries no
+// model-identifying marker to auto-detect from. The report/export template
+// selection this used to also drive (ExportManager.setActiveTable/setActivePdf)
+// always uses the "102" template now -- see docs/claude/sd-card.md. Card presence
+// (a mounted volume named FARMSIBSD) is polled reactively by SDManager, not just
+// checked on click.
 Item {
     id: root
 
@@ -15,7 +20,10 @@ Item {
     property bool hasError: false
     property string errorMessage: ""
 
-    readonly property var supportedModels: ["102", "212"]
+    // Fixed: SD reading no longer asks which model the card came from (see above).
+    // ExportManager.setActiveTable/setActivePdf still need *some* id, and 102/212's
+    // report templates do genuinely differ -- "102" was chosen as the fixed default.
+    readonly property string sdReportModel: "102"
 
     function formatSize(bytes) {
         if (bytes >= 1024 * 1024)
@@ -101,36 +109,11 @@ Item {
             }
         }
 
-        // Model selector — required because SD reading no longer follows the
-        // currently connected device (the card can be present with no device around).
-        Column {
-            id: modelSelectColumn
-            anchors.top: cardStatusRow.bottom
-            anchors.topMargin: AppTheme.spacingLarge
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: AppTheme.spacingXSmall
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Модель устройства")
-                font.pixelSize: AppTheme.fontSecondary
-                color: AppTheme.textSecondary
-            }
-
-            CustomComboBox {
-                id: modelSelect
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 160
-                height: 32
-                dataModel: root.supportedModels
-            }
-        }
-
         // Persistent, centered read button — low-contrast until hovered, then accent.
         // Enabled purely by card presence, never by device connection state.
         Rectangle {
             id: readButton
-            anchors.top: modelSelectColumn.bottom
+            anchors.top: cardStatusRow.bottom
             anchors.topMargin: AppTheme.spacingLarge
             anchors.horizontalCenter: parent.horizontalCenter
             width: 240
@@ -171,7 +154,7 @@ Item {
             TapHandler {
                 enabled: readButton.enabled
                 onTapped: {
-                    SDManager.readFile(SDManager.cardFilePath, root.supportedModels[modelSelect.currentIndex])
+                    SDManager.readFile(SDManager.cardFilePath, root.sdReportModel)
                 }
             }
         }

@@ -55,6 +55,34 @@ function getLowerBoundDatasetConfig() {
     };
 }
 
+function getHumidityUpperBoundDatasetConfig() {
+    return {
+        label: 'Верхняя граница влажности',
+        borderColor: 'rgba(0, 188, 212, 0.8)',
+        borderWidth: 2,
+        borderDash: [6, 4],
+        backgroundColor: 'transparent',
+        pointRadius: 0,
+        fill: false,
+        order: 0,
+        yAxisID: 'yRight'
+    };
+}
+
+function getHumidityLowerBoundDatasetConfig() {
+    return {
+        label: 'Нижняя граница влажности',
+        borderColor: 'rgba(63, 81, 181, 0.8)',
+        borderWidth: 2,
+        borderDash: [6, 4],
+        backgroundColor: 'transparent',
+        pointRadius: 0,
+        fill: false,
+        order: 0,
+        yAxisID: 'yRight'
+    };
+}
+
 function getHumidityDatasetConfig() {
     return {
         label: 'Влажность (%)',
@@ -102,6 +130,8 @@ const DATASET_KEYS = {
     TEMPERATURE: 'Температура (°C)',
     UPPER_BOUND: 'Верхняя граница',
     LOWER_BOUND: 'Нижняя граница',
+    HUMIDITY_UPPER_BOUND: 'Верхняя граница влажности',
+    HUMIDITY_LOWER_BOUND: 'Нижняя граница влажности',
     INSPECTION: 'Инспекция',
     HUMIDITY: 'Влажность (%)',
     TEMPERATURE_OUT: 'Температура внешняя (°C)',

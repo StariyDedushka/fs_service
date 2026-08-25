@@ -97,6 +97,17 @@ set(ICON_FILES
     ../../resources/menu-burger.png
 )
 
+# Application icon (window/taskbar icon, Main.qml's Window.icon) -- resources/icon.png
+# is not part of the repo; drop a PNG there with exactly that name to brand a build.
+# Optional and guarded: the build succeeds without it (Main.qml just has no custom
+# icon set). qt_add_resources needs the file to exist at CMake *configure* time (not
+# just build time), so adding resources/icon.png for the first time needs a fresh
+# `cmake` reconfigure, not only a rebuild -- replacing an already-picked-up icon.png
+# with a new one afterward only needs a rebuild. See docs/claude/app-icon.md.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/icon.png")
+    list(APPEND ICON_FILES ../../resources/icon.png)
+endif()
+
 
 qt_add_resources(ui "icon_resources"
     PREFIX "/"

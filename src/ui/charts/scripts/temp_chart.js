@@ -1,8 +1,29 @@
 let chart = null;
-let controlRanges = { lower: 0, upper: 0 };
+// Nested by variable, matching DataBridge::getControlRanges()'s shape -- previously
+// a flat {lower,upper} holding only the temperature range, so the chart never had
+// anything to draw a humidity control-range band from.
+let controlRanges = { temperature: { lower: 0, upper: 0 }, humidity: { lower: 0, upper: 0 } };
+
+// si3k devices have no humidity control range at all (never emit one), so
+// controlRanges.humidity stays at its untouched {0,0} default for them -- treated
+// as "no band to draw" rather than a real 0..0 range, same way the humidity data
+// series itself is hidden when every reading is 0 (see buildDatasets()/
+// setVisibleVariables() below).
+function hasHumidityRange(ranges) {
+    return !!(ranges && ranges.humidity && (ranges.humidity.lower !== 0 || ranges.humidity.upper !== 0));
+}
+
+// Falls back to the same {0,0}/{0,0} shape controlRanges itself defaults to when
+// getControlRanges() hasn't returned real data yet (or returns the old flat shape
+// from a stale/mismatched build) -- keeps both call sites below in sync.
+function normalizeRanges(ranges) {
+    if (ranges && ranges.temperature && ranges.humidity) return ranges;
+    return { temperature: { lower: 0, upper: 0 }, humidity: { lower: 0, upper: 0 } };
+}
 let dataBridgeGlobal = null;
 let isCanvasReady = false;
 let saveTimeout = null;
+let canvasResizeTimer = null;
 // Interactive chart's per-variable toggle state, driven by ChartsPage.qml's
 // checkboxes via setVisibleVariables(). Internal series default visible (matches the
 // chart's pre-existing always-on behavior); external default hidden (previously not
@@ -142,9 +163,7 @@ function initWebChannel() {
             console.log('dataUpdated signal received');
             if (!chart) {
                 dataBridgeGlobal.getControlRanges(function(ranges) {
-                    const r = (ranges && ranges.lower !== undefined)
-                        ? ranges
-                        : { lower: 0, upper: 0 };
+                    const r = normalizeRanges(ranges);
                     dataBridgeGlobal.getValueRanges(function(valRanges) {
                         createChart(data, r, valRanges);
                     });
@@ -178,9 +197,7 @@ function initWebChannel() {
                 return;
             }
             dataBridgeGlobal.getControlRanges(function(ranges) {
-                const r = (ranges && ranges.lower !== undefined)
-                    ? ranges
-                    : { lower: 0, upper: 0 };
+                const r = normalizeRanges(ranges);
                 dataBridgeGlobal.getValueRanges(function(valRanges) {
                     createChart(data, r, valRanges);
                 });
@@ -192,8 +209,15 @@ function initWebChannel() {
             updateCanvasSize();
         });
 
+        // Debounced: a continuous window drag fires many ResizeObserver ticks in
+        // quick succession, and reading getBoundingClientRect() immediately on each
+        // one can catch the WebEngineView's viewport mid-reflow rather than at its
+        // real final size (observed as needing a second resize before the chart
+        // caught up). Only measuring once 200ms have passed with no further resize
+        // gives layout time to fully settle first -- same debounce idiom the
+        // time-range slider already uses (see rangeUpdateTimer in ChartsPage.qml).
         const observer = new ResizeObserver(() => {
-            updateCanvasSize();
+            scheduleCanvasResize();
         });
 
         const canvas = document.getElementById('myChart');
@@ -317,6 +341,16 @@ function scheduleSave() {
     }, 500);
 }
 
+function scheduleCanvasResize() {
+    if (canvasResizeTimer) {
+        clearTimeout(canvasResizeTimer);
+    }
+    canvasResizeTimer = setTimeout(() => {
+        canvasResizeTimer = null;
+        updateCanvasSize();
+    }, 200);
+}
+
 function updateCanvasSize() {
     const canvas = document.getElementById('myChart');
     if (!canvas) return;
@@ -328,7 +362,18 @@ function updateCanvasSize() {
             canvas.height = rect.height;
             console.log('Canvas size updated:', canvas.width, 'x', canvas.height);
             if (chart) {
+                // resize()'s own redraw goes through the chart's animation system
+                // (animation.duration: 300, via requestAnimationFrame) -- but the
+                // canvas.width/height write just above clears the canvas
+                // immediately, synchronously. If another resize event lands within
+                // that 300ms window (routine during an interactive drag), it clears
+                // the canvas again before the previous animated redraw ever
+                // finishes, leaving it blank. setVisibleVariables() (the checkbox
+                // toggles) never hits this because it calls update({duration:0}) --
+                // synchronous, no animation window to get interrupted in. Do the
+                // same here instead of relying on resize()'s own animated redraw.
                 chart.resize();
+                chart.update({ duration: 0 });
                 isCanvasReady = true;
             }
         }
@@ -342,8 +387,16 @@ function buildDatasets(data, ranges, length, inspectionData) {
         datasets.push({ ...getTemperatureDatasetConfig(), data: data.temperature });
     }
 
-    datasets.push({ ...getUpperBoundDatasetConfig(), data: makeConstantArray(length, ranges.upper) });
-    datasets.push({ ...getLowerBoundDatasetConfig(), data: makeConstantArray(length, ranges.lower) });
+    datasets.push({ ...getUpperBoundDatasetConfig(), data: makeConstantArray(length, ranges.temperature.upper) });
+    datasets.push({ ...getLowerBoundDatasetConfig(), data: makeConstantArray(length, ranges.temperature.lower) });
+
+    // Humidity control-range band -- si3k devices have no humidity control range at
+    // all, so this stays absent for them (hasHumidityRange() is false), same as how
+    // the humidity series itself is only added below when real data exists.
+    if (hasHumidityRange(ranges)) {
+        datasets.push({ ...getHumidityUpperBoundDatasetConfig(), data: makeConstantArray(length, ranges.humidity.upper) });
+        datasets.push({ ...getHumidityLowerBoundDatasetConfig(), data: makeConstantArray(length, ranges.humidity.lower) });
+    }
 
     // Добавляем инспекции если они есть
     if (inspectionData.length > 0 && inspectionData.some(v => v !== null)) {
@@ -459,8 +512,19 @@ function createChart(data, ranges, valRanges) {
                 datasets: datasets
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: true,
+                // Deliberately not Chart.js's own responsive/aspect-ratio resize
+                // handling -- it would install a second, independent resize path
+                // on top of the manual ResizeObserver+updateCanvasSize() above
+                // (needed here because Chart.js's internal resize listener isn't
+                // reliable inside a QtWebEngine-embedded view -- see
+                // docs/claude/chartjs-windows.md for the same category of
+                // WebEngineView quirk). Two uncoordinated resize mechanisms fighting
+                // over the same canvas is exactly what caused the chart to render
+                // correctly only at specific sizes (whichever observer happened to
+                // run last "won") and wrong at everything in between. Matches
+                // renderExportChart()'s options below, which never had this bug.
+                responsive: false,
+                maintainAspectRatio: false,
                 interaction: {
                     mode: 'index',
                     intersect: false
@@ -541,10 +605,22 @@ function updateChart(data) {
     }
 
     const upperBoundDataset = findDataset(DATASET_KEYS.UPPER_BOUND);
-    if (upperBoundDataset) upperBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.upper);
+    if (upperBoundDataset) upperBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.temperature.upper);
 
     const lowerBoundDataset = findDataset(DATASET_KEYS.LOWER_BOUND);
-    if (lowerBoundDataset) lowerBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.lower);
+    if (lowerBoundDataset) lowerBoundDataset.data = makeConstantArray(data.labels.length, controlRanges.temperature.lower);
+
+    // Humidity control-range band -- upsert/remove (not just update-if-present like
+    // the temperature bounds above) since this one is genuinely conditional: a
+    // device's humidity range may not have been read yet at chart-creation time, or
+    // (si3k) may never arrive at all.
+    if (hasHumidityRange(controlRanges)) {
+        upsertDataset(getHumidityUpperBoundDatasetConfig(), makeConstantArray(data.labels.length, controlRanges.humidity.upper));
+        upsertDataset(getHumidityLowerBoundDatasetConfig(), makeConstantArray(data.labels.length, controlRanges.humidity.lower));
+    } else {
+        removeDataset(DATASET_KEYS.HUMIDITY_UPPER_BOUND);
+        removeDataset(DATASET_KEYS.HUMIDITY_LOWER_BOUND);
+    }
 
     // Обновляем инспекции
     const inspectionData = createInspectionData(data);
@@ -579,7 +655,7 @@ function updateChart(data) {
 }
 
 function updateControlRanges(ranges) {
-    if (!ranges || ranges.lower === undefined) return;
+    if (!ranges || !ranges.temperature) return;
     controlRanges = ranges;
     if (!chart) return;
 
@@ -587,8 +663,16 @@ function updateControlRanges(ranges) {
     const upperDataset = findDataset(DATASET_KEYS.UPPER_BOUND);
     const lowerDataset = findDataset(DATASET_KEYS.LOWER_BOUND);
 
-    if (upperDataset) upperDataset.data = makeConstantArray(length, ranges.upper);
-    if (lowerDataset) lowerDataset.data = makeConstantArray(length, ranges.lower);
+    if (upperDataset) upperDataset.data = makeConstantArray(length, ranges.temperature.upper);
+    if (lowerDataset) lowerDataset.data = makeConstantArray(length, ranges.temperature.lower);
+
+    if (hasHumidityRange(ranges)) {
+        upsertDataset(getHumidityUpperBoundDatasetConfig(), makeConstantArray(length, ranges.humidity.upper));
+        upsertDataset(getHumidityLowerBoundDatasetConfig(), makeConstantArray(length, ranges.humidity.lower));
+    } else {
+        removeDataset(DATASET_KEYS.HUMIDITY_UPPER_BOUND);
+        removeDataset(DATASET_KEYS.HUMIDITY_LOWER_BOUND);
+    }
 
     chart.update({ duration: 0 });
 }

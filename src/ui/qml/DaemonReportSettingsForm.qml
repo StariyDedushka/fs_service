@@ -55,4 +55,21 @@ Column {
             text: qsTr("Открыть приложение с включенным интерфейсом\nпри автозапуске фоновой утилитой")
         }
     }
+
+    Column {
+        LabeledCheckbox {
+            id: checkOsAutostart
+            labelText: qsTr("Запускать при загрузке системы")
+            checked: Autostart.osAutostartEnabled
+            onCheckedChanged: {
+                Autostart.osAutostartEnabled = checked
+            }
+        }
+        Text {
+            id: osAutostartHint
+            color: AppTheme.textSecondary
+            font.pixelSize: 14
+            text: qsTr("Фоновая утилита будет запускаться автоматически\nпри входе в систему")
+        }
+    }
 }

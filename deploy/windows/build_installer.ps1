@@ -111,8 +111,14 @@ try {
     & cmake --build $BuildDir --config Release
     if ($LASTEXITCODE -ne 0) { throw "cmake build failed (exit $LASTEXITCODE) - see the compiler output above for the actual error." }
 
-    $ExeItem = Get-ChildItem -Path $BuildDir -Recurse -Filter "fs_service.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $ExeItem) { throw "fs_service.exe not found anywhere under $BuildDir after a build that reported success - this shouldn't happen; check the build output above." }
+    # The exe is versioned (fs_service-<version>.exe, via CMakeLists.txt's
+    # OUTPUT_NAME) so its filename carries the version end to end - wildcard match
+    # instead of the old fixed "fs_service.exe" name, and exclude the daemon exe
+    # explicitly since "fs_service*.exe" would otherwise also match
+    # "fs_service_daemon.exe"/"appfs_service_daemon.exe".
+    $ExeItem = Get-ChildItem -Path $BuildDir -Recurse -Filter "fs_service*.exe" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike "*daemon*" } | Select-Object -First 1
+    if (-not $ExeItem) { throw "fs_service*.exe not found anywhere under $BuildDir after a build that reported success - this shouldn't happen; check the build output above." }
     Write-Host "Built: $($ExeItem.FullName)"
 
     # fs_service_daemon is pulled in as a sibling-directory subproject by the root
@@ -141,7 +147,10 @@ try {
     if (-not (Test-Path $WinDeployQt)) { $WinDeployQt = Join-Path $QtDir "bin\windeployqt.exe" }
     if (-not (Test-Path $WinDeployQt)) { throw "windeployqt not found under $QtDir\bin" }
 
-    $stagedExe = Join-Path $StageDir "fs_service.exe"
+    # Use the exe's actual (versioned) staged name, not a hardcoded literal - it was
+    # copied above preserving $ExeItem.Name, so a literal "fs_service.exe" here would
+    # silently point windeployqt at a file that no longer exists under that name.
+    $stagedExe = Join-Path $StageDir $ExeItem.Name
     & $WinDeployQt --release --compiler-runtime --qmldir "src\ui\qml" $stagedExe
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed (exit $LASTEXITCODE)" }
 
@@ -188,7 +197,7 @@ try {
     $DistDir = Join-Path $ProjectRoot "dist"
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 
-    & $IsccPath "/DMyAppVersion=$AppVersion" "/DSourceDir=$StageDir" (Join-Path $ScriptDir "fs_service.iss")
+    & $IsccPath "/DMyAppVersion=$AppVersion" "/DMyAppExeName=$($ExeItem.Name)" "/DSourceDir=$StageDir" (Join-Path $ScriptDir "fs_service.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed (exit $LASTEXITCODE) - see the ISCC output above for the actual error." }
 
     Write-Host "`nDone. Installer(s):" -ForegroundColor Green

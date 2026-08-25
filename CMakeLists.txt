@@ -17,6 +17,47 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Quick QuickControls2 Qml Core PrintSup
 
 qt_standard_project_setup(REQUIRES 6.10)
 
+# Second RPATH entry (alongside $ORIGIN/../lib below) pointing at the actual Qt lib
+# dir used for this build -- $ORIGIN/../lib only resolves in the installed layout
+# (deploy/linux/fs-service.spec's bundled /opt/fs_service/lib), not in the raw build
+# tree, so running the just-built binary directly (Qt Creator's Run button, or `./
+# fs_service-X.Y` from the build dir) used to fall through to the system's own,
+# usually older/incompatible Qt6Core instead -- "version Qt_6.11 not found" et al.
+# Purely additive: the loader tries RUNPATH entries in order and uses whichever
+# exists on disk, so the installed layout is completely unaffected by this.
+get_filename_component(FS_SERVICE_QT_LIB_DIR "${Qt6_DIR}/../.." ABSOLUTE)
+
+# Single source of truth for the app version is this file's project(... VERSION ...)
+# call above -- generates a version.h that main.cpp feeds into
+# QApplication::setApplicationVersion(), which ApplicationContext.appVersion then
+# exposes to QML (UI footer, window title). See docs/claude/versioning.md.
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/version.h.in
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/version.h
+    @ONLY
+)
+
+# Windows executable metadata (ProductVersion/FileVersion/ProductName, visible in
+# Explorer's file Properties dialog) -- meaningless on other platforms, so the .rc
+# is only generated/compiled in under WIN32.
+if(WIN32)
+    # The exe's own embedded icon -- see version.rc.in's comment on
+    # @FS_SERVICE_ICON_RC_LINE@. resources/icon.ico is a plain committed asset (not
+    # regenerated at build time -- can't assume any PNG->ICO conversion tool is
+    # present on an arbitrary Windows build machine), so it just needs to exist in
+    # the repo; regenerate it by hand if resources/icon.png is ever replaced with a
+    # different image (see docs/claude/app-icon.md for the exact command).
+    set(FS_SERVICE_ICON_RC_LINE "")
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.ico")
+        set(FS_SERVICE_ICON_RC_LINE "IDI_ICON1 ICON \"${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.ico\"")
+    endif()
+    configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/core/version.rc.in
+        ${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc
+        @ONLY
+    )
+endif()
+
 # Fetched before the add_subdirectory() calls below, not after: src/utils and
 # src/services/reports link spdlog::spdlog / QXlsx::QXlsx respectively, and while
 # CMake can sometimes resolve a target_link_libraries() reference to a target
@@ -64,6 +105,15 @@ add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 add_subdirectory(src/ui)
 
+# On by default -- BUILD_TESTING is the standard CMake/CTest convention name, so
+# this composes with any existing tooling that already knows to pass
+# -DBUILD_TESTING=OFF without needing a project-specific flag name.
+option(BUILD_TESTING "Build unit tests (ctest)" ON)
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
 # fs_service_daemon is a separate project that lives in a sibling directory
 # (../fs_service_daemon), not nested inside this repo — add_subdirectory() needs an
 # explicit BINARY_DIR whenever SOURCE_DIR sits outside the current source tree,
@@ -83,6 +133,9 @@ endif()
 qt_add_executable(${PROJECT_NAME}
     src/core/main.cpp
 )
+if(WIN32)
+    target_sources(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated/version.rc)
+endif()
 
 # -fuse-ld=mold and -pipe are GCC/Clang-only flags — unconditionally passing them
 # breaks an MSVC build (cl.exe/link.exe don't understand either), so both are gated
@@ -105,6 +158,23 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
     AUTOGEN_BUILD_DIR ${CMAKE_CURRENT_BINARY_DIR}/fs_service_autogen
+    # Same relocatable-RPATH fix as appfs_service_daemon (see fs_service_daemon's
+    # CMakeLists.txt for why) -- purely additive, its existing wrapper-based launch
+    # is unaffected, this just makes the raw binary correct too if ever launched
+    # directly (e.g. by an OS-level autostart entry). Second entry
+    # (FS_SERVICE_QT_LIB_DIR, set above) is what makes running the raw build-tree
+    # binary directly -- Qt Creator's Run button, `./fs_service-X.Y` from the build
+    # dir -- resolve against the correct Qt install without needing LD_LIBRARY_PATH
+    # set manually; $ORIGIN/../lib doesn't exist there, so the loader falls through
+    # to this second entry.
+    BUILD_WITH_INSTALL_RPATH TRUE
+    INSTALL_RPATH "$ORIGIN/../lib;${FS_SERVICE_QT_LIB_DIR}"
+    # Executable filename carries the version (e.g. fs_service-1.0[.exe]) so it's
+    # visible without opening the app -- deploy/linux/fs-service.spec renames on
+    # install to a fixed name (Linux convention: the version lives in the package
+    # name), deploy/windows/build_installer.ps1 keeps this versioned name through to
+    # the installed exe (Windows convention: see docs/claude/versioning.md).
+    OUTPUT_NAME "fs_service-${PROJECT_VERSION}"
 )
 
 target_link_libraries(${PROJECT_NAME}

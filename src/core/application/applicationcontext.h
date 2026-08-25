@@ -10,6 +10,7 @@
 // Владение объектами через parent-child: сырые указатели, памятью управляет Qt.
 class Logger;
 class Settings;
+class AutostartManager;
 class SerialManager;
 class SerialProtocolDispatcher;
 class DeviceStatus;
@@ -32,6 +33,11 @@ class ApplicationContext : public QObject {
     QML_SINGLETON
     Q_PROPERTY(DataBridge* dataBridge READ getDataBridge CONSTANT FINAL)
     Q_PROPERTY(ChartExportBridge* chartExportBridge READ getChartExportBridge CONSTANT FINAL)
+    // Read from QApplication rather than the APP_VERSION macro directly -- keeps a
+    // single source of truth (CMakeLists.txt's PROJECT_VERSION -> version.h ->
+    // QApplication::setApplicationVersion() in main.cpp) instead of a second parallel
+    // definition. See docs/claude/versioning.md.
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT FINAL)
 
 public:
     explicit ApplicationContext(QObject *parent = nullptr, const QMap<QString, bool>& options = {});
@@ -40,6 +46,7 @@ public:
     void registerContextToQml(QQmlApplicationEngine &engine, ApplicationContext &context);
     DataBridge *getDataBridge() const { return m_dataBridge; }
     ChartExportBridge *getChartExportBridge() const { return m_chartExportBridge; }
+    QString appVersion() const { return QCoreApplication::applicationVersion(); }
 
     void initializeQmlTypes();
     void setupDataBridge();
@@ -66,6 +73,7 @@ private:
     // --- Основные сервисы (владеют ApplicationContext через parent-child) ---
     Logger *m_logger = nullptr;
     Settings *m_settings = nullptr;
+    AutostartManager *m_autostartManager = nullptr;
     LogRepository *m_logRepository = nullptr;
     ReportMetadata *m_reportMetadata = nullptr;
 

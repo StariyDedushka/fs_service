@@ -4,13 +4,20 @@ include/
 *.user
 legacy/
 AppDir/
-fs_service*
-FS_service*
+# Root-anchored (leading /), not a blanket "anywhere" pattern -- this was
+# previously catching deploy/windows/fs_service.iss (a real, hand-authored
+# deploy script) along with whatever stray root-level build output/generated
+# config (fs_service.png, FS_Service.ini) it was actually meant for.
+/fs_service*
+/FS_service*
 *.run
 *.AppImage
-*.sh
 *.pdf
 *.png
+# Real, hand-authored assets -- not generated output, so exempted from the
+# blanket *.png rule above (which exists for stray/generated PNGs elsewhere,
+# e.g. a manually-saved chart export left in the repo root).
+!resources/**/*.png
 squashfs*
 linuxdeploy*
 *.zip

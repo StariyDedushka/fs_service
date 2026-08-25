@@ -141,10 +141,11 @@ application code as a side effect of a packaging task:
 
 ## Icon
 
-`fs-service.spec` installs `resources/app-icon.png` as the app icon if present;
-`build_rpm.sh` currently falls back to `resources/journal.png` (an existing toolbar
-icon, not a real app icon) with a warning if it isn't. Add a real
-`resources/app-icon.png` (256×256 recommended) before a real release.
+`build_rpm.sh` copies `resources/icon.png` (the same file the runtime window icon
+uses, see `docs/claude/app-icon.md`) into the RPM as `fs-service.png`;
+`fs-service.spec` installs it to `%{_datadir}/icons/hicolor/256x256/apps/`, which
+the `.desktop` file's `Icon=fs-service` resolves against the icon theme. Build
+fails loudly (not a silent placeholder) if `resources/icon.png` is missing.
 
 ## License field
 

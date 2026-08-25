@@ -8,17 +8,21 @@ import QtMultimedia
 
 Item {
     id: root
-    property bool dataReceived: false
+    // Broader than DeviceStatus.dataReady alone -- also unlocks after a SD-card
+    // import, which is architecturally independent of any live connection and never
+    // fires SerialProtocolDispatcher.logsReadFinished. The live-device half is no
+    // longer independently tracked here: DeviceStatus.dataReady is the single
+    // backend-driven source for it (correctly reset on disconnect/failedToConnect via
+    // resetDeviceStatus()), so this is a pure derived binding, not imperative state.
+    property bool dataReceived: DeviceStatus.dataReady || root.sdDataReceived
+    property bool sdDataReceived: false
     property bool connected: false
     property string device: DeviceStatus.modelDevice
 
     Connections {
         target: SerialDispatcher
-        function onLogsReadFinished() {
-            dataReceived = true;
-        }
         function onFailedToConnect() {
-            dataReceived = false;
+            root.sdDataReceived = false;
             connected = false;
         }
         function onDeviceFound(id) {
@@ -28,7 +32,7 @@ Item {
         }
         function onDisconnected() {
             connected = false;
-            dataReceived = false;
+            root.sdDataReceived = false;
             tableRight.violationsFailed = false;
             tableRight.violationsResultReady = false;
         }
@@ -39,7 +43,7 @@ Item {
     Connections {
         target: SDManager
         function onLogDataReady(data) {
-            dataReceived = true;
+            root.sdDataReceived = true;
         }
     }
 
@@ -252,7 +256,7 @@ Item {
             // corrected to the failure text below if the read then actually failed.
             Text {
                 anchors.centerIn: tableRight
-                visible: tableRight.violationsResultReady && !tableRight.violationsFailed && tableRight.rows === 0
+                visible: device === "si3k" && tableRight.violationsResultReady && !tableRight.violationsFailed && tableRight.rows === 0
                 color: "#444444"
                 font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
@@ -265,7 +269,7 @@ Item {
             // response) -- distinct from the "checked, found nothing" text above.
             Text {
                 anchors.centerIn: tableRight
-                visible: tableRight.violationsResultReady && tableRight.violationsFailed
+                visible: device === "si3k" && tableRight.violationsResultReady && tableRight.violationsFailed
                 color: "#444444"
                 font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
@@ -375,7 +379,8 @@ Item {
                         break
                     case 2: 	// Ready to download
                         SerialDispatcher.downloadData()
-                        Si3kTableGateway.readViolationCounters()
+                        if (device === "si3k")
+                            Si3kTableGateway.readViolationCounters()
                         break
                     case 4:		// Downloaded
                         SerialDispatcher.closeActivePort()

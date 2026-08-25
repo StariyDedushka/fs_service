@@ -33,6 +33,13 @@ class DeviceStatus : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool connected READ isConnected NOTIFY connectedChanged)
+    // True once the data Journals/Charts need has actually been freshly received in
+    // the *current* connection session -- deliberately distinct from `connected`
+    // (device present but not yet downloaded from). Reset on disconnect/failedToConnect
+    // via resetDeviceStatus(), same as every other cached field here, so a reconnect
+    // always starts this back at false until a fresh download completes. See
+    // docs/claude/device-session.md.
+    Q_PROPERTY(bool dataReady READ dataReady NOTIFY dataReadyChanged)
     Q_PROPERTY(QString sn READ sn NOTIFY snChanged)
     Q_PROPERTY(QString fwVersion READ fwVersion NOTIFY fwVersionChanged)
     Q_PROPERTY(QString modelDevice READ modelDevice NOTIFY modelDeviceChanged)
@@ -62,6 +69,7 @@ public:
     ~DeviceStatus() = default;
 
     bool isConnected() const { return m_connected; }
+    bool dataReady() const { return m_dataReady; }
     QString sn() const { return m_sn; }
     QString fwVersion() const { return m_fwVersion; }
     QString modelDevice() const { return m_modelDevice; }
@@ -112,6 +120,7 @@ public:
 
 signals:
     void connectedChanged(bool connected);
+    void dataReadyChanged(bool ready);
     void snChanged(const QString &sn);
     void fwVersionChanged(const QString &version);
     void modelDeviceChanged(const QString &model);
@@ -131,6 +140,7 @@ signals:
 
 private slots:
     void onDeviceFound(const QString &deviceType);
+    void onLogsReadFinished();
     void resetDeviceStatus();
 
 private:
@@ -139,6 +149,7 @@ private:
     SerialManager *m_manager = nullptr;
 
     bool m_connected = false;
+    bool m_dataReady = false;
     QString m_sn;
     QString m_fwVersion;
     QString m_modelDevice;

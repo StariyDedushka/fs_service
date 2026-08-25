@@ -166,7 +166,15 @@ ProcessedLogBatch Protocol212::parseLogs(const QByteArray &data, int interval)
 
     // --- Парсинг записей данных ---
     for (int i = 0; i <= data.size() - 6; i += 6) {
-        uint8_t flags = data[i] >> 4;
+        // Cast to uint8_t before shifting -- data[i] is signed char; for a byte with
+        // the high bit set, shifting the *signed* (sign-extending) value instead of
+        // the unsigned one would fill flags' high nibble with 1s instead of 0s.
+        // Currently a no-op in practice (flag1..flag4 below only ever test bits 0-3,
+        // which the shift populates identically either way), but matches
+        // Protocol102::parseLogs()'s already-correct pattern (protocol102.cpp) and
+        // removes the discrepancy found while auditing this function. See
+        // docs/claude/windows-epoch-forensics.md.
+        uint8_t flags = static_cast<uint8_t>(data[i]) >> 4;
         bool flag1 = flags & 0x01;  // Запись данных
         bool flag2 = flags & 0x02;  // Служебная запись
         bool flag3 = flags & 0x04;
@@ -290,7 +298,7 @@ QByteArray Protocol212::buildWriteInspectionCommand(uint8_t shift) const {
     return buildCommand(getWriteInspectionCommand(), 0, getInspectionEepromStart() + shift);
 }
 
-QVector<std::pair<long, long>> Protocol212::parseInspectionDateTime(const QByteArray& data, long startTime) {
+QVector<std::pair<qint64, qint64>> Protocol212::parseInspectionDateTime(const QByteArray& data, qint64 startTime) {
     QString year = QString::number(bcdToByte(data[28]))
                  + QString::number(bcdToByte(data[29])); // millenia + decades and years, e.g. 2000 + 26
     QString month = QString::number(bcdToByte(data[30]));
@@ -379,8 +387,15 @@ uint8_t Protocol212::parseControlFlags(const QByteArray &data) const
 }
 
 bool Protocol212::hasControlRange(Sensors::ReadingType range) {
+    // Was missing "range ==" before Sensors::HumidityOut, so the last operand was
+    // just the (non-zero, always-truthy) enum constant itself -- the whole
+    // condition was unconditionally true for every input, not just these four
+    // types. Currently harmless in practice (every call site only ever queries
+    // these same four types, which 212 genuinely supports), but not correct, and
+    // would silently misreport for any other ReadingType (e.g. Sensors::Flags) if
+    // ever queried. Found while auditing control-range read/write correctness.
     if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut
-        || range == Sensors::HumidityIn || Sensors::HumidityOut)
+        || range == Sensors::HumidityIn || range == Sensors::HumidityOut)
         return true;
     else
         return false;

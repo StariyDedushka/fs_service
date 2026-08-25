@@ -27,7 +27,7 @@ QString LogRepository::getLastInspectionDateString() const {
     if (m_inspectionDates.isEmpty())
         return QString();
 
-    long latest = m_inspectionDates.first().timeStart;
+    qint64 latest = m_inspectionDates.first().timeStart;
     for (const auto &inspection : m_inspectionDates)
         latest = std::max(latest, inspection.timeStart);
 
@@ -128,10 +128,10 @@ QString LogRepository::getMinutesSuffix(int minutes) const {
 // Consolidates what were six byte-for-byte-identical formatting blocks in
 // UnifiedInfoStorage (one per violation/norm-time getter) into one helper. Same
 // arithmetic, same output for the same input — architecture-only deduplication.
-QString LogRepository::formatDuration(long minutesIn) const {
-    long minutes = minutesIn;
-    long hours = (minutes / 60) % 24;
-    long days = minutes / (24 * 60);
+QString LogRepository::formatDuration(qint64 minutesIn) const {
+    qint64 minutes = minutesIn;
+    qint64 hours = (minutes / 60) % 24;
+    qint64 days = minutes / (24 * 60);
     minutes %= 60;
 
     QString daysString = getDaysSuffix(days);
@@ -171,7 +171,7 @@ QString LogRepository::getNormTimeString() const {
     return formatDuration(m_processor->calculateNormTime(m_logs, m_measureInterval));
 }
 
-void LogRepository::setLogTimePeriod(long start, long end)
+void LogRepository::setLogTimePeriod(qint64 start, qint64 end)
 {
     m_logStartTime = start;
     m_logEndTime = end;
@@ -247,6 +247,26 @@ void LogRepository::decimateLogToSize(QVector<Data::LogPoint>& data) const
     if (m_processor) {
         m_processor->decimateToSize(data);
     }
+}
+
+void LogRepository::clear()
+{
+    m_logs.clear();
+    m_logsCut.clear();
+    m_inspectionDates.clear();
+    m_logStartTime = 0;
+    m_logEndTime = 0;
+    m_logDataStart = 0;
+    m_logDataEnd = 1;
+    emit logsDataChanged(m_logsCut);
+    emit logsStartTimeChanged(getLogCutStartTimeString());
+    emit logsEndTimeChanged(getLogCutEndTimeString());
+    // ChartsPage.qml's range slider/date-range label are driven exclusively by this
+    // signal (see its Connections { target: LogRepository } block) -- without it the
+    // slider position and label stay frozen on stale pre-disconnect values even
+    // though the underlying data is already gone.
+    emit logsTimePeriodChanged();
+    emit inspectionDatesChanged();
 }
 
 void LogRepository::updateFilteredLogs()

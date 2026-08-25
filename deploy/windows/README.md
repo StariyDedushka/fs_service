@@ -156,10 +156,16 @@ same files, since neither can be verified against a real target machine here.
 
 ## Icon
 
-The installer doesn't currently reference a custom `.ico` — add one
-(`resources/app-icon.ico`) and wire it into `fs_service.iss`'s `[Setup]` section
-(`SetupIconFile=`) and the `[Icons]` entries' `IconFilename=` before a real release;
-right now shortcuts use the exe's own embedded icon (or none) by default.
+`resources/icon.ico` (generated from the same `resources/icon.png` the runtime
+window icon uses — see `docs/claude/app-icon.md`) is embedded directly into the
+built `.exe` as a real Win32 resource, via `src/core/version.rc.in`'s
+`IDI_ICON1 ICON "..."` line (added by the root `CMakeLists.txt`, `WIN32`-only).
+That's what Explorer/taskbar/Alt-Tab/a raw file listing show for the exe itself,
+and what shortcuts to it pick up automatically with no `[Icons]`
+`IconFilename=` override needed. `fs_service.iss`'s `[Setup]` section also sets
+`SetupIconFile=..\..\resources\icon.ico` for the installer wizard's own icon and
+its Add/Remove Programs entry. Both are guarded to gracefully skip (not fail) if
+`resources/icon.ico` doesn't exist yet.
 
 ## Not tested here
 

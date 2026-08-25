@@ -24,6 +24,7 @@ Item {
             case "note": return noteComponent
             case "warning": return warningComponent
             case "image": return imageComponent
+            case "link": return linkComponent
             case "text":
             default: return textComponent
             }
@@ -148,6 +149,27 @@ Item {
                 wrapMode: Text.WordWrap
                 font.pixelSize: AppTheme.fontBody
                 color: AppTheme.textPrimary
+            }
+        }
+    }
+
+    Component {
+        id: linkComponent
+        // { type: "link", content: <label text>, url: <target URL> } -- opens in
+        // the system's default browser, same as any other external link from a
+        // desktop app (never loaded in-app).
+        Text {
+            width: root.width
+            text: "<a href=\"" + root.block.url + "\">" + root.block.content + "</a>"
+            textFormat: Text.RichText
+            wrapMode: Text.WordWrap
+            font.pixelSize: AppTheme.fontBody
+            color: AppTheme.textPrimary
+            linkColor: AppTheme.accent
+            onLinkActivated: (link) => Qt.openUrlExternally(link)
+
+            HoverHandler {
+                cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
         }
     }

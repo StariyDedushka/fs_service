@@ -5,16 +5,20 @@ import fs_service.Services
 Item {
     id: root
     property string stepTitle: qsTr("Чтение данных")
-    property bool canProceed: dataReceived
+    // Backed directly by DeviceStatus.dataReady rather than a local copy -- a local
+    // property here used to go permanently stuck true after the first successful
+    // download, since nothing in this file ever reset it on disconnect.
+    // DeviceStatus.dataReady already resets itself correctly on disconnect/
+    // failedToConnect (see resetDeviceStatus()), so binding straight to it removes
+    // the bug instead of patching in the missing reset by hand.
+    property bool canProceed: DeviceStatus.dataReady
 
-    property bool dataReceived: false
     property bool reading: false
 
     Connections {
         target: SerialDispatcher
         function onReadingStarted() { root.reading = true }
         function onReadingFinished() { root.reading = false }
-        function onLogsReadFinished() { root.dataReceived = true }
         function onFailedToConnect() { root.reading = false }
     }
 
@@ -42,11 +46,12 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 260
                 height: 55
-                text: root.dataReceived ? qsTr("Прочитать заново") : qsTr("Прочитать данные с устройства")
+                text: DeviceStatus.dataReady ? qsTr("Прочитать заново") : qsTr("Прочитать данные с устройства")
                 enabled: !root.reading
                 onClicked: {
                     SerialDispatcher.downloadData()
-                    Si3kTableGateway.readViolationCounters()
+                    if (DeviceStatus.modelDevice === "si3k")
+                        Si3kTableGateway.readViolationCounters()
                 }
             }
 
@@ -59,9 +64,9 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: 16
-                color: root.dataReceived ? AppTheme.success : AppTheme.textSecondary
+                color: DeviceStatus.dataReady ? AppTheme.success : AppTheme.textSecondary
                 text: {
-                    if (root.dataReceived)
+                    if (DeviceStatus.dataReady)
                         return qsTr("Данные успешно прочитаны.")
                     if (root.reading)
                         return qsTr("Чтение данных...")

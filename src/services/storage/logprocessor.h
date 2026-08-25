@@ -35,12 +35,18 @@ public:
      * @param minutes elapsed between each data point
      * @return the control interval violation time in minutes
      */
-    long calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const;
-    long calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
-    long calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
-    long calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
-    long calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
-    long calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    // qint64, not long, for consistency with the rest of the duration/timestamp
+    // pipeline (LogRepository::formatDuration() takes qint64) -- see
+    // docs/claude/windows-epoch-forensics.md. These are minute-counts, not raw
+    // epoch seconds, so 32-bit long wasn't at real overflow risk here the way the
+    // epoch-second fields were, but there's no reason to keep a second, narrower
+    // convention alongside the fixed one.
+    qint64 calculateViolationTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    qint64 calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    qint64 calculateOverheatTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    qint64 calculateOvercoolTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    qint64 calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
+    qint64 calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const;
 
     int scoreInspectionPoints(QVector<Data::LogPoint>& data, QVector<Data::Inspection> inspectionPoints) const;
 
