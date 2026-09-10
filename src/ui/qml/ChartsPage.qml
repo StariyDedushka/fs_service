@@ -207,17 +207,12 @@ Item {
                 function getControlRanges() {
                     return appContext.dataBridge.getControlRanges()
                 }
-                function saveChartImage(imageData) {
-                    console.log("saveChartImage proxy called")
-                    appContext.dataBridge.saveChartImage(imageData)
-                }
                 function getValueRanges() {
                     return appContext.dataBridge.getValueRanges()
                 }
 
                 signal dataUpdated(var data)
                 signal controlRangesUpdated(var ranges)
-                signal saveChartRequested()
                 // Purely QML-side — driven directly by the checkboxes above, not by
                 // any C++ signal, so no Component.onCompleted relay is needed for
                 // this one.
@@ -226,7 +221,6 @@ Item {
                 Component.onCompleted: {
                     appContext.dataBridge.dataUpdated.connect(dataBridgeWrapper.dataUpdated)
                     appContext.dataBridge.controlRangesUpdated.connect(dataBridgeWrapper.controlRangesUpdated)
-                    appContext.dataBridge.saveChartRequested.connect(dataBridgeWrapper.saveChartRequested)
                 }
             }
 
@@ -263,7 +257,7 @@ Item {
 
     Rectangle {
         id: controlArea
-        implicitWidth: 250
+        implicitWidth: 300
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -363,6 +357,8 @@ Item {
 
                 Column {
                     spacing: AppTheme.spacingXSmall
+                    enabled: DeviceStatus.modelDevice !== "si3k"
+                    visible: enabled
                     Label {
                         text: qsTr("Датчик")
                         font.pixelSize: AppTheme.fontSecondary
@@ -370,7 +366,7 @@ Item {
                     }
                     TabBar {
                         id: sensorSourceBar
-                        height: 36
+                        height: 60
                         currentIndex: ReportMetadata.isExternalSensor ? 1 : 0
                         onCurrentIndexChanged: ReportMetadata.isExternalSensor = (currentIndex === 1)
 

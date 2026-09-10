@@ -58,6 +58,8 @@ if(WIN32)
     )
 endif()
 
+set(FETCHCONTENT_FULLY_DISCONNECTED true)
+
 # Fetched before the add_subdirectory() calls below, not after: src/utils and
 # src/services/reports link spdlog::spdlog / QXlsx::QXlsx respectively, and while
 # CMake can sometimes resolve a target_link_libraries() reference to a target
@@ -68,6 +70,9 @@ endif()
 # relying on for either). Defining both targets first removes the ambiguity
 # entirely.
 include(FetchContent)
+
+# if(NOT EXISTS "${CMAKE_SOURCE_DIR}/include/spdlog/CMakeLists.txt")
+
 
 FetchContent_Declare(
   spdlog
@@ -91,7 +96,7 @@ FetchContent_Declare(
     SOURCE_SUBDIR  QXlsx
 )
 
-# Отключаем сборку примеров и тестов, если они есть, чтобы ускорить сборку
+# # Отключаем сборку примеров и тестов, если они есть, чтобы ускорить сборку
 set(QXLSX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(QXLSX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 
@@ -104,6 +109,9 @@ add_subdirectory(src/services/serial)
 add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 add_subdirectory(src/ui)
+
+# add_subdirectory(include/QXlsx-1.5.0/QXlsx/)
+add_subdirectory(include/spdlog/)
 
 # On by default -- BUILD_TESTING is the standard CMake/CTest convention name, so
 # this composes with any existing tooling that already knows to pass

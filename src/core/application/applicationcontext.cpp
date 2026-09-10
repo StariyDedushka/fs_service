@@ -173,9 +173,14 @@ void ApplicationContext::parseArguments(const QMap<QString, QString>& args)
 void ApplicationContext::initExportManager()
 {
     // Composes DeviceStatus/LogRepository/ReportMetadata into IExportDataProvider —
-    // replaced the old adapter over UnifiedInfoStorage.
-    m_exportDataProvider = new ExportDataAggregator(m_deviceStatus, m_logRepository,
-                                                     m_reportMetadata, this);
+    // replaced the old adapter over UnifiedInfoStorage. The critical-violation check
+    // is injected as a plain callable (not a TableModelViolations* — `reports`
+    // doesn't depend on `core`, see ExportDataAggregator's own doc comment); safe to
+    // capture `this` here even though m_tableViolations is only actually
+    // dereferenced later, at report-generation time, well after construction.
+    m_exportDataProvider = new ExportDataAggregator(
+        m_deviceStatus, m_logRepository, m_reportMetadata,
+        [this]() { return m_tableViolations->hasCriticalViolation(); }, this);
 
     m_exportManager = new ExportManager(m_exportDataProvider, this);
     m_exportManager->setChartExportBridge(m_chartExportBridge);

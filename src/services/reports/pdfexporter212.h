@@ -17,6 +17,7 @@ public slots:
     QString createHeader() override;
     void setInspectionsIncluded(bool included) override { Q_UNUSED(included) }
     void setTableIncluded(bool included) override { Q_UNUSED(included) }
+    void setOutputPath(const QString &path) override { m_filePath = path; }
 
 private:
     QString m_filePath = "report_212.pdf";

@@ -3,6 +3,7 @@
 #define SERIALMANAGER_H
 
 #include <QObject>
+#include <QStringList>
 #include <QSerialPort>
 #include <QSerialPortInfo>
 #include <QTimer>
@@ -92,6 +93,22 @@ public slots:
                            const QMap<Sensors::ReadingType, std::pair<int, int>> &ranges,
                            int measureInterval, int startDelay);
 
+    // Generic send-read-compare verification: re-reads (synchronously, via the same
+    // requestData() this class already uses for every other read) each field
+    // writeAllSettings() just wrote and compares it against what was requested.
+    // Returns the names of fields that failed to verify (empty = everything
+    // verified). Only checks fields the current protocol actually supports writing
+    // (same per-field capability guards writeControlRange()/writeMeasureInterval()/
+    // writeStartDelay() already use), so an unsupported field is neither written nor
+    // verified. Deliberately does NOT verify the inspection date/time: Protocol*::
+    // parseInspectionDateTime() has a separate, pre-existing bug (unrelated to this
+    // change) that makes its output unreliable for comparison -- see
+    // docs/customer-corrections-observations.md. It is still written, just not
+    // verified.
+    QStringList verifySettingsWrite(const QDateTime &dateTime,
+                                    const QMap<Sensors::ReadingType, std::pair<int, int>> &ranges,
+                                    int measureInterval, int startDelay);
+
 signals:
     // void connected();
     void disconnected();
@@ -116,7 +133,10 @@ signals:
     void inspectionDatesReadFinished(const QVector<Data::Inspection> &inspections);
     void controlRangeReadFinished(Sensors::ReadingType type, int lower, int upper);
     void allControlRangesReadFinished();
-    void settingsWriteFinished();
+    // success is false if verifySettingsWrite() found any mismatch between what was
+    // sent and what the device reports back; failedFields names which ones (see
+    // verifySettingsWrite()'s own doc comment for exactly what is/isn't checked).
+    void settingsWriteFinished(bool success, const QStringList &failedFields);
     void deviceStateRead(Device::DeviceState state, Device::DeviceState prevState);
     void measurementRead(Sensors::ReadingType type, float value);
 

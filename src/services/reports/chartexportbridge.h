@@ -36,14 +36,21 @@ public slots:
     // variable is "temperature" or "humidity". labels/values are parallel arrays,
     // same shape as DataBridge::buildChartData()'s output. rangeMin/rangeMax are the
     // fixed (not data-computed) axis bounds the sample report uses (-40..70 / 0..100).
+    // controlLower/controlUpper are the actual configured control-range boundary
+    // values (not the axis scale) -- drawn as dashed lines, matching the interactive
+    // chart's upper/lower bound datasets. Equal to 0/0 means "no range to draw" (the
+    // same convention ChartsPage.qml/temp_chart.js's hasHumidityRange() already uses
+    // for a model with no control range on that variable, e.g. si3k's humidity).
     void requestChart(const QString &variable, const QVariantList &labels,
-                       const QVariantList &values, double rangeMin, double rangeMax);
+                       const QVariantList &values, double rangeMin, double rangeMax,
+                       double controlLower, double controlUpper);
     // Called from QML/JS once the requested chart has been captured.
     void deliverImage(const QString &variable, const QString &base64Png);
 
 signals:
     void renderRequested(const QString &variable, const QVariantList &labels,
-                          const QVariantList &values, double rangeMin, double rangeMax);
+                          const QVariantList &values, double rangeMin, double rangeMax,
+                          double controlLower, double controlUpper);
     void imageReady(const QString &variable, const QImage &image);
 };
 

@@ -6,6 +6,7 @@
 #include <QtQml/QtQml>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QStringList>
 #include <memory>
 #include "data_structures.h"
 
@@ -54,6 +55,15 @@ class SDManager : public QObject
     Q_PROPERTY(QDateTime lastPeriodStart READ lastPeriodStart NOTIFY statisticsChanged)
     Q_PROPERTY(QDateTime lastPeriodEnd READ lastPeriodEnd NOTIFY statisticsChanged)
 
+    // One display label per detected recording session on the card (see
+    // onExtracted()'s session-boundary scan), "dd.MM.yyyy HH:mm - dd.MM.yyyy HH:mm",
+    // oldest first -- for SDCardPage.qml's session ComboBox. selectedSessionIndex is
+    // the index selectSession() last applied (defaults to the newest session, index
+    // count-1, right after a read -- matches this feature's previous "keep only the
+    // latest session" behavior as the default).
+    Q_PROPERTY(QStringList detectedSessions READ detectedSessions NOTIFY statisticsChanged)
+    Q_PROPERTY(int selectedSessionIndex READ selectedSessionIndex NOTIFY statisticsChanged)
+
     // Reactive card presence — polled independently of any device connection, so the
     // UI can enable reading the moment a FARMSIBSD-named volume shows up, whether or
     // not a device is connected or even in the room. cardPresent reflects the volume
@@ -68,12 +78,27 @@ public:
     ~SDManager() override;
 
     Q_INVOKABLE static bool supportsSdCard(const QString &modelType);
+    // Safely unmounts/ejects the currently detected card (no-op, returns false, if no
+    // card is present). NOT VERIFIED on real Windows hardware -- no Windows machine
+    // available in this development environment; the eject sequence follows the
+    // standard, well-documented Win32 API pattern (lock -> dismount -> allow removal
+    // -> eject), but should be confirmed in the field before being relied on.
+    Q_INVOKABLE bool ejectCard();
 
     qint64 lastFileSize() const { return m_lastFileSize; }
     qint64 lastReadDurationMs() const { return m_lastReadDurationMs; }
     int lastEntryCount() const { return m_lastEntryCount; }
     QDateTime lastPeriodStart() const { return m_lastPeriodStart; }
     QDateTime lastPeriodEnd() const { return m_lastPeriodEnd; }
+    QStringList detectedSessions() const { return m_sessionLabels; }
+    int selectedSessionIndex() const { return m_selectedSessionIndex; }
+    // Re-slices the full (uncut, all-sessions) batch from the most recent read down
+    // to just the session at `index` (as ordered in detectedSessions()) and re-emits
+    // it through logDataReady() -- same downstream path (LogRepository::setLogData())
+    // a fresh read already goes through, so switching sessions updates the
+    // chart/table/report without re-reading the card. No-op if `index` is out of
+    // range or no read has happened yet.
+    Q_INVOKABLE void selectSession(int index);
     // The model type passed into the most recent readFile() call — SDManager has no
     // deviceFound-equivalent signal (deliberately independent of any live device), so
     // ApplicationContext reads this back after logDataReady() to wire up the exporter/
@@ -113,12 +138,23 @@ private:
 
     bool m_cardPresent = false;
     QString m_cardFilePath;
+    QString m_cardRootPath;
 
     qint64 m_lastFileSize = 0;
     qint64 m_lastReadDurationMs = 0;
     int m_lastEntryCount = 0;
     QDateTime m_lastPeriodStart;
     QDateTime m_lastPeriodEnd;
+
+    // Multi-session detection (see onExtracted()): m_fullBatch holds every point from
+    // the most recent read, sorted chronologically but NOT cut down to one session;
+    // m_sessions marks each contiguous run's [start, end] index range within it.
+    // selectSession() slices from m_fullBatch, never re-reads the card.
+    struct Session { int startIndex; int endIndex; };
+    ProcessedLogBatch m_fullBatch;
+    QVector<Session> m_sessions;
+    QStringList m_sessionLabels;
+    int m_selectedSessionIndex = -1;
 };
 
 #endif // SDMANAGER_H

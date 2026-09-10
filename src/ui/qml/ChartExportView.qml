@@ -36,7 +36,7 @@ Item {
             appContext.chartExportBridge.deliverImage(variable, base64Png)
         }
 
-        signal renderRequested(string variable, var labels, var values, real rangeMin, real rangeMax)
+        signal renderRequested(string variable, var labels, var values, real rangeMin, real rangeMax, real controlLower, real controlUpper)
 
         Component.onCompleted: {
             appContext.chartExportBridge.renderRequested.connect(bridgeWrapper.renderRequested)

@@ -43,7 +43,7 @@ QtObject {
             ]
         },
         {
-            title: "СИ3-К",
+            title: "СИ-3К",
             blocks: [
                 { type: "link", content: "https://ccbox.ru/termoregistrator/", url: "https://ccbox.ru/termoregistrator/" }
             ]

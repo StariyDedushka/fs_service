@@ -1,9 +1,26 @@
 #include "pdfexportersi3k.h"
 #include <QFile>
 #include <QFileInfo>
-#include <QDir>
 #include <QDebug>
 #include <QDateTime>
+
+namespace {
+// Standard Russian numeral-agreement rule for "минута" (n % 100 in 11..14 always
+// takes the genitive-plural form, regardless of the last digit -- that's what the
+// n % 10 check alone would get wrong for 11-14).
+QString minutesRu(int n)
+{
+    int mod100 = std::abs(n) % 100;
+    int mod10 = mod100 % 10;
+    if (mod100 >= 11 && mod100 <= 14)
+        return QString::number(n) + " минут";
+    if (mod10 == 1)
+        return QString::number(n) + " минуту";
+    if (mod10 >= 2 && mod10 <= 4)
+        return QString::number(n) + " минуты";
+    return QString::number(n) + " минут";
+}
+}
 
 PdfExporterSi3k::PdfExporterSi3k(IExportDataProvider *dataProvider, QObject *parent)
     : AbstractPdfExporter(dataProvider, parent)
@@ -18,25 +35,31 @@ void PdfExporterSi3k::createPdf()
         return;
     }
 
-    m_writer.setPageSize(QPageSize(QPageSize::A4));
-    m_writer.setPageMargins(QMarginsF(10, 10, 10, 10), QPageLayout::Millimeter);
-    m_writer.setResolution(m_dpi);
-    m_writer.setTitle("Отчёт по циклу регистрации температуры");
+    // Fresh QPdfWriter every call, bound to the current m_filePath (set via
+    // setOutputPath() before this runs) -- this instance is reused for the app's
+    // lifetime, so a value member constructed once from the original default path
+    // would never pick up a later path change. Same "fresh state per call" pattern
+    // ExportTable102/212/Si3k already use for their QXlsx::Document.
+    m_writer = std::make_unique<QPdfWriter>(m_filePath);
+    m_writer->setPageSize(QPageSize(QPageSize::A4));
+    m_writer->setPageMargins(QMarginsF(10, 10, 10, 10), QPageLayout::Millimeter);
+    m_writer->setResolution(m_dpi);
+    m_writer->setTitle("Отчёт по циклу регистрации температуры");
 
-    QPainter painter(&m_writer);
+    QPainter painter(m_writer.get());
 
     qDebug() << "Drawing stat page...";
     drawStatPage(painter);
 
     if (m_inspectionIncluded) {
         qDebug() << "Creating new page for inspections...";
-        m_writer.newPage();
+        m_writer->newPage();
         drawInspectionsPage(painter);
     }
 
     if (m_dataTableIncluded) {
         qDebug() << "Creating new page for table...";
-        m_writer.newPage();
+        m_writer->newPage();
         drawTablePage(painter);
     }
 
@@ -49,8 +72,12 @@ void PdfExporterSi3k::createPdf()
 
 QString PdfExporterSi3k::createHeader()
 {
+    // getModelDevice() returns the raw internal model code ("si3k"), not a
+    // display name -- hardcoded here rather than via a shared mapping, since
+    // this file only ever represents this one model (matches how 102/212's own
+    // headers hardcode their own "ТМФЦ" prefix instead of formatting the code).
     return QString("Устройство: %1\nОрганизация: %2\nМесторасположение изделия: %3\nОтветственное лицо: %4\nСерийный номер: %5\nПодпись: ______________")
-        .arg(m_dataProvider->getModelDevice())
+        .arg(QStringLiteral("СИ-3К"))
         .arg(m_dataProvider->getCompany())
         .arg(m_dataProvider->getLocation())
         .arg(m_dataProvider->getResponsible())
@@ -79,8 +106,8 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    const int pageWidth = m_writer.width();
-    const int pageHeight = m_writer.height();
+    const int pageWidth = m_writer->width();
+    const int pageHeight = m_writer->height();
     const int leftColX = 70;
     const int rightColX = pageWidth - 900;
     int currentY = 60;
@@ -102,7 +129,13 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
                          .arg(m_dataProvider->getLogEndTimeString()));
     currentY += 90;
 
-    QImage image("chart.png");
+    // Delivered synchronously by ExportManager::generatePdf() before createPdf() runs
+    // (via setChartImages(), same mechanism 102/212 already use) -- replaces the old
+    // chart.png disk file, which was written asynchronously by the live interactive
+    // chart on a 500ms debounce with no guarantee it was ever refreshed for the
+    // current log period. si3k has no humidity data, so m_humidityChartImage is
+    // never populated/used here.
+    const QImage &image = m_temperatureChartImage;
     if (!image.isNull()) {
         int maxImageWidth = pageWidth - 60;
         int maxImageHeight = pageHeight / 2;
@@ -120,7 +153,7 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
         }
 
         if (currentY + finalImage.height() > pageHeight - 50) {
-            m_writer.newPage();
+            m_writer->newPage();
             currentY = 30;
         }
 
@@ -128,7 +161,7 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
         painter.drawImage(QPoint(imageX, currentY), finalImage);
         currentY += finalImage.height() + 40;
     } else {
-        qDebug() << "Failed to load chart.png";
+        qDebug() << "PdfExporterSi3k: no temperature chart image was delivered before createPdf()";
     }
 
     QFont nameFont("Arial", 12, QFont::Bold);
@@ -136,7 +169,7 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
 
     auto drawRow = [&](const QString &name, const QString &value) {
         if (currentY > pageHeight - 50) {
-            m_writer.newPage();
+            m_writer->newPage();
             currentY = 30;
         }
         painter.setFont(nameFont);
@@ -152,8 +185,8 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
             QString("%1..%2 °C")
                 .arg(QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn)))
                 .arg(QString::number(m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn))));
-    drawRow("Периодичность измерения:", QString::number(m_dataProvider->getMeasureInterval()) + " минут");
-    drawRow("Задержка запуска регистрации:", QString::number(m_dataProvider->getStartDelay()) + " минут");
+    drawRow("Периодичность измерения:", minutesRu(m_dataProvider->getMeasureInterval()));
+    drawRow("Задержка запуска регистрации:", minutesRu(m_dataProvider->getStartDelay()));
     drawRow("Время начала регистрации:", m_dataProvider->getLogStartTimeString());
     drawRow("Время конца регистрации:", m_dataProvider->getLogEndTimeString());
     drawRow("Суммарная длительность регистрации:", m_dataProvider->getLogDurationString());
@@ -180,7 +213,7 @@ void PdfExporterSi3k::drawInspectionsPage(QPainter &painter)
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    const int pageWidth = m_writer.width();
+    const int pageWidth = m_writer->width();
     const int leftColX = 70;
     const int midColX = pageWidth / 2 - 100;
     const int rightColX = pageWidth - 400;
@@ -210,7 +243,7 @@ void PdfExporterSi3k::drawInspectionsPage(QPainter &painter)
         painter.setFont(durationFont);
         qint64 deltaSeconds = entry.timeEnd - entry.timeStart;
         qint64 deltaMinutes = deltaSeconds / 60;  // Исправлено: деление вместо умножения
-        painter.drawText(QPoint(rightColX, currentY), QString::number(deltaMinutes) + " минут");
+        painter.drawText(QPoint(rightColX, currentY), minutesRu(static_cast<int>(deltaMinutes)));
 
         currentY += painter.fontMetrics().height() + 2;
     }
@@ -221,7 +254,7 @@ void PdfExporterSi3k::drawInspectionsPage(QPainter &painter)
 
 void PdfExporterSi3k::drawTableHeader(QPainter &painter, int &currentY, bool fullHeader)
 {
-    const int pageWidth = m_writer.width();
+    const int pageWidth = m_writer->width();
     const int marginLeft = 50;
     const int marginRight = 50;
     const int usableWidth = pageWidth - marginLeft - marginRight;
@@ -311,8 +344,8 @@ void PdfExporterSi3k::drawTablePage(QPainter &painter)
     painter.save();
     painter.setRenderHint(QPainter::TextAntialiasing, true);
 
-    const int pageWidth = m_writer.width();
-    const int pageHeight = m_writer.height();
+    const int pageWidth = m_writer->width();
+    const int pageHeight = m_writer->height();
     const int marginLeft = 50;
     const int marginRight = 50;
     const int usableWidth = pageWidth - marginLeft - marginRight;
@@ -354,7 +387,7 @@ void PdfExporterSi3k::drawTablePage(QPainter &painter)
 
     for (const auto &entry : logData) {
         if (currentY + rowHeight > pageHeight - bottomMargin) {
-            m_writer.newPage();
+            m_writer->newPage();
             currentY = 30;
 
             // На новой странице рисуем полный заголовок или только заголовки столбцов
@@ -386,11 +419,17 @@ void PdfExporterSi3k::drawTablePage(QPainter &painter)
 
     painter.restore();
 
-    // Прикрепление XLSX файла, если он существует
-    QString xlsxPath = QDir::currentPath() + "/temperature_report_si3k.xlsx";
+    // Прикрепление XLSX файла, если он существует. ExportManager builds both the
+    // table's and this PDF's output path from the same model/serial/log-period
+    // inputs (see ExportManager::buildDescriptiveOutputPath()) -- the table's path
+    // is therefore always this PDF's own m_filePath with the extension swapped, not
+    // a separately-tracked value.
+    const QFileInfo pdfInfo(m_filePath);
+    const QString xlsxName = pdfInfo.completeBaseName() + ".xlsx";
+    const QString xlsxPath = pdfInfo.path() + "/" + xlsxName;
     QFile file(xlsxPath);
     if (file.open(QFile::ReadOnly)) {
-        m_writer.addFileAttachment("temperature_report_si3k.xlsx", file.readAll());
+        m_writer->addFileAttachment(xlsxName, file.readAll());
         file.close();
         qDebug() << "XLSX file attached to PDF: " << xlsxPath;
     } else {

@@ -113,7 +113,18 @@ void AutostartManager::applyPlatformAutostart(bool enabled)
                 << "Type=Application\n"
                 << "Name=FS Service Daemon\n"
                 << "Comment=Watches for TMFC devices and launches FS Service automatically\n"
-                << "Exec=" << daemonExecutable() << " --execpath /usr/bin/fs_service\n"
+                // Bare command name (not a hardcoded absolute path) -- resolved via
+                // PATH by QProcess::startDetached() when the daemon actually launches
+                // it (applicationinterface.cpp), exactly like daemonExecutable()
+                // itself just below is a bare "fs_service_daemon" for the same
+                // reason. A previous version hardcoded "/usr/bin/fs_service" here,
+                // which is simply wrong on any install where the wrapper doesn't
+                // happen to land in /usr/bin (confirmed on this machine: the real
+                // installed wrapper is /usr/local/bin/fs_service) -- the daemon would
+                // detect a device but silently fail to open the app, since
+                // QProcess::startDetached() on a nonexistent absolute path just
+                // returns false with no visible error.
+                << "Exec=" << daemonExecutable() << " --execpath fs_service\n"
                 << "X-GNOME-Autostart-enabled=true\n"
                 << "NoDisplay=true\n";
             Logger::logInfo("Autostart: wrote " + desktopFilePath);

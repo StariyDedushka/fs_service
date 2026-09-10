@@ -57,7 +57,8 @@ void ExportTable102::generateTable()
 
 bool ExportTable102::createFile()
 {
-    m_defaultPath = QDir::currentPath() + "/temperature_report_102.xlsx";
+    if (!m_outputPathSet)
+        m_defaultPath = QDir::currentPath() + "/temperature_report_102.xlsx";
     Logger::logInfo("ExportTable102: Set report path: " + m_defaultPath);
     return true;
 }
@@ -74,7 +75,7 @@ void ExportTable102::generateHeader()
 
     // Строка 1: Заголовок
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 1, m_row, 4), m_fmtTitle);
-    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ТЕРМОРЕГИСТРАТОРА СИ-3К", m_fmtTitle);
+    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ГИГРОМЕТРА", m_fmtTitle);
     ++m_row;
 
     // Строка 2: Серийный номер
@@ -84,7 +85,7 @@ void ExportTable102::generateHeader()
     ++m_row;
 
     // Строка 3: Период
-    m_xlsx->write(m_row, 1, "Промежуток", m_fmtLabel);
+    m_xlsx->write(m_row, 1, "Интервал времени", m_fmtLabel);
     const QString period = "с " +
                            m_dataProvider->getLogStartTimeString() +
                            " по " +
@@ -101,7 +102,7 @@ void ExportTable102::generateHeader()
     ++m_row;
 
     // Строка 5: Норма
-    m_xlsx->write(m_row, 1, "Норма", m_fmtLabel);
+    m_xlsx->write(m_row, 1, "Диапазоны контроля", m_fmtLabel);
     const QString norm = "с " +
                          QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
                          " до " +

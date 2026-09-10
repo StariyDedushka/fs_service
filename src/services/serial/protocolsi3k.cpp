@@ -358,7 +358,12 @@ QString ProtocolSi3k::parseSerialNumber(const QByteArray &data) const
     if (data.size() >= 4) {
         quint32 num = qFromBigEndian<quint32>(
             reinterpret_cast<const uchar*>(data.constData()));
-        return QString::number(num);
+        // 102/212 build their serial number digit-by-digit from 6 raw bytes
+        // (Protocol102/212::parseSerialNumber), so leading zeros are inherently
+        // preserved there. si3k decodes a single 32-bit integer instead, which
+        // silently drops any leading zeros (e.g. 1919 instead of the real 001919) --
+        // pad to the same 6-digit width the other two models already produce.
+        return QString("%1").arg(num, 6, 10, QChar('0'));
     }
     return QString();
 }

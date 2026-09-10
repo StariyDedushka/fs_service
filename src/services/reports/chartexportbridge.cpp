@@ -8,9 +8,10 @@ ChartExportBridge::ChartExportBridge(QObject *parent)
 }
 
 void ChartExportBridge::requestChart(const QString &variable, const QVariantList &labels,
-                                      const QVariantList &values, double rangeMin, double rangeMax)
+                                      const QVariantList &values, double rangeMin, double rangeMax,
+                                      double controlLower, double controlUpper)
 {
-    emit renderRequested(variable, labels, values, rangeMin, rangeMax);
+    emit renderRequested(variable, labels, values, rangeMin, rangeMax, controlLower, controlUpper);
 }
 
 void ChartExportBridge::deliverImage(const QString &variable, const QString &base64Png)

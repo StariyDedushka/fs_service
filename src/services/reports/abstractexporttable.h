@@ -26,6 +26,12 @@ public slots:
         Q_UNUSED(timeStep)
         Q_UNUSED(headersOnEachPage)
     }
+    // Called by ExportManager before generateTable(), once it has computed the
+    // descriptive <модель>_<серийный номер>_<от>_<до>.xlsx path. Each exporter's own
+    // hardcoded default (e.g. "temperature_report_212.xlsx" in the CWD) is only ever
+    // used as a fallback if this is never called (e.g. a test driving the exporter
+    // directly).
+    virtual void setOutputPath(const QString &path) = 0;
 
 signals:
     void generated();

@@ -440,7 +440,23 @@ QByteArray Protocol212::buildSetBaudRateCommand(uint32_t baud) {
 }
 
 QByteArray Protocol212::buildResetBaudRateCommand() {
-    return buildCommand(0x3C, 0x00, 0x60);
+    // FIX applied without direct 212 hardware evidence (customer reported "212 not
+    // re-detected on repeated connect" -- symptom matches a known, already-fixed class
+    // of bug on 102, see below). Was: buildCommand(0x3C, 0x00, 0x60) -- a separate
+    // command from the set-baud command's 230. That 0x3C command was confirmed, via
+    // real hardware logs, to never be acknowledged by a 102 device (every reset
+    // attempt across multiple real sessions came back "no response"/"rejected", while
+    // switching TO 115200 via command 230 always succeeded) -- see
+    // Protocol102::buildResetBaudRateCommand() and docs/claude/task-state.md ("Round
+    // 3"). That fix explicitly left Protocol212/ProtocolSi3k on the untested 0x3C path
+    // "no log evidence of failure at the time" -- this customer report is exactly that
+    // evidence, for 212. FSTool's reference implementation has no separate reset
+    // command for any model -- it reuses the same 230 command for both directions,
+    // just with 9600 encoded in the data bytes instead of 115200. Matching that here.
+    // If this doesn't resolve the customer's report, revert to buildCommand(0x3C,
+    // 0x00, 0x60) + the old parseResetBaudRateResponse() below (kept in git history)
+    // -- do not assume this fix is correct without confirmation from the field.
+    return buildSetBaudRateCommand(9600);
 }
 
 bool Protocol212::parseBaudRateResponse(const QByteArray& data) {
@@ -450,11 +466,9 @@ bool Protocol212::parseBaudRateResponse(const QByteArray& data) {
 }
 
 bool Protocol212::parseResetBaudRateResponse(const QByteArray& data) {
-    // buildResetBaudRateCommand() uses command byte 0x3C, distinct from the
-    // set-baud command's 230 — the ack needs to be checked against that byte instead.
-    if(data.contains(static_cast<char>(0x3C)))
-        return true;
-    return false;
+    // buildResetBaudRateCommand() now reuses command 230, same ack byte as the
+    // set-baud-rate command. See the fix note on buildResetBaudRateCommand() above.
+    return parseBaudRateResponse(data);
 }
 
 

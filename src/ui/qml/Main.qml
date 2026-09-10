@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtMultimedia
+import fs_service.Services
 
 Window {
     id: main
@@ -19,6 +21,43 @@ Window {
     // Hidden PDF chart rendering surface — see ChartExportView.qml's doc comment.
     ChartExportView {
         id: chartExportView
+    }
+
+    // Settings write is verified (send-read-compare, see SerialManager::
+    // verifySettingsWrite()) rather than assumed successful -- alert the user clearly
+    // (sound + popup) when the device doesn't confirm what was sent. Lives here
+    // (single Main.qml instance) rather than inside DevicePage.qml itself: DevicePage
+    // is instantiated twice at once (the standalone "Устройство" tab and the copy
+    // embedded in WizardStepConfigureDevice.qml, both kept alive simultaneously by
+    // the StackLayout below), so a Connections block inside DevicePage.qml fired
+    // twice per write -- one popup from each instance, both listening to the same
+    // DeviceStatus signal.
+    Connections {
+        target: DeviceStatus
+        function onSettingsWriteFinished(success, failedFields) {
+            if (success) {
+                settingsAppliedPopup.show(qsTr("Настройки успешно записаны и проверены"))
+            } else {
+                settingsWriteFailedSound.play()
+                settingsFailedPopup.show(qsTr("Не удалось подтвердить запись настроек на устройство. Проверьте соединение и повторите попытку."))
+            }
+        }
+    }
+
+    SoundEffect {
+        id: settingsWriteFailedSound
+        source: "qrc:/resources/sounds/error.wav"
+        volume: 0.8
+    }
+
+    StatusPopup {
+        id: settingsAppliedPopup
+        isSuccess: true
+    }
+
+    StatusPopup {
+        id: settingsFailedPopup
+        isSuccess: false
     }
 
     Rectangle {
@@ -188,6 +227,12 @@ Window {
     // Функция для переключения страниц
     function loadPage(pageIndex) {
         stack.currentIndex = pageIndex
+        // Keeps the tab bar's highlighted button (and tabIndicator, which tracks
+        // topBar.currentIndex) in sync when the page changes programmatically rather
+        // than by the user clicking a tab -- e.g. SetupWizardPage.onFinished calling
+        // loadPage(0) previously left the "Мастер настройки" tab looking active even
+        // though the stack had already moved to "Главная".
+        topBar.currentIndex = pageIndex
 
         // Анимируем слайдер к активной кнопке
         switch(pageIndex) {

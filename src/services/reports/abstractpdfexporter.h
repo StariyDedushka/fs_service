@@ -35,6 +35,11 @@ public slots:
     virtual void setInspectionsIncluded(bool included) { Q_UNUSED(included) }
     virtual void setTableIncluded(bool included) { Q_UNUSED(included) }
     virtual void setHeaderIncluded(bool included) { Q_UNUSED(included) }
+    // Called by ExportManager before createPdf(), once it has computed the
+    // descriptive <модель>_<серийный номер>_<от>_<до>.pdf path. Each exporter's own
+    // hardcoded default (e.g. "report_212.pdf") is only ever used as a fallback if
+    // this is never called (e.g. a test driving the exporter directly).
+    virtual void setOutputPath(const QString &path) = 0;
 
 signals:
     void generated();

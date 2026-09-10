@@ -18,7 +18,6 @@ public:
     explicit DataBridge(QObject *parent = nullptr);
 
 public slots:
-    void saveChartImage(const QString &imageData);
     QVariantMap getChartData();
     QVariantMap getControlRanges();
     QVariantMap getValueRanges();
@@ -30,7 +29,6 @@ public slots:
 signals:
     void dataUpdated(const QVariantMap &data);
     void controlRangesUpdated(const QVariantMap &data);
-    void saveChartRequested();
 
 private:
     QVariantMap m_lastChartData;

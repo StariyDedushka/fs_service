@@ -42,6 +42,18 @@ public:
 
     Q_INVOKABLE void fillFromModel(const QVector<TableViolations::ViolationCounters>& data);
 
+    // Per-range violation vs. its configured tolerance (TableModelIntervals'
+    // allowedDuration/isCumulative), i.e. "did any range stay out of bounds longer
+    // than allowed" -- not "is any single reading currently out of range" (that's
+    // DeviceStatus::checkForViolation(), a different, unrelated check used by the
+    // live display's alarm indicator). Ranges and violation counters are parallel
+    // arrays (device returns one counter per configured range, same order) --
+    // mirrors the comparison the old, pre-refactor UnifiedInfoStorage::
+    // checkForExceedingViolations() made (confirmed dead code at the time, never
+    // actually reachable from anywhere) but fixes that version's missing-braces bug
+    // (its "emit" ran unconditionally regardless of the else-if condition).
+    bool hasCriticalViolation() const;
+
 signals:
     void countChanged();
     void calculated();

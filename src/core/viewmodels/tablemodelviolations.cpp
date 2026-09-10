@@ -1,6 +1,7 @@
 // src/core/viewmodels/tablemodelviolations.cpp
 #include "tablemodelviolations.h"
 #include "logging.h"
+#include <algorithm>
 
 TableModelViolations::TableModelViolations(TableModelIntervals *intervals, QObject *parent)
     : QAbstractTableModel(parent)
@@ -284,4 +285,25 @@ void TableModelViolations::fillFromModel(const QVector<TableViolations::Violatio
     m_data = data;
     m_visualData = toVisualData(data);
     endResetModel();
+}
+
+bool TableModelViolations::hasCriticalViolation() const
+{
+    if (!m_intervals)
+        return false;
+
+    const QVector<TableIntervals::RangeTableEntry> ranges = m_intervals->data();
+    const int n = std::min(m_data.size(), ranges.size());
+    for (int i = 0; i < n; ++i) {
+        const TableViolations::ViolationCounters &counters = m_data.at(i);
+        const TableIntervals::RangeTableEntry &range = ranges.at(i);
+        if (range.isCumulative) {
+            if (counters.totalMinutes > range.allowedDuration)
+                return true;
+        } else {
+            if (counters.violationMinutes > range.allowedDuration)
+                return true;
+        }
+    }
+    return false;
 }

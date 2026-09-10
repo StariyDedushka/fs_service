@@ -76,7 +76,8 @@ void ExportTableSi3k::generateTable()
 
 bool ExportTableSi3k::createFile()
 {
-    m_defaultPath = QDir::currentPath() + "/temperature_report_si3k.xlsx";
+    if (!m_outputPathSet)
+        m_defaultPath = QDir::currentPath() + "/temperature_report_si3k.xlsx";
     Logger::logInfo("ExportTableSi3k: Set report path: " + m_defaultPath);
     return true;
 }

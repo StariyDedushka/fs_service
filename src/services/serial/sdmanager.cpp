@@ -13,6 +13,13 @@
 #include <QMap>
 #include <algorithm>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <winioctl.h>
+#elif defined(Q_OS_LINUX)
+#include <QProcess>
+#endif
+
 SDManager::SDManager(QObject *parent)
     : QObject(parent)
 {
@@ -187,44 +194,75 @@ void SDManager::onExtracted(qint64 fileSizeBytes, const QByteArray &headerSector
         return a.timestamp < b.timestamp;
     });
 
-    // Hard cut to just the most recent contiguous session — the card is treated as
-    // holding only the latest measurement period; anything older is discarded outright,
-    // not just hidden behind the chart's range slider. Boundary: scanning backward from
-    // the newest point, the first gap over 6 hours (comfortably bigger than any
-    // measurement interval this device supports, comfortably smaller than the
-    // multi-day-plus gaps confirmed between real leftover sessions) marks where the
-    // current session starts.
+    // Split into every contiguous recording session on the card — confirmed against
+    // real data: SD storage can hold several old/leftover sessions (previous
+    // deployments/tests). Boundary: a forward scan collecting every gap over 6 hours
+    // (comfortably bigger than any measurement interval this device supports,
+    // comfortably smaller than the multi-day-plus gaps confirmed between real
+    // leftover sessions) as a new session's start. Previously this only kept the
+    // single most recent session and discarded the rest outright; now every session
+    // is kept and exposed via detectedSessions()/selectSession() so the user can pick
+    // which recorded period to load into the chart/table/report.
     constexpr qint64 SessionGapThresholdSecs = 6 * 3600;
-    int sessionStartIndex = 0;
-    for (int i = batch.size() - 1; i > 0; --i) {
+    QVector<Session> sessions;
+    int segmentStart = 0;
+    for (int i = 1; i < batch.size(); ++i) {
         qint64 gap = static_cast<qint64>(batch[i].timestamp) - static_cast<qint64>(batch[i - 1].timestamp);
         if (gap > SessionGapThresholdSecs) {
-            sessionStartIndex = i;
-            break;
+            sessions.append({segmentStart, i - 1});
+            segmentStart = i;
         }
     }
-    if (sessionStartIndex > 0) {
-        Logger::logInfo(QString("SD: discarding %1 point(s) from older session(s), keeping %2 "
-                                "point(s) from the most recent session (starting %3)")
-                             .arg(sessionStartIndex)
-                             .arg(batch.size() - sessionStartIndex)
-                             .arg(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(batch[sessionStartIndex].timestamp))
-                                      .toString("dd.MM.yyyy HH:mm")));
-        batch = ProcessedLogBatch(batch.begin() + sessionStartIndex, batch.end());
+    sessions.append({segmentStart, static_cast<int>(batch.size()) - 1});
+
+    QStringList labels;
+    labels.reserve(sessions.size());
+    for (const Session &s : sessions) {
+        const QDateTime start = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(batch[s.startIndex].timestamp));
+        const QDateTime end = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(batch[s.endIndex].timestamp));
+        labels << QString("%1 - %2").arg(start.toString("dd.MM.yyyy HH:mm"), end.toString("dd.MM.yyyy HH:mm"));
     }
 
-    qint64 minTs = static_cast<qint64>(batch.first().timestamp);
-    qint64 maxTs = static_cast<qint64>(batch.last().timestamp);
+    if (sessions.size() > 1) {
+        Logger::logInfo(QString("SD: detected %1 recording session(s) on the card").arg(sessions.size()));
+    }
+
+    m_fullBatch = batch;
+    m_sessions = sessions;
+    m_sessionLabels = labels;
 
     m_lastFileSize = fileSizeBytes;
     m_lastReadDurationMs = m_readTimer.elapsed();
-    m_lastEntryCount = batch.size();
+
+    // Default to the newest session -- matches this feature's previous behavior
+    // (only the latest session was ever shown) as the starting point; the user can
+    // switch to an older one afterward via selectSession() without re-reading the
+    // card.
+    selectSession(m_sessions.size() - 1);
+    emit finished();
+}
+
+void SDManager::selectSession(int index)
+{
+    if (index < 0 || index >= m_sessions.size()) {
+        Logger::logWarning(QString("SDManager::selectSession: index %1 out of range (0..%2)")
+                                .arg(index).arg(m_sessions.size() - 1));
+        return;
+    }
+
+    m_selectedSessionIndex = index;
+    const Session &s = m_sessions.at(index);
+    ProcessedLogBatch selected(m_fullBatch.begin() + s.startIndex, m_fullBatch.begin() + s.endIndex + 1);
+
+    const qint64 minTs = static_cast<qint64>(selected.first().timestamp);
+    const qint64 maxTs = static_cast<qint64>(selected.last().timestamp);
+
+    m_lastEntryCount = selected.size();
     m_lastPeriodStart = QDateTime::fromSecsSinceEpoch(minTs);
     m_lastPeriodEnd = QDateTime::fromSecsSinceEpoch(maxTs);
     emit statisticsChanged();
 
-    emit logDataReady(batch);
-    emit finished();
+    emit logDataReady(selected);
 }
 
 void SDManager::onWorkerError(const QString &message)
@@ -238,12 +276,14 @@ void SDManager::checkCardPresence()
 {
     bool present = false;
     QString filePath;
+    QString rootPath;
 
     const QList<QStorageInfo> volumes = QStorageInfo::mountedVolumes();
     for (const QStorageInfo &volume : volumes) {
         if (volume.isValid() && volume.isReady() && volume.name() == m_sdVolumeName) {
             present = true;
-            QDir dir(volume.rootPath());
+            rootPath = volume.rootPath();
+            QDir dir(rootPath);
             for (const QString &file : dir.entryList(QDir::Files)) {
                 if (file.contains(QStringLiteral("TH_Data.bin"))) {
                     filePath = dir.absoluteFilePath(file);
@@ -257,6 +297,70 @@ void SDManager::checkCardPresence()
     if (present != m_cardPresent || filePath != m_cardFilePath) {
         m_cardPresent = present;
         m_cardFilePath = filePath;
+        m_cardRootPath = rootPath;
         emit cardPresenceChanged();
     }
+}
+
+bool SDManager::ejectCard()
+{
+    if (m_cardRootPath.isEmpty()) {
+        Logger::logWarning("SDManager::ejectCard: no card currently present");
+        return false;
+    }
+
+#ifdef Q_OS_WIN
+    // rootPath is like "D:/" -- CreateFileW/DeviceIoControl need "\\.\D:". Standard
+    // lock -> dismount -> allow-removal -> eject sequence. NOT VERIFIED against real
+    // Windows hardware -- no Windows machine available in this development
+    // environment; confirm in the field before relying on this.
+    const QString driveLetter = m_cardRootPath.left(2); // e.g. "D:"
+    const QString devicePath = QStringLiteral("\\\\.\\") + driveLetter;
+    HANDLE hDevice = CreateFileW(
+        reinterpret_cast<const wchar_t *>(devicePath.utf16()),
+        GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hDevice == INVALID_HANDLE_VALUE) {
+        Logger::logError("SDManager::ejectCard: could not open device handle for " + devicePath);
+        return false;
+    }
+
+    DWORD bytesReturned = 0;
+    BOOL ok = TRUE;
+    ok = DeviceIoControl(hDevice, FSCTL_LOCK_VOLUME, nullptr, 0, nullptr, 0, &bytesReturned, nullptr) && ok;
+    ok = DeviceIoControl(hDevice, FSCTL_DISMOUNT_VOLUME, nullptr, 0, nullptr, 0, &bytesReturned, nullptr) && ok;
+
+    PREVENT_MEDIA_REMOVAL pmr{};
+    pmr.PreventMediaRemoval = FALSE;
+    DeviceIoControl(hDevice, IOCTL_STORAGE_MEDIA_REMOVAL, &pmr, sizeof(pmr), nullptr, 0, &bytesReturned, nullptr);
+
+    ok = DeviceIoControl(hDevice, IOCTL_STORAGE_EJECT_MEDIA, nullptr, 0, nullptr, 0, &bytesReturned, nullptr) && ok;
+
+    CloseHandle(hDevice);
+    if (!ok) {
+        Logger::logError("SDManager::ejectCard: eject sequence failed for " + devicePath);
+        return false;
+    }
+    Logger::logInfo("SDManager::ejectCard: ejected " + m_cardRootPath);
+    return true;
+#elif defined(Q_OS_LINUX)
+    // `eject` handles unmount + physical eject for removable USB storage in one
+    // step, and is present on essentially every desktop Linux install -- avoids
+    // adding a udisks2/D-Bus dependency this project doesn't otherwise have.
+    QString mountPoint = m_cardRootPath;
+    if (mountPoint.endsWith('/'))
+        mountPoint.chop(1);
+    const int exitCode = QProcess::execute(QStringLiteral("eject"), {mountPoint});
+    if (exitCode != 0) {
+        Logger::logError(QString("SDManager::ejectCard: 'eject %1' failed (exit code %2)")
+                              .arg(mountPoint).arg(exitCode));
+        return false;
+    }
+    Logger::logInfo("SDManager::ejectCard: ejected " + mountPoint);
+    return true;
+#else
+    Logger::logWarning("SDManager::ejectCard: not implemented on this platform");
+    return false;
+#endif
 }

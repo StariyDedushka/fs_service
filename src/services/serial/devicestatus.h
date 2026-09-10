@@ -118,6 +118,15 @@ public:
      */
     Q_INVOKABLE void writeInspectionDate();
 
+    // Single source of truth for turning the internal model code ("102"/"212"/"si3k")
+    // into the full Russian product name shown to the user ("ТМФЦ-102"/"ТМФЦ-212"/
+    // "СИ-3К") -- static (not tied to this object's own current modelDevice) so QML
+    // can also use it for a just-detected type that hasn't necessarily been latched
+    // into modelDevice yet (e.g. WizardStepConnect.qml's onDeviceFound(type)).
+    // Unknown codes are returned unchanged, matching the old ad-hoc per-page fallback
+    // behavior rather than showing something clearly broken.
+    Q_INVOKABLE static QString modelDisplayName(const QString &modelCode);
+
 signals:
     void connectedChanged(bool connected);
     void dataReadyChanged(bool ready);
@@ -136,7 +145,7 @@ signals:
     // display (e.g. MainPage.qml's download popup) that wants to know a specific read/
     // write step completed without caring about the value itself.
     void allControlRangesRead();
-    void settingsWriteFinished();
+    void settingsWriteFinished(bool success, const QStringList &failedFields);
 
 private slots:
     void onDeviceFound(const QString &deviceType);

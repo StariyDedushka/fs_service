@@ -28,16 +28,22 @@ void ExportTable212::generateTable()
     createFile();
     generateHeader();
 
+    // Which sensor's readings/control range this table represents -- matches the
+    // "Датчик: Внутренний/Внешний" choice already used by the PDF report's chart
+    // (ExportManager::buildChartSeries()) and header checkboxes. Previously this
+    // table always hardcoded the internal sensor, regardless of that choice.
+    const bool external = m_dataProvider->getIsExternalSensor();
+
     const auto data = m_dataProvider->getLogData();
     for (const auto &entry : data) {
         m_xlsx->write(m_row, 1,
                      QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 2,
-                     QString::number(entry.tempCIn, 'f', 1),
+                     QString::number(external ? entry.tempCOut : entry.tempCIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 3,
-                     QString::number(entry.humidityIn, 'f', 1),
+                     QString::number(external ? entry.humidityOut : entry.humidityIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 4,
                      entry.tooCold || entry.tooHot ? "Да" : "Нет",
@@ -60,7 +66,8 @@ void ExportTable212::generateTable()
 
 bool ExportTable212::createFile()
 {
-    m_defaultPath = QDir::currentPath() + "/temperature_report_212.xlsx";
+    if (!m_outputPathSet)
+        m_defaultPath = QDir::currentPath() + "/temperature_report_212.xlsx";
     Logger::logInfo("ExportTable212: Set report path: " + m_defaultPath);
     return true;
 }
@@ -75,9 +82,11 @@ void ExportTable212::generateHeader()
 {
     if (!m_dataProvider) return;
 
+    const bool external = m_dataProvider->getIsExternalSensor();
+
     // Строка 1: Заголовок
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 1, m_row, 5), m_fmtTitle);
-    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ И ВЛАЖНОСТИ ТЕРМОРЕГИСТРАТОРА", m_fmtTitle);
+    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ И ВЛАЖНОСТИ ГИГРОМЕТРА", m_fmtTitle);
     ++m_row;
 
     // Строка 2: Серийный номер
@@ -87,7 +96,7 @@ void ExportTable212::generateHeader()
     ++m_row;
 
     // Строка 3: Период
-    m_xlsx->write(m_row, 1, "Промежуток", m_fmtLabel);
+    m_xlsx->write(m_row, 1, "Интервал времени", m_fmtLabel);
     const QString period = "с " +
                            m_dataProvider->getLogStartTimeString() +
                            " по " +
@@ -96,7 +105,14 @@ void ExportTable212::generateHeader()
     m_xlsx->write(m_row, 2, period, m_fmtCell);
     ++m_row;
 
-    // Строка 4: Заголовки колонок
+    // Строка 4: Датчик (внутренний/внешний) -- same choice already used by the PDF
+    // report's chart and header checkboxes; previously not shown in this table at all.
+    m_xlsx->write(m_row, 1, "Датчик", m_fmtLabel);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
+    m_xlsx->write(m_row, 2, external ? "Внешний" : "Внутренний", m_fmtCell);
+    ++m_row;
+
+    // Строка 5: Заголовки колонок
     m_xlsx->write(m_row, 1, "Дата/время",  m_fmtHeader);
     m_xlsx->write(m_row, 2, "T,°С",        m_fmtHeader);
     m_xlsx->write(m_row, 3, "Влажность, %", m_fmtHeader);
@@ -104,21 +120,24 @@ void ExportTable212::generateHeader()
     m_xlsx->write(m_row, 5, "Контроль",    m_fmtHeader);
     ++m_row;
 
-    // Строка 5: Норма температуры
-    m_xlsx->write(m_row, 1, "Норма T", m_fmtLabel);
+    // Строка 6: Диапазоны контроля температуры/влажности -- reads the same
+    // sensor (internal/external) as the "Датчик" row and the data columns above,
+    // instead of always the internal sensor's range regardless of that choice.
+    m_xlsx->write(m_row, 1, "Диапазоны контроля", m_fmtLabel);
+    const Sensors::ReadingType tempType = external ? Sensors::TemperatureOut : Sensors::TemperatureIn;
+    const Sensors::ReadingType humidType = external ? Sensors::HumidityOut : Sensors::HumidityIn;
     const QString normTemp = "с " +
-                             QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
+                             QString::number(m_dataProvider->getControlRangeLower(tempType), 'f', 1) +
                              " до " +
-                             QString::number(m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1) +
+                             QString::number(m_dataProvider->getControlRangeUpper(tempType), 'f', 1) +
                              " °C";
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 2), m_fmtCell);
     m_xlsx->write(m_row, 2, normTemp, m_fmtCell);
 
-    // Норма влажности
     const QString normHum = "с " +
-                            QString::number(m_dataProvider->getControlRangeLower(Sensors::HumidityIn), 'f', 1) +
+                            QString::number(m_dataProvider->getControlRangeLower(humidType), 'f', 1) +
                             " до " +
-                            QString::number(m_dataProvider->getControlRangeUpper(Sensors::HumidityIn), 'f', 1) +
+                            QString::number(m_dataProvider->getControlRangeUpper(humidType), 'f', 1) +
                             " %";
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 3, m_row, 3), m_fmtCell);
     m_xlsx->write(m_row, 3, normHum, m_fmtCell);

@@ -12,8 +12,8 @@ Item {
 
     Connections {
         target: DeviceStatus
-        function onSettingsWriteFinished() {
-            root.settingsApplied = true
+        function onSettingsWriteFinished(success, failedFields) {
+            root.settingsApplied = success
         }
     }
 

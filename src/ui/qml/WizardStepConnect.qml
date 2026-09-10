@@ -79,7 +79,7 @@ Item {
                 color: root.connected ? AppTheme.success : AppTheme.textSecondary
                 text: {
                     if (root.connected)
-                        return qsTr("Устройство найдено: %1 (порт %2)").arg(root.foundType).arg(root.foundPort)
+                        return qsTr("Устройство найдено: %1 (порт %2)").arg(DeviceStatus.modelDisplayName(root.foundType)).arg(root.foundPort)
                     if (root.searching)
                         return qsTr("Поиск устройства...")
                     return qsTr("Устройство не подключено")

@@ -4,18 +4,27 @@
 ExportDataAggregator::ExportDataAggregator(DeviceStatus *deviceStatus,
                                            LogRepository *logRepository,
                                            ReportMetadata *reportMetadata,
+                                           std::function<bool()> criticalViolationCheck,
                                            QObject *parent)
     : IExportDataProvider(parent)
     , m_deviceStatus(deviceStatus)
     , m_logRepository(logRepository)
     , m_reportMetadata(reportMetadata)
+    , m_criticalViolationCheck(std::move(criticalViolationCheck))
 {
     Q_ASSERT(m_deviceStatus);
     Q_ASSERT(m_logRepository);
     Q_ASSERT(m_reportMetadata);
 }
 
-QVector<Data::LogPoint> ExportDataAggregator::getLogData() const { return m_logRepository->getLogData(); }
+// Deliberately the slider-cut data (LogRepository::m_logsCut), not the full log —
+// only this report-generation-facing getter changed; ChartsPage.qml's own live
+// on-screen chart reads LogRepository directly (via DataBridge), not through this
+// interface, so its existing dynamic "cuts as you drag" behavior is untouched. The
+// cut is whatever LogRepository::setLogDataRange() last set from the slider's
+// current position -- captured fresh at the moment generateTable()/generatePdf()
+// actually runs, not a separate snapshot mechanism.
+QVector<Data::LogPoint> ExportDataAggregator::getLogData() const { return m_logRepository->getFilteredLogData(); }
 
 QString ExportDataAggregator::getSn() const { return m_deviceStatus->sn(); }
 QString ExportDataAggregator::getModelDevice() const { return m_deviceStatus->modelDevice(); }

@@ -6,6 +6,7 @@
 #include "logrepository.h"
 #include "reportmetadata.h"
 #include <QObject>
+#include <functional>
 
 /**
  * @brief Composes three small, focused sources into the single IExportDataProvider
@@ -27,9 +28,15 @@ class ExportDataAggregator : public IExportDataProvider
 {
     Q_OBJECT
 public:
+    // criticalViolationCheck is type-erased (not a TableModelViolations* directly)
+    // specifically so this header/library doesn't need to depend on `core`, where
+    // TableModelViolations/TableModelIntervals live -- same constraint that shaped
+    // ReportMetadata's design (see its own doc comment). ApplicationContext (which
+    // legitimately sees both `core` and `reports`) supplies the actual callable.
     explicit ExportDataAggregator(DeviceStatus *deviceStatus,
                                   LogRepository *logRepository,
                                   ReportMetadata *reportMetadata,
+                                  std::function<bool()> criticalViolationCheck = {},
                                   QObject *parent = nullptr);
 
     // IExportDataProvider
@@ -60,11 +67,11 @@ public:
     QString getViolationTimeString() const override;
     QString getUnderHumidTimeString() const override;
     QString getOverHumidTimeString() const override;
-    // UnifiedInfoStorage::checkForExceedingViolations() (the only thing that could ever
-    // set this flag) was confirmed dead — never called from anywhere, so this was
-    // already unconditionally false in practice. Hardcoded here rather than carried
-    // forward as a never-set field — same observable result, no dead state to migrate.
-    bool getIsCriticalViolation() const override { return false; }
+    // Delegates to TableModelViolations::hasCriticalViolation() via the injected
+    // callback (see constructor) -- si3k-only in practice, since that's the only
+    // model with a configured allowedDuration/isCumulative tolerance table; returns
+    // false (matches the old, always-false behavior) if no callback was supplied.
+    bool getIsCriticalViolation() const override { return m_criticalViolationCheck ? m_criticalViolationCheck() : false; }
     int getTimezone() const override;
     int getMeasureInterval() const override;
     int getStartDelay() const override;
@@ -74,6 +81,7 @@ private:
     DeviceStatus *m_deviceStatus;
     LogRepository *m_logRepository;
     ReportMetadata *m_reportMetadata;
+    std::function<bool()> m_criticalViolationCheck;
 };
 
 #endif // EXPORTDATAAGGREGATOR_H

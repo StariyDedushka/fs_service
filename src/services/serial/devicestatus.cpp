@@ -46,6 +46,14 @@ void DeviceStatus::setModelFromSdRead(const QString &modelType)
     emit modelDeviceChanged(modelType);
 }
 
+QString DeviceStatus::modelDisplayName(const QString &modelCode)
+{
+    if (modelCode == QStringLiteral("102")) return QStringLiteral("ТМФЦ-102");
+    if (modelCode == QStringLiteral("212")) return QStringLiteral("ТМФЦ-212");
+    if (modelCode == QStringLiteral("si3k")) return QStringLiteral("СИ-3К");
+    return modelCode;
+}
+
 void DeviceStatus::resetDeviceStatus()
 {
     // A session can see multiple different devices connect one after another, not just

@@ -2,7 +2,9 @@
 #include "exportmanager.h"
 #include "chartexportbridge.h"
 #include "logging.h"
+#include <QDate>
 #include <QDateTime>
+#include <QDir>
 #include <QEventLoop>
 #include <QTimer>
 
@@ -81,9 +83,37 @@ QStringList ExportManager::availablePdfs() const { return m_pdfs.keys(); }
 QString ExportManager::activeTableType() const { return m_activeTableId; }
 QString ExportManager::activePdfType() const { return m_activePdfId; }
 
+QString ExportManager::buildDescriptiveOutputPath(const QString &modelId, const QString &extension) const
+{
+    QString modelName;
+    if (modelId == QStringLiteral("102")) modelName = QStringLiteral("ТМФЦ-102");
+    else if (modelId == QStringLiteral("212")) modelName = QStringLiteral("ТМФЦ-212");
+    else if (modelId == QStringLiteral("si3k")) modelName = QStringLiteral("СИ-3К");
+    else modelName = modelId.isEmpty() ? QStringLiteral("unknown") : modelId;
+
+    QString sn = m_dataProvider ? m_dataProvider->getSn() : QString();
+    if (sn.isEmpty())
+        sn = QStringLiteral("unknown");
+
+    // getLogStartTimeString()/getLogEndTimeString() are "dd.MM.yyyy hh:mm:ss" —
+    // date-only in the filename (matches the agreed format), and ':' isn't valid in
+    // a Windows filename anyway. Falls back to the current date if no log period is
+    // available (e.g. generation somehow invoked before any data was loaded).
+    QString start = m_dataProvider ? m_dataProvider->getLogStartTimeString().section(' ', 0, 0) : QString();
+    QString end = m_dataProvider ? m_dataProvider->getLogEndTimeString().section(' ', 0, 0) : QString();
+    if (start.isEmpty()) start = QDate::currentDate().toString("dd.MM.yyyy");
+    if (end.isEmpty()) end = QDate::currentDate().toString("dd.MM.yyyy");
+
+    const QString folder = QDir::currentPath() + "/reports";
+    QDir().mkpath(folder);
+
+    return folder + "/" + modelName + "_" + sn + "_" + start + "_" + end + "." + extension;
+}
+
 void ExportManager::generateTable()
 {
     if (m_activeTable) {
+        m_activeTable->setOutputPath(buildDescriptiveOutputPath(m_activeTableId, QStringLiteral("xlsx")));
         m_activeTable->generateTable();
     } else {
         emit generationError("No active table exporter");
@@ -97,13 +127,44 @@ void ExportManager::generatePdf()
         return;
     }
 
-    // Chart capture only applies to the shared 102/212 standard report — si3k keeps
-    // its own separate, working chart.png-based pipeline untouched.
-    if (m_chartExportBridge && (m_activePdfId == QStringLiteral("102") || m_activePdfId == QStringLiteral("212"))) {
+    m_activePdf->setOutputPath(buildDescriptiveOutputPath(m_activePdfId, QStringLiteral("pdf")));
+
+    // All three models now go through the same synchronous ChartExportBridge
+    // capture -- si3k used to read a separately/asynchronously-written chart.png
+    // disk file instead (a stale-data race, see docs/claude/chart-export.md and
+    // task-state.md's si3k migration entry). si3k has no humidity data at all
+    // (temperature-only device), so it only ever requests the temperature image;
+    // humidityImage stays null and PdfExporterSi3k simply never draws it.
+    if (m_chartExportBridge && (m_activePdfId == QStringLiteral("102") || m_activePdfId == QStringLiteral("212")
+                                 || m_activePdfId == QStringLiteral("si3k"))) {
         auto [labels, tempValues, humidityValues] = buildChartSeries();
-        QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -40, 70);
-        QImage humidityImage = captureChartImage(QStringLiteral("humidity"), labels, humidityValues, 0, 100);
-        m_activePdf->setChartImages(tempImage, humidityImage);
+
+        // Same sensor (internal/external) buildChartSeries() just plotted -- the
+        // control-range boundary lines need to match whichever sensor's data is
+        // actually shown, not always the internal one. si3k has no external sensor
+        // at all, so getIsExternalSensor() is meaningless for it and always false.
+        const bool external = m_dataProvider && m_dataProvider->getIsExternalSensor();
+        const Sensors::ReadingType tempType = external ? Sensors::TemperatureOut : Sensors::TemperatureIn;
+
+        const double tempLower = m_dataProvider ? m_dataProvider->getControlRangeLower(tempType) : 0.0;
+        const double tempUpper = m_dataProvider ? m_dataProvider->getControlRangeUpper(tempType) : 0.0;
+
+        if (m_activePdfId == QStringLiteral("si3k")) {
+            // si3k's own working-range constant, already shown as "Диапазон рабочих
+            // температур: -30..60 °C" elsewhere in its report (pdfexportersi3k.cpp) --
+            // reused here for the chart's fixed axis scale, matching how 102/212 use
+            // their own fixed -40..70 scale.
+            QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -30, 60, tempLower, tempUpper);
+            m_activePdf->setChartImages(tempImage, QImage());
+        } else {
+            const Sensors::ReadingType humidType = external ? Sensors::HumidityOut : Sensors::HumidityIn;
+            const double humidLower = m_dataProvider ? m_dataProvider->getControlRangeLower(humidType) : 0.0;
+            const double humidUpper = m_dataProvider ? m_dataProvider->getControlRangeUpper(humidType) : 0.0;
+
+            QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -40, 70, tempLower, tempUpper);
+            QImage humidityImage = captureChartImage(QStringLiteral("humidity"), labels, humidityValues, 0, 100, humidLower, humidUpper);
+            m_activePdf->setChartImages(tempImage, humidityImage);
+        }
     }
 
     m_activePdf->createPdf();
@@ -127,7 +188,8 @@ std::tuple<QVariantList, QVariantList, QVariantList> ExportManager::buildChartSe
 }
 
 QImage ExportManager::captureChartImage(const QString &variable, const QVariantList &labels,
-                                         const QVariantList &values, double rangeMin, double rangeMax)
+                                         const QVariantList &values, double rangeMin, double rangeMax,
+                                         double controlLower, double controlUpper)
 {
     if (!m_chartExportBridge)
         return QImage();
@@ -149,7 +211,7 @@ QImage ExportManager::captureChartImage(const QString &variable, const QVariantL
     // load/respond; don't hang PDF generation forever if it does.
     QTimer::singleShot(10000, &loop, &QEventLoop::quit);
 
-    m_chartExportBridge->requestChart(variable, labels, values, rangeMin, rangeMax);
+    m_chartExportBridge->requestChart(variable, labels, values, rangeMin, rangeMax, controlLower, controlUpper);
     loop.exec();
 
     disconnect(conn);

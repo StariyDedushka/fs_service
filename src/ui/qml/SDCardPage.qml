@@ -109,11 +109,54 @@ Item {
             }
         }
 
+        // Safe-eject link — only meaningful (and shown) once a card is actually
+        // detected. Text-link style, matching SetupWizardPage.qml's "Закрыть мастер".
+        Text {
+            id: ejectLink
+            anchors.top: cardStatusRow.bottom
+            anchors.topMargin: AppTheme.spacingXSmall
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: SDManager.cardPresent
+            text: qsTr("Извлечь SD-карту")
+            font.pixelSize: AppTheme.fontSecondary
+            font.underline: ejectHover.hovered
+            color: AppTheme.accent
+
+            HoverHandler {
+                id: ejectHover
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                onTapped: {
+                    ejectFailedText.visible = !SDManager.ejectCard()
+                }
+            }
+        }
+
+        Text {
+            id: ejectFailedText
+            anchors.top: ejectLink.bottom
+            anchors.topMargin: AppTheme.spacingXSmall
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: false
+            text: qsTr("Не удалось извлечь карту — попробуйте снова или извлеките её вручную")
+            font.pixelSize: AppTheme.fontCaption
+            color: AppTheme.danger
+
+            Connections {
+                target: SDManager
+                // Card presence changed (either a successful eject just removed it, or
+                // a card was freshly (re)inserted) -- either way, a stale failure
+                // message from a previous attempt no longer applies.
+                function onCardPresenceChanged() { ejectFailedText.visible = false }
+            }
+        }
+
         // Persistent, centered read button — low-contrast until hovered, then accent.
         // Enabled purely by card presence, never by device connection state.
         Rectangle {
             id: readButton
-            anchors.top: cardStatusRow.bottom
+            anchors.top: ejectFailedText.bottom
             anchors.topMargin: AppTheme.spacingLarge
             anchors.horizontalCenter: parent.horizontalCenter
             width: 240
@@ -258,6 +301,30 @@ Item {
                     width: parent.width
                     height: 1
                     color: AppTheme.border
+                }
+
+                // Only shown when the card actually holds more than one recording
+                // session (see SDManager::onExtracted()'s session-boundary scan) —
+                // a single-session card has nothing to pick between. Switching here
+                // re-slices the already-read data (SDManager::selectSession()), no
+                // re-read of the card.
+                Column {
+                    width: parent.width
+                    spacing: AppTheme.spacingXSmall
+                    visible: SDManager.detectedSessions.length > 1
+
+                    Text {
+                        text: qsTr("Период записи")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSecondary
+                    }
+                    ComboBox {
+                        id: sessionCombo
+                        width: parent.width
+                        model: SDManager.detectedSessions
+                        currentIndex: SDManager.selectedSessionIndex
+                        onActivated: (index) => SDManager.selectSession(index)
+                    }
                 }
 
                 Column {

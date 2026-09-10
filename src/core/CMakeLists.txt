@@ -2,8 +2,6 @@ add_library(core STATIC
     # Application
     application/applicationcontext.cpp
     application/applicationcontext.h
-    # application/daemoncore.cpp
-    # application/daemoncore.h
     application/settings.cpp
     application/settings.h
     application/autostartmanager.cpp
@@ -18,7 +16,7 @@ add_library(core STATIC
     viewmodels/presets.h
 
     main.cpp
-    application/ini.h
+    # application/ini.h
     application/isettings.h
 )
 

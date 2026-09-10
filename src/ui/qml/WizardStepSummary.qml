@@ -32,7 +32,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: 15
                 color: AppTheme.textSecondary
-                text: qsTr("Модель устройства: %1").arg(DeviceStatus.modelDevice)
+                text: qsTr("Модель устройства: %1").arg(DeviceStatus.modelDisplayName(DeviceStatus.modelDevice))
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -21,8 +21,6 @@ function normalizeRanges(ranges) {
     return { temperature: { lower: 0, upper: 0 }, humidity: { lower: 0, upper: 0 } };
 }
 let dataBridgeGlobal = null;
-let isCanvasReady = false;
-let saveTimeout = null;
 let canvasResizeTimer = null;
 // Interactive chart's per-variable toggle state, driven by ChartsPage.qml's
 // checkboxes via setVisibleVariables(). Internal series default visible (matches the
@@ -170,19 +168,12 @@ function initWebChannel() {
                 });
             } else {
                 updateChart(data);
-                scheduleSave();
             }
         });
 
         dataBridgeGlobal.controlRangesUpdated.connect(function(ranges) {
             console.log('controlRangesUpdated signal received');
             updateControlRanges(ranges);
-            scheduleSave();
-        });
-
-        dataBridgeGlobal.saveChartRequested.connect(function() {
-            console.log('saveChartRequested signal received');
-            saveChart();
         });
 
         if (dataBridgeGlobal.visibleVariablesChanged) {
@@ -236,12 +227,12 @@ function initWebChannel() {
 function initExportMode(bridge) {
     exportBridgeGlobal = bridge;
     console.log('Chart export mode active');
-    bridge.renderRequested.connect(function(variable, labels, values, rangeMin, rangeMax) {
-        renderExportChart(variable, labels, values, rangeMin, rangeMax);
+    bridge.renderRequested.connect(function(variable, labels, values, rangeMin, rangeMax, controlLower, controlUpper) {
+        renderExportChart(variable, labels, values, rangeMin, rangeMax, controlLower, controlUpper);
     });
 }
 
-function renderExportChart(variable, labels, values, rangeMin, rangeMax) {
+function renderExportChart(variable, labels, values, rangeMin, rangeMax, controlLower, controlUpper) {
     const canvas = document.getElementById('myChart');
     if (!canvas) {
         console.error('Canvas element "myChart" not found (export mode)');
@@ -283,11 +274,26 @@ function renderExportChart(variable, labels, values, rangeMin, rangeMax) {
             yAxisID: 'y'
         };
 
+        const datasets = [{ ...seriesConfig, data: values }];
+
+        // Control-range boundary lines -- this single-series export chart only ever
+        // has one y-axis ('y'), so both bound datasets are forced onto it regardless
+        // of variable (unlike the interactive combined chart, where humidity bounds
+        // use a separate 'yRight' axis). 0/0 means "no range configured for this
+        // variable" (e.g. si3k has no humidity range) -- matches the same convention
+        // buildDatasets()/hasHumidityRange() already use, so nothing is drawn then.
+        if (controlLower !== 0 || controlUpper !== 0) {
+            const upperConfig = isTemperature ? getUpperBoundDatasetConfig() : getHumidityUpperBoundDatasetConfig();
+            const lowerConfig = isTemperature ? getLowerBoundDatasetConfig() : getHumidityLowerBoundDatasetConfig();
+            datasets.push({ ...upperConfig, yAxisID: 'y', data: makeConstantArray(labels.length, controlUpper) });
+            datasets.push({ ...lowerConfig, yAxisID: 'y', data: makeConstantArray(labels.length, controlLower) });
+        }
+
         chart = new Chart(ctx, {
             type: 'line',
             data: {
                 labels: labels,
-                datasets: [{ ...seriesConfig, data: values }]
+                datasets: datasets
             },
             options: {
                 responsive: false,
@@ -329,18 +335,6 @@ function captureForExport(variable) {
         });
 }
 
-function scheduleSave() {
-    if (saveTimeout) {
-        clearTimeout(saveTimeout);
-    }
-    saveTimeout = setTimeout(() => {
-        updateCanvasSize();
-        if (isCanvasReady) {
-            saveChart();
-        }
-    }, 500);
-}
-
 function scheduleCanvasResize() {
     if (canvasResizeTimer) {
         clearTimeout(canvasResizeTimer);
@@ -374,7 +368,6 @@ function updateCanvasSize() {
                 // same here instead of relying on resize()'s own animated redraw.
                 chart.resize();
                 chart.update({ duration: 0 });
-                isCanvasReady = true;
             }
         }
     }
@@ -585,11 +578,6 @@ function createChart(data, ranges, valRanges) {
 
         console.log('Chart created with ' + length + ' points');
         console.log('Y-axis range:', yMin, 'to', yMax);
-        isCanvasReady = true;
-
-        setTimeout(() => {
-            saveChart();
-        }, 500);
     });
 }
 
@@ -677,56 +665,8 @@ function updateControlRanges(ranges) {
     chart.update({ duration: 0 });
 }
 
-function saveChart() {
-    console.log('=== saveChart START ===');
-
-    if (!dataBridgeGlobal) {
-        console.error('dataBridgeGlobal is not initialized!');
-        return;
-    }
-
-    const canvas = document.getElementById('myChart');
-    if (!canvas) {
-        console.error('Canvas element not found!');
-        return;
-    }
-
-    updateCanvasSize();
-
-    html2canvas(canvas, {
-        scale: 2,
-        backgroundColor: '#FFFFFF',
-        logging: false,
-        useCORS: false,
-        allowTaint: false
-    })
-        .then(function(renderedCanvas) {
-            const imageData = renderedCanvas.toDataURL('image/png', 1.0);
-            if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
-                dataBridgeGlobal.saveChartImage(imageData);
-                console.log('saveChartImage called successfully');
-            }
-        })
-        .catch(function(err) {
-            console.error('html2canvas error:', err);
-            try {
-                const imageData = canvas.toDataURL('image/png', 1.0);
-                if (dataBridgeGlobal && typeof dataBridgeGlobal.saveChartImage === 'function') {
-                    dataBridgeGlobal.saveChartImage(imageData);
-                }
-            } catch (e) {
-                console.error('Fallback save also failed:', e);
-            }
-        });
-}
-
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWebChannel);
 } else {
     initWebChannel();
 }
-
-window.manualSaveImage = function() {
-    console.log('Manual save triggered');
-    saveChart();
-};

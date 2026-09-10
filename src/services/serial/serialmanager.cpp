@@ -14,20 +14,29 @@ SerialManager::SerialManager(QObject *parent)
           }))
 {
     connect(m_transport, &SerialTransport::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
-        Logger::logWarning(QString("Serial transport error: %1").arg(static_cast<int>(error)));
-        // ResourceError is what QSerialPort reports when the underlying device
-        // physically disappears (USB unplugged) while the port is open — previously
-        // only logged, so nothing downstream (SerialProtocolDispatcher, DeviceStatus,
-        // MainPage.qml's tab-enabling) ever found out the device was gone. Close
-        // directly rather than going through closeSerialPort()'s resetSpeed(), which
-        // would try to negotiate a baud rate with a port that no longer has a device
-        // on the other end and just block for its timeout.
-        if (error == QSerialPort::ResourceError && m_transport->isOpen()) {
+        // ResourceError (device physically removed while the port is open) can
+        // re-fire many times in a row for the same underlying event -- once the fd
+        // enters that state, QSerialPort's platform-level notifier re-triggers
+        // errorOccurred() on essentially every event-loop iteration until the port is
+        // actually closed, which previously meant this handler's unconditional log
+        // line flooded the log with dozens of identical "Serial transport error: 9"
+        // entries per single physical disconnect. Only the first occurrence while
+        // still open is new information/actionable; every one after that is the same
+        // already-handled condition, so it's dropped entirely instead of logged again.
+        if (error == QSerialPort::ResourceError) {
+            if (!m_transport->isOpen())
+                return;
+            Logger::logWarning(QString("Serial transport error: %1").arg(static_cast<int>(error)));
+            // Close directly rather than going through closeSerialPort()'s
+            // resetSpeed(), which would try to negotiate a baud rate with a port that
+            // no longer has a device on the other end and just block for its timeout.
             Logger::logWarning("Device appears to have been physically disconnected");
             stopPollTimer();
             m_transport->close();
             emit disconnected();
+            return;
         }
+        Logger::logWarning(QString("Serial transport error: %1").arg(static_cast<int>(error)));
     });
 
     connect(this, &SerialManager::deviceFound, this, [this](const QString&) {
@@ -357,7 +366,100 @@ void SerialManager::writeAllSettings(const QDateTime &dateTime,
     writeMeasureInterval(measureInterval);
     writeStartDelay(startDelay);
     writeInspectionDate();
-    emit settingsWriteFinished();
+
+    const QStringList failedFields = verifySettingsWrite(dateTime, ranges, measureInterval, startDelay);
+    emit settingsWriteFinished(failedFields.isEmpty(), failedFields);
+}
+
+QStringList SerialManager::verifySettingsWrite(const QDateTime &dateTime,
+                                               const QMap<Sensors::ReadingType, std::pair<int, int>> &ranges,
+                                               int measureInterval, int startDelay)
+{
+    QStringList failed;
+    if (!m_protocol) return failed;
+
+    // Date/time -- minute precision on the wire (see decodeDateTime()); allow a
+    // couple of minutes' tolerance for the write/verify round trip itself.
+    {
+        QByteArray cmd = m_protocol->buildCommand(m_protocol->getReadDateTimeCommand(), 0, 0);
+        QByteArray response = requestData(cmd, 70, 1800);
+        if (response.size() < 5) {
+            failed << "dateTime";
+        } else {
+            QDateTime readBack = m_protocol->decodeDateTime(response);
+            if (!readBack.isValid() || qAbs(readBack.secsTo(dateTime)) > 120) {
+                failed << "dateTime";
+            }
+        }
+    }
+
+    // Control ranges -- reuses the same per-protocol dispatch readControlRange()
+    // uses (control-flags byte for 102, discrete range commands for 212/si3k), read
+    // synchronously here and compared against what writeControlRange() sent instead
+    // of just being re-broadcast as fresh "current" values.
+    if (m_protocol->supportsControlFlags()) {
+        const uint8_t addr = m_protocol->getControlFlagsEeprom();
+        const uint8_t len = m_protocol->getControlFlagsEepromLength();
+        QByteArray buf;
+        bool ok = true;
+        for (int i = 0; i < len; ++i) {
+            QByteArray response = requestData(m_protocol->buildReadEepromCommand(addr + i), 80, 6000);
+            if (response.isEmpty()) { ok = false; break; }
+            buf.append(response);
+        }
+        if (!ok) {
+            failed << "controlRange";
+        } else {
+            const uint8_t flags = m_protocol->parseControlFlags(buf);
+            const auto decoded = m_protocol->decodeControlFlags(flags);
+            for (auto it = ranges.constBegin(); it != ranges.constEnd(); ++it) {
+                if (it.value().first == 0 && it.value().second == 0) continue;
+                auto found = decoded.find(it.key());
+                if (found == decoded.end() || found->second.first != it.value().first || found->second.second != it.value().second) {
+                    failed << "controlRange";
+                    break;
+                }
+            }
+        }
+    } else if (m_protocol->supportsControlRanges()) {
+        QByteArray response = requestData(m_protocol->buildControlRangeReadCommand(), 60, 2000);
+        if (response.isEmpty()) {
+            failed << "controlRange";
+        } else {
+            for (auto it = ranges.constBegin(); it != ranges.constEnd(); ++it) {
+                if (!m_protocol->hasControlRange(it.key())) continue;
+                if (it.value().first == 0 && it.value().second == 0) continue;
+                auto [lower, upper] = m_protocol->parseControlRange(it.key(), response);
+                if (lower != it.value().first || upper != it.value().second) {
+                    failed << "controlRange";
+                    break;
+                }
+            }
+        }
+    }
+
+    // Measure interval / start delay -- byte-exact EEPROM values, only for
+    // protocols that actually support writing them (protocol 102's are false --
+    // see protocol102.h -- so neither is written or verified for it). Deliberately
+    // reads back via the same generic buildReadEepromCommand(address) primitive
+    // writeMeasureInterval()/writeStartDelay() write through -- NOT
+    // buildReadMeasureIntervalCommand()/buildReadStartDelayCommand(), which are
+    // real for si3k but unimplemented stubs (return an empty QByteArray) for 212,
+    // and would misreport every 212 write as a verification failure.
+    if (m_protocol->supportsMeasureInterval()) {
+        QByteArray response = requestData(m_protocol->buildReadEepromCommand(m_protocol->getMeasureIntervalEeprom()), 80, 1200);
+        if (response.isEmpty() || static_cast<uint8_t>(response[0]) != static_cast<uint8_t>(measureInterval)) {
+            failed << "measureInterval";
+        }
+    }
+    if (m_protocol->supportsStartDelay()) {
+        QByteArray response = requestData(m_protocol->buildReadEepromCommand(m_protocol->getStartDelayEeprom()), 80, 1200);
+        if (response.isEmpty() || static_cast<uint8_t>(response[0]) != static_cast<uint8_t>(startDelay)) {
+            failed << "startDelay";
+        }
+    }
+
+    return failed;
 }
 
 void SerialManager::readControlFlags()
