@@ -65,7 +65,12 @@ tar -xzf %{SOURCE4} -C ..
 %endif
 
 %build
-%cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%{qt_prefix}
+# FS_SERVICE_DEV_RPATH=OFF: without it, the built binaries' RPATH bakes in this
+# build machine's own Qt SDK path (%{qt_prefix}) alongside the portable
+# $ORIGIN/../lib entry -- meaningless on an installed system and rejected outright
+# by check-rpaths below (%install) as an "invalid runpath". See CMakeLists.txt's
+# own comment on this option for the dev-convenience it disables here.
+%cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%{qt_prefix} -DFS_SERVICE_DEV_RPATH=OFF
 %cmake_build
 
 %install
@@ -151,5 +156,5 @@ done
 %endif
 
 %changelog
-* Thu Jan 01 1970 fs_corp - 0.1-1
+* Thu Sep 10 2026 fs_corp <fs_corp@example.invalid> - 0.1-1
 - Initial packaging.

@@ -25,7 +25,22 @@ qt_standard_project_setup(REQUIRES 6.10)
 # usually older/incompatible Qt6Core instead -- "version Qt_6.11 not found" et al.
 # Purely additive: the loader tries RUNPATH entries in order and uses whichever
 # exists on disk, so the installed layout is completely unaffected by this.
+#
+# Gated behind FS_SERVICE_DEV_RPATH (below) rather than always added: baking this
+# build machine's own Qt SDK path into a *packaged/distributed* binary's RPATH is
+# meaningless on an end user's machine and fails Fedora's check-rpaths packaging QA
+# gate outright ("invalid runpath ... /home/.../Qt/6.11.0/gcc_64/lib") -- confirmed
+# via a real `rpmbuild` run. deploy/linux/build_rpm.sh passes
+# -DFS_SERVICE_DEV_RPATH=OFF for exactly this reason.
+option(FS_SERVICE_DEV_RPATH
+    "Add a second RPATH entry pointing at this build's Qt SDK, so the raw build-tree binary runs without LD_LIBRARY_PATH set (Qt Creator's Run button, ./fs_service-X.Y from the build dir). Must be OFF for packaged/distributed builds (RPM/DEB/installer)."
+    ON)
 get_filename_component(FS_SERVICE_QT_LIB_DIR "${Qt6_DIR}/../.." ABSOLUTE)
+if(FS_SERVICE_DEV_RPATH)
+    set(FS_SERVICE_INSTALL_RPATH "$ORIGIN/../lib;${FS_SERVICE_QT_LIB_DIR}")
+else()
+    set(FS_SERVICE_INSTALL_RPATH "$ORIGIN/../lib")
+endif()
 
 # Single source of truth for the app version is this file's project(... VERSION ...)
 # call above -- generates a version.h that main.cpp feeds into
@@ -58,8 +73,6 @@ if(WIN32)
     )
 endif()
 
-set(FETCHCONTENT_FULLY_DISCONNECTED true)
-
 # Fetched before the add_subdirectory() calls below, not after: src/utils and
 # src/services/reports link spdlog::spdlog / QXlsx::QXlsx respectively, and while
 # CMake can sometimes resolve a target_link_libraries() reference to a target
@@ -71,16 +84,25 @@ set(FETCHCONTENT_FULLY_DISCONNECTED true)
 # entirely.
 include(FetchContent)
 
-# if(NOT EXISTS "${CMAKE_SOURCE_DIR}/include/spdlog/CMakeLists.txt")
-
-
-FetchContent_Declare(
-  spdlog
-  GIT_REPOSITORY https://github.com/gabime/spdlog.git
-  GIT_TAG        v1.15.0
-)
-
-FetchContent_MakeAvailable(spdlog)
+# include/ is gitignored and not part of any source tarball (RPM/DEB packaging,
+# `git archive`, a fresh clone) -- a manually vendored include/spdlog/ only ever
+# helps the one machine that happens to have it sitting there already. Real builds
+# (this one included, previously silently broken by a since-removed
+# FETCHCONTENT_FULLY_DISCONNECTED override that made FetchContent_MakeAvailable()
+# below a silent no-op) need the actual network fetch. The local copy is still
+# honored as a fast/offline path when present, matching the RPM spec's own
+# documented "needs network access during %build" expectation for anyone without
+# a pre-vendored copy.
+if(EXISTS "${CMAKE_SOURCE_DIR}/include/spdlog/CMakeLists.txt")
+    add_subdirectory(include/spdlog)
+else()
+    FetchContent_Declare(
+      spdlog
+      GIT_REPOSITORY https://github.com/gabime/spdlog.git
+      GIT_TAG        v1.15.0
+    )
+    FetchContent_MakeAvailable(spdlog)
+endif()
 
 FetchContent_Declare(
     QXlsx
@@ -109,9 +131,6 @@ add_subdirectory(src/services/serial)
 add_subdirectory(src/services/reports)
 add_subdirectory(src/services/storage)
 add_subdirectory(src/ui)
-
-# add_subdirectory(include/QXlsx-1.5.0/QXlsx/)
-add_subdirectory(include/spdlog/)
 
 # On by default -- BUILD_TESTING is the standard CMake/CTest convention name, so
 # this composes with any existing tooling that already knows to pass
@@ -150,7 +169,15 @@ endif()
 # behind NOT MSVC rather than NOT WIN32: a MinGW-w64 toolchain on Windows still
 # understands them fine, only MSVC needs to be excluded.
 if(NOT MSVC)
-    target_link_options(${PROJECT_NAME} PRIVATE "LINKER:-fuse-ld=mold")
+    # Passed as a native compiler-driver flag, NOT wrapped in "LINKER:" (which
+    # becomes -Wl,-fuse-ld=mold) -- Fedora's rpmbuild hardened-ld-errors macro only
+    # skips injecting -Wl,--error-rwx-segments/--error-execstack when it sees a
+    # literal -fuse-ld= argument on the gcc command line (its self_spec pattern is
+    # %{!fuse-ld*:...}); wrapped in -Wl, that pattern never matches, so those two
+    # flags got injected unconditionally and made the link fail outright against
+    # this mold version ("unknown command line option: --error-rwx-segments").
+    # Confirmed via a real `rpmbuild` run.
+    target_link_options(${PROJECT_NAME} PRIVATE "-fuse-ld=mold")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pipe")
 endif()
 find_program(CCACHE_PROGRAM ccache)
@@ -176,7 +203,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     # set manually; $ORIGIN/../lib doesn't exist there, so the loader falls through
     # to this second entry.
     BUILD_WITH_INSTALL_RPATH TRUE
-    INSTALL_RPATH "$ORIGIN/../lib;${FS_SERVICE_QT_LIB_DIR}"
+    INSTALL_RPATH "${FS_SERVICE_INSTALL_RPATH}"
     # Executable filename carries the version (e.g. fs_service-1.0[.exe]) so it's
     # visible without opening the app -- deploy/linux/fs-service.spec renames on
     # install to a fixed name (Linux convention: the version lives in the package
