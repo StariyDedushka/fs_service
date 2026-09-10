@@ -2,7 +2,7 @@
 # deploy/linux/build_rpm.sh — builds an .rpm package for fs_service.
 #
 # Usage: deploy/linux/build_rpm.sh
-# Optional: QT_PREFIX=/path/to/qt/install deploy/linux/build_rpm.sh
+QT_PREFIX=~/Qt/6.11.0/gcc_64
 #           (auto-detected from `qmake6`/`qmake` on PATH otherwise — the system
 #           qt6-qtbase package's /usr works fine too, see README.md)
 #
