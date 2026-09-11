@@ -228,3 +228,53 @@ be for the whole log." — то есть текущее поведение (гр
 
 Все три реализованы, собраны и проверены (`ctest` + offscreen smoke) в этой
 сессии — см. `docs/customer-corrections-progress.md` для деталей каждого.
+
+---
+
+## Решение #19 (Требование #6/#7, частично) — Динамический слайдер диапазона для си3к
+
+**Решение пользователя:** "#6#7 need attention right now. The customer seems
+to want the control range slider for si3k to be dynamic, with independent
+handles, like on the 212/102 devices. This is already implemented, flipping
+a switch should be enough. Check for errors in its work, though, in case
+something was dependent on the component. Add all possible control ranges
+to the combobox, like 2-8, 2-15, 2-25, etc. The combobox should have a
+scrolling function, but make it obvious - add a blue slider on the right to
+show that scrolling is possible in this combobox. Keep the line small and
+thin, but obvious in movement. Scroll using both the mouse wheel and
+dragging the slider."
+
+**Проверка перед реализацией:** подтверждено чтением протокола
+(`ProtocolSi3k::buildControlRangeCommands()`), что si3k пишет диапазон как
+два независимых 16-битных значения (lower/upper) в EEPROM — НЕ как индекс
+зоны из фиксированного набора. Значит независимые ручки слайдера (любая
+пара контрольных точек, не только соседние) — валидная, полностью
+поддерживаемая протоколом операция, не только косметическое изменение UI.
+
+**Реализовано:**
+- `DevicePage.qml`: `sliderTemperature.threeHandleMode` больше не зависит от
+  модели (`DeviceStatus.modelDevice !== "si3k"` → `true`) — все три модели
+  используют один и тот же механизм независимых ручек.
+- Найдена и исправлена реальная зависимость, о которой предупреждал
+  пользователь: `onAllControlRangesRead()` явно пропускал си3к (`if
+  (DeviceStatus.modelDevice === "si3k") return`), поэтому слайдер/комбобокс
+  никогда не подтягивали реальный диапазон, сохранённый на устройстве, при
+  подключении — оставались на состоянии по умолчанию. Это осталось от
+  времён, когда си3к был только комбобоксом с 4 фиксированными зонами;
+  теперь это просто баг, не особенность модели — убран.
+- `tempCombo` (только си3к) расширен с 4 соседних пар до всех 10 возможных
+  пар из чекпоинтов `[2, 8, 15, 25, 30]` (2-8, 2-15, 2-25, 2-30, 8-15, 8-25,
+  8-30, 15-25, 15-30, 25-30). Синхронизация комбобокс↔слайдер переписана с
+  жёсткого switch/if-else на обобщённый поиск по таблице пар — масштабируется
+  без дублирования кода.
+- `CustomComboBox.qml`: попап списка теперь ограничен по высоте (5 видимых
+  элементов, дальше — прокрутка) вместо неограниченного роста под все 10
+  пунктов. Добавлен тонкий (5px) синий (`AppTheme.accent`) `ScrollBar` с
+  кастомным `contentItem`/`background` — только визуальный рестайлинг,
+  штатное поведение (колесо мыши, перетаскивание ползунка) не тронуто.
+  Появляется только когда список реально длиннее видимой области
+  (`ScrollBar.AsNeeded`) — другой существующий потребитель этого компонента
+  (`MainPage.qml`'s intervalSelect, короткий список) не затронут.
+
+Tested: build+ctest+smoke (0 предупреждений QML). НЕ проверено визуально на
+реальном устройстве/экране.

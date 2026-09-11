@@ -15,7 +15,13 @@ Item {
     Connections {
         target: DeviceStatus
         function onAllControlRangesRead() {
-            if (DeviceStatus.modelDevice === "si3k") return
+            // si3k used to be excluded here -- back when its slider was combo-only
+            // (4 fixed zones), this seeding wasn't wired in for it and its control-
+            // range UI just started at whatever the component's own defaults were,
+            // never reflecting the device's actual saved range. Now that si3k's
+            // slider is unified with 102/212 (independent handles, same
+            // setBothHandles() call), there's no reason left to skip it -- and
+            // skipping it was the actual bug, not a deliberate model difference.
             sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
             sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
             sliderTemperature.setBothHandles(
@@ -271,36 +277,35 @@ Item {
                             id: tempCombo
                             width: 250
                             height: 30
-                            // si3k-only now -- 102's control range is unified with
-                            // 212's (free-drag slider, no discrete-preset combo). See
+                            // si3k-only -- 102/212 use the free-drag slider alone,
+                            // with no discrete-preset combo. See
                             // docs/claude/control-range.md.
                             enabled: DeviceStatus.modelDevice === "si3k"
                             visible: enabled
-                            dataModel: ["2-8℃", "8-15℃", "15-25℃", "25-30℃"]
+                            // All C(5,2)=10 possible (lower, upper) pairs from
+                            // sliderTemperature's own checkpoints, not just the 4
+                            // adjacent ones -- si3k's protocol writes lower/upper as
+                            // two independent EEPROM values (see ProtocolSi3k::
+                            // buildControlRangeCommands()), not a zone-index
+                            // encoding, so every pair here is a real, valid device
+                            // setting, matching the slider now allowing the same
+                            // independent-handle selection 102/212 already have.
+                            readonly property var rangePairs: [
+                                [2, 8], [2, 15], [2, 25], [2, 30],
+                                [8, 15], [8, 25], [8, 30],
+                                [15, 25], [15, 30],
+                                [25, 30]
+                            ]
+                            dataModel: rangePairs.map(p => `${p[0]}-${p[1]}℃`)
                             // Guards against the combo <-> slider mutual-update calls
                             // below re-triggering each other indefinitely.
                             property bool syncing: false
                             onSelectedItemChanged: {
                                 if (syncing) return
                                 syncing = true
-                                switch(tempCombo.currentIndex) {
-                                case 0:
-                                    sliderTemperature.setBothHandles(2, 8)
-                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 2, 8)
-                                    break
-                                case 1:
-                                    sliderTemperature.setBothHandles(8, 15)
-                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 8, 15)
-                                    break
-                                case 2:
-                                    sliderTemperature.setBothHandles(15, 25)
-                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 15, 25)
-                                    break
-                                case 3:
-                                    sliderTemperature.setBothHandles(25, 30)
-                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, 25, 30)
-                                    break
-                                }
+                                const pair = rangePairs[tempCombo.currentIndex]
+                                sliderTemperature.setBothHandles(pair[0], pair[1])
+                                DeviceStatus.setControlRange(Sensors.TemperatureIn, pair[0], pair[1])
                                 syncing = false
                             }
                         }
@@ -309,10 +314,14 @@ Item {
                             id: sliderTemperature
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
-                            // Unified with 212 -- 102 gets the same free two-handle
-                            // drag mode; only si3k keeps the combo-driven single-span
-                            // mode. See docs/claude/control-range.md.
-                            threeHandleMode: DeviceStatus.modelDevice !== "si3k"
+                            // Unified across all three models -- si3k's protocol
+                            // writes control range as two independent lower/upper
+                            // values (confirmed via ProtocolSi3k::
+                            // buildControlRangeCommands()), not a zone-index
+                            // encoding, so it can represent any handle combination
+                            // just as freely as 102/212 already do. See
+                            // docs/claude/control-range.md.
+                            threeHandleMode: true
 
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
@@ -320,18 +329,15 @@ Item {
                                     DeviceStatus.setControlRange(Sensors.TemperatureOut, sliderTemperature.from, sliderTemperature.to)
                                 } else {
                                     DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
-                                    // Reflect the slider's position on the combo too,
-                                    // whenever it lands exactly on one of the combo's 4
-                                    // discrete options -- tempCombo is only shown for
-                                    // si3k now, which is the only case this branch
-                                    // has any visible effect for (harmless no-op on a
-                                    // hidden control otherwise).
+                                    // Reflect the slider's position on the combo too
+                                    // -- tempCombo is only shown for si3k, which is
+                                    // the only case this branch has any visible
+                                    // effect for (harmless no-op on a hidden control
+                                    // otherwise).
                                     if (!tempCombo.syncing) {
                                         tempCombo.syncing = true
-                                        if (from === 2 && to === 8) tempCombo.currentIndex = 0
-                                        else if (from === 8 && to === 15) tempCombo.currentIndex = 1
-                                        else if (from === 15 && to === 25) tempCombo.currentIndex = 2
-                                        else if (from === 25 && to === 30) tempCombo.currentIndex = 3
+                                        const idx = tempCombo.rangePairs.findIndex(p => p[0] === from && p[1] === to)
+                                        if (idx !== -1) tempCombo.currentIndex = idx
                                         tempCombo.syncing = false
                                     }
                                 }

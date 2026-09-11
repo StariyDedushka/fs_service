@@ -71,3 +71,49 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Shared by both install (PrepareToInstall) and uninstall (InitializeUninstall)
+// below -- Inno's compiler pulls this into whichever of the two programs
+// (setup.exe / unins000.exe) actually calls it, so one definition covers both.
+procedure TerminateRunningProcesses;
+var
+  ResultCode: Integer;
+begin
+  // Auto-closes the running app + its background daemon right before install/
+  // uninstall starts, so the user no longer has to close them by hand first
+  // (Windows refuses to overwrite -- or delete, on uninstall -- an exe/DLL
+  // that's still in use). Daemon killed first: if fs_service.exe were killed
+  // alone, the still-running daemon could detect the device again and relaunch
+  // it before this function returns.
+  //
+  // /IM wildcard for fs_service, not the exact {#MyAppExeName} of the version
+  // being installed: this is very often an upgrade over an older, differently-
+  // versioned exe (fs_service-<old version>.exe, see the root CMakeLists.txt's
+  // OUTPUT_NAME) that's the one actually still running, not the new one -- and
+  // on uninstall, {#MyAppExeName} may not even match what's installed at all.
+  // taskkill's exit code is ignored either way -- "not found" (the app simply
+  // wasn't running) isn't an error worth surfacing to the user.
+  Exec('taskkill.exe', '/F /IM appfs_service_daemon.exe', '', SW_HIDE,
+    ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM fs_service-*.exe', '', SW_HIDE,
+    ewWaitUntilTerminated, ResultCode);
+
+  // Brief pause so Windows fully releases the just-killed processes' file/DLL
+  // handles before installation/removal starts touching them -- taskkill /F
+  // returns as soon as termination is requested, not necessarily once every
+  // handle is actually released.
+  Sleep(500);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  TerminateRunningProcesses;
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  TerminateRunningProcesses;
+  Result := True;
+end;

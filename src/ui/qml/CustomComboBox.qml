@@ -67,6 +67,10 @@ ComboBox {
 
     delegate: ItemDelegate {
         width: root.width
+        // Explicit rather than left at the style's implicit default: the popup's
+        // own height cap below (maxVisibleItems * itemHeight) needs to know each
+        // row's real height ahead of time to compute a reliable scroll threshold.
+        height: 40
 
         contentItem: Text {
             text: modelData
@@ -101,17 +105,48 @@ ComboBox {
     }
 
     popup: Popup {
+        id: comboPopup
         y: root.height
         width: root.width
-        implicitHeight: contentItem.implicitHeight
+        // Capped rather than always exactly contentItem.implicitHeight -- a long
+        // list (e.g. the si3k control-range combo's 10 entries) used to just make
+        // the popup grow indefinitely instead of scrolling. Fewer items than this
+        // still render at their natural height with no scrollbar (Math.min just
+        // picks contentHeight in that case) -- existing shorter combos elsewhere
+        // are unaffected.
+        readonly property int itemHeight: 40
+        readonly property int maxVisibleItems: 5
+        implicitHeight: Math.min(contentItem.contentHeight, maxVisibleItems * itemHeight)
         padding: 0
 
         contentItem: ListView {
+            id: popupListView
             clip: true
             implicitHeight: contentHeight
             model: root.popup.visible ? root.delegateModel : null
             currentIndex: root.highlightedIndex
             spacing: 0  // Убираем отступы между элементами
+            boundsBehavior: Flickable.StopAtBounds
+
+            // Thin, blue, obviously-draggable scroll indicator -- only appears
+            // once the list is actually taller than the popup's capped height
+            // (ScrollBar.AsNeeded). Mouse-wheel scrolling works for free (ListView
+            // is a Flickable); dragging this handle is ScrollBar's own built-in
+            // behavior, untouched here -- only its look (background/contentItem)
+            // is restyled, not its interaction.
+            ScrollBar.vertical: ScrollBar {
+                id: popupScrollBar
+                policy: ScrollBar.AsNeeded
+                width: 5
+                contentItem: Rectangle {
+                    implicitWidth: popupScrollBar.width
+                    radius: width / 2
+                    color: AppTheme.accent
+                    opacity: popupScrollBar.pressed ? 1.0 : 0.7
+                    Behavior on opacity { NumberAnimation { duration: 100 } }
+                }
+                background: Item {}
+            }
         }
 
         background: Rectangle {
