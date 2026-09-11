@@ -84,6 +84,24 @@ endif()
 # entirely.
 include(FetchContent)
 
+# Forces spdlog/QXlsx (fetched below) to build static regardless of the ambient
+# BUILD_SHARED_LIBS -- which is unset (defaults static) for this project's own
+# local/desktop builds, but which Fedora's RPM %cmake macro explicitly sets ON.
+# Under that ON setting, spdlog/QXlsx silently became .so files that
+# deploy/linux/fs-service.spec's %install step (which only bundles libraries found
+# under the Qt prefix) never actually copies into the package -- the app would
+# crash on launch with "cannot open shared object file" despite a clean, successful
+# rpmbuild. Confirmed via a real rpm -qlp/--requires pass after a full rpmbuild,
+# not just a successful build. Deliberately NOT set globally via a spec-level
+# -DBUILD_SHARED_LIBS=OFF instead: that affects find_package(Qt6 ...) too (called
+# above, before this point), and Qt's own CMake config is sensitive to it -- it
+# fell back to an unrelated, incomplete system Qt install instead of honoring
+# CMAKE_PREFIX_PATH. Scoped to exactly these two FetchContent calls and restored
+# right after, so Qt itself (already found) and anything else in this project stay
+# on the ambient flag.
+set(FS_SERVICE_SAVED_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
+set(BUILD_SHARED_LIBS OFF)
+
 # include/ is gitignored and not part of any source tarball (RPM/DEB packaging,
 # `git archive`, a fresh clone) -- a manually vendored include/spdlog/ only ever
 # helps the one machine that happens to have it sitting there already. Real builds
@@ -123,6 +141,10 @@ set(QXLSX_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(QXLSX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(QXlsx)
+
+# Restore -- everything from here on (this project's own targets) follows the
+# ambient BUILD_SHARED_LIBS again, unaffected by the override above.
+set(BUILD_SHARED_LIBS ${FS_SERVICE_SAVED_BUILD_SHARED_LIBS})
 
 add_subdirectory(src/utils)
 add_subdirectory(src/core)

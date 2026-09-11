@@ -1,4 +1,16 @@
-add_library(utils
+# Always STATIC, not left to follow the ambient BUILD_SHARED_LIBS default: this is a
+# small, internal-only helper (logging + shared data structs) linked into both
+# fs_service and appfs_service_daemon from the same build, never meant to be loaded
+# as a standalone shared library. Locally BUILD_SHARED_LIBS is unset (defaults to
+# static already), but Fedora's RPM %cmake macro explicitly passes
+# -DBUILD_SHARED_LIBS:BOOL=ON, which silently turned this into libutils.so -- a real
+# runtime dependency deploy/linux/fs-service.spec's %install never actually copied
+# into the package (its ldd-based bundling loop only looks under the Qt prefix), so
+# the packaged app would have crashed on launch with "libutils.so: cannot open
+# shared object file" even after fixing the RPM's unresolvable Requires: on it.
+# Confirmed via a real `rpmbuild`/`rpm -qp --requires` pass, not just a successful
+# local build.
+add_library(utils STATIC
     logging.cpp
     logging.h
     data_structures.h
