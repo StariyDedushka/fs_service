@@ -41,7 +41,10 @@ if [ "$(echo "$QT_VERSION" | cut -d. -f1)" != "6" ] || [ -z "$QT_MINOR" ] || [ "
 fi
 
 # --- Version + dirty-tree check ---
-APP_VERSION="$(grep -m1 -oP 'project\(\S+\s+VERSION\s+\K[0-9.]+' CMakeLists.txt)"
+# Read from the same single-source-of-truth VERSION file CMakeLists.txt itself
+# reads (see its own comment on this) -- not parsed out of CMakeLists.txt's
+# project() call, which no longer has the literal version number in it.
+APP_VERSION="$(tr -d '[:space:]' < "$PROJECT_ROOT/VERSION")"
 NAME="fs-service"
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

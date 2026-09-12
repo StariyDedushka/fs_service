@@ -85,13 +85,15 @@ try {
         Write-Warning "Could not parse Qt version '$qtVersion' - continuing anyway, but expect trouble if this isn't Qt 6.10+."
     }
 
-    # --- Version, read from CMakeLists.txt so it never drifts out of sync ---
+    # --- Version, read from the same single-source-of-truth VERSION file
+    # CMakeLists.txt itself reads (see its own comment on this) -- not parsed out
+    # of CMakeLists.txt's project() call, which no longer has the literal version
+    # number in it, so it never drifts out of sync with what actually gets built.
     Write-Host "`n[2/6] Reading app version..." -ForegroundColor Cyan
-    $cmakeListsContent = Get-Content "CMakeLists.txt" -Raw
-    if ($cmakeListsContent -notmatch "project\(\S+\s+VERSION\s+([0-9.]+)") {
-        throw "Could not find project version in CMakeLists.txt"
+    $AppVersion = (Get-Content "VERSION" -Raw).Trim()
+    if (-not $AppVersion) {
+        throw "VERSION file is empty or missing at the project root."
     }
-    $AppVersion = $Matches[1]
     Write-Host "App version: $AppVersion"
 
     # --- Configure + build ---

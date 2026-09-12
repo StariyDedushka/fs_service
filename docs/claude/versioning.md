@@ -1,13 +1,26 @@
 # App version — single source of truth
 
-**Source of truth**: root `CMakeLists.txt`'s `project(fs_service VERSION 1.0 ...)`.
-Nothing else defines a version literal — every place the version is visible reads it,
-directly or indirectly, from `PROJECT_VERSION`.
+**Source of truth**: the plain-text `VERSION` file at the repo root — one line, no
+CMake syntax, no quotes. Edit that file and rebuild; nothing else defines a version
+literal. `CMakeLists.txt` reads it into `PROJECT_VERSION` before `project()` runs;
+`deploy/linux/build_rpm.sh` and `deploy/windows/build_installer.ps1` both read the
+same file directly, independently of CMake.
+
+(Before this, the version lived directly in `CMakeLists.txt`'s `project(fs_service
+VERSION ...)` call, and both deploy scripts regex'd the number back out of that line.
+Moved out to a plain file after that indirection caused a real bug: a build running
+against a stale/pre-bump artifact showed the wrong version with no obvious single
+place to check — a plain `VERSION` file is harder to lose track of and needs no
+CMake knowledge to edit.)
 
 ## Propagation path
 
 ```
-CMakeLists.txt: project(... VERSION X.Y ...)
+VERSION file (repo root, one line: "X.Y.Z")
+        │
+        ▼
+CMakeLists.txt: file(STRINGS VERSION FS_SERVICE_VERSION LIMIT_COUNT 1)
+                project(... VERSION ${FS_SERVICE_VERSION} ...)
         │
         ├─► configure_file(version.h.in → generated/version.h)   [APP_VERSION macro]
         │        │
@@ -68,7 +81,10 @@ Not built or referenced on Linux.
 
 ## Installer/package version
 
-`fs_service.iss` and `fs-service.spec` already read the version via `/DMyAppVersion=`
-/ `--define "app_version ..."`, both ultimately sourced from the same
-`CMakeLists.txt` `project()` line (`build_installer.ps1` greps it directly;
-`build_rpm.sh` does the same). No separate version to keep in sync there.
+`fs_service.iss` and `fs-service.spec` read the version via `/DMyAppVersion=` /
+`--define "app_version ..."`, both passed in by their respective wrapper scripts
+(`build_installer.ps1` / `build_rpm.sh`), which read the `VERSION` file directly —
+not by parsing `CMakeLists.txt`. Running `ISCC`/`rpmbuild` directly against the
+`.iss`/`.spec` file without going through the wrapper script falls back to each
+file's own hardcoded `"1.0"` default instead (documented in both files) — expected,
+not a bug: those are for a manual/direct invocation, not the normal build path.

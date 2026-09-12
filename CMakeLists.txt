@@ -1,6 +1,16 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(fs_service VERSION 1.1.1 LANGUAGES CXX)
+# Single source of truth for the app version: the plain-text VERSION file at the
+# repo root -- edit that one line (no CMake syntax to worry about, no quotes/
+# parens), not this project() call. Every other consumer reads the same file
+# directly instead of parsing this line: deploy/linux/build_rpm.sh (RPM Version:
+# tag) and deploy/windows/build_installer.ps1 (installer version) both used to
+# regex out the number from this exact project(... VERSION ...) call, which broke
+# the moment the version stopped being a literal here. See VERSION and
+# docs/claude/versioning.md.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" FS_SERVICE_VERSION LIMIT_COUNT 1)
+
+project(fs_service VERSION ${FS_SERVICE_VERSION} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
