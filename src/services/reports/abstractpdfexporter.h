@@ -56,6 +56,14 @@ protected:
     // required elsewhere.
     void drawStandardReport(const QString &filePath);
 
+    // Second shared 102/212 report: a twice-daily (08:00/20:00) manual-reading
+    // journal table, matching the reference report format the customer's field
+    // tooling already produces (see docs/customer-corrections-analysis.md
+    // Требование #17). Same sharing rationale as drawStandardReport() above — both
+    // exporters call this unchanged; a model can stop delegating the day it needs
+    // to diverge.
+    void drawJournalReport(const QString &filePath);
+
     // Общий метод открытия PDF
     void openPDF(const QString &filePath) const {
         QFileInfo fileInfo(filePath);
@@ -65,6 +73,15 @@ protected:
         }
         QDesktopServices::openUrl(QUrl::fromLocalFile(filePath));
     }
+
+private:
+    // Factored out of drawStandardReport() so drawJournalReport() can reuse the
+    // identical header (Местоположение/Организация/Ответственное лицо row, then
+    // Изделие/Датчик checkboxes/Серийный №/Следующая поверка + Подпись) instead of
+    // duplicating ~140 lines of layout code — both reports use the exact same
+    // header in the reference material this was built from. Advances `y` past
+    // whatever it draws.
+    void drawHeaderBlock(QPainter &painter, int pageWidth, int &y);
 };
 
 #endif // ABSTRACTPDFEXPORTER_H

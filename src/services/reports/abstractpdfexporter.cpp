@@ -9,6 +9,9 @@
 #include <QPen>
 #include <QBrush>
 #include <QDebug>
+#include <QDate>
+#include <QTime>
+#include <QDateTime>
 #include <algorithm>
 
 namespace {
@@ -22,34 +25,8 @@ const QColor kTextPrimary(0x1d, 0x1d, 0x1f);
 const QColor kTextSecondary(0x6e, 0x6e, 0x73);
 }
 
-// 102/212 standard report: landscape, three report-metadata fields evenly spread
-// across the top, device identity block (model/sensor/SN/next calibration date) +
-// signature, title, the two chart images stacked and height-compressed to fit, and
-// no statistics section (explicitly out of scope for these two devices; Si3k keeps
-// its own separate, richer report untouched).
-void AbstractPdfExporter::drawStandardReport(const QString &filePath)
+void AbstractPdfExporter::drawHeaderBlock(QPainter &painter, int pageWidth, int &y)
 {
-    if (!m_dataProvider) {
-        qWarning("AbstractPdfExporter: data provider is null");
-        emit generationError();
-        return;
-    }
-
-    QPdfWriter writer(filePath);
-    constexpr int dpi = 300;
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageOrientation(QPageLayout::Landscape);
-    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
-    writer.setResolution(dpi);
-
-    QPainter painter(&writer);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-
-    const int pageWidth = painter.viewport().width();
-    int y = 40;
-
     // --- Header: Местоположение / Организация / Ответственное лицо, evenly spread
     // across the full page width (each centered within its own third). ---
     {
@@ -167,6 +144,36 @@ void AbstractPdfExporter::drawStandardReport(const QString &filePath)
 
         y += 40;
     }
+}
+
+// 102/212 standard report: landscape, header block (see drawHeaderBlock()), title,
+// the two chart images stacked and height-compressed to fit, and no statistics
+// section (explicitly out of scope for these two devices; Si3k keeps its own
+// separate, richer report untouched).
+void AbstractPdfExporter::drawStandardReport(const QString &filePath)
+{
+    if (!m_dataProvider) {
+        qWarning("AbstractPdfExporter: data provider is null");
+        emit generationError();
+        return;
+    }
+
+    QPdfWriter writer(filePath);
+    constexpr int dpi = 300;
+    writer.setPageSize(QPageSize(QPageSize::A4));
+    writer.setPageOrientation(QPageLayout::Landscape);
+    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
+    writer.setResolution(dpi);
+
+    QPainter painter(&writer);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+    const int pageWidth = painter.viewport().width();
+    int y = 40;
+
+    drawHeaderBlock(painter, pageWidth, y);
 
     // --- Title + period — word-wrapped, sized to fit rather than a fixed box a long
     // date range could overflow. ---
@@ -241,4 +248,195 @@ void AbstractPdfExporter::drawStandardReport(const QString &filePath)
     painter.end();
     openPDF(filePath);
     emit generated();
+}
+
+namespace {
+// Journal sampling rule: two fixed manual-check times per calendar day (08:00 and
+// 20:00), matching the reference report this was built from (see Требование #17,
+// docs/customer-corrections-analysis.md) -- a printed twice-daily reading form, the
+// same paradigm as e.g. cold-chain/pharma storage logs. For each day the log
+// spans, the nearest actual log entry to each target time is shown; a slot with
+// nothing within kJournalToleranceSecs of its target is left blank rather than
+// showing a misleadingly-distant reading. The tolerance is half the 12-hour
+// spacing between the two daily targets, so each log entry can only ever "claim"
+// whichever of the two slots it's actually closer to.
+//
+// NOT independently verified against the customer's own reference tool's exact
+// output byte-for-byte -- the boundary rows right at the start/end of a log period
+// are the ones most likely to disagree if its actual rule differs from this one.
+// See the reply this was built from for the specific discrepancy found while
+// reverse-engineering the sample PDFs.
+constexpr qint64 kJournalToleranceSecs = 6 * 3600;
+}
+
+// Deliberately doesn't emit generated()/generationError() or call openPDF(): this
+// is always invoked as a second, supplementary step right after
+// drawStandardReport() already has (see PdfExporter102/212::createPdf()), which
+// already surfaces exactly one success popup/sound and opens exactly one PDF
+// per "Generate Report" click -- doing the same here a second time would fire that
+// popup/sound twice and pop a second PDF viewer window for one user action. The
+// journal file is still written in full; it just lands quietly next to the main
+// report instead of separately announcing itself.
+void AbstractPdfExporter::drawJournalReport(const QString &filePath)
+{
+    if (!m_dataProvider) {
+        qWarning("AbstractPdfExporter::drawJournalReport: data provider is null");
+        return;
+    }
+
+    const auto data = m_dataProvider->getLogData();
+    if (data.isEmpty()) {
+        qWarning("AbstractPdfExporter::drawJournalReport: no log data, skipping");
+        return;
+    }
+
+    QPdfWriter writer(filePath);
+    constexpr int dpi = 300;
+    writer.setPageSize(QPageSize(QPageSize::A4));
+    writer.setPageOrientation(QPageLayout::Portrait);
+    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout::Millimeter);
+    writer.setResolution(dpi);
+
+    QPainter painter(&writer);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+
+    const int pageWidth = painter.viewport().width();
+    const int pageHeight = painter.viewport().height();
+    int y = 40;
+
+    drawHeaderBlock(painter, pageWidth, y);
+
+    // --- Title + period ---
+    {
+        QFont titleFont("Arial", 16, QFont::DemiBold);
+        painter.setFont(titleFont);
+        painter.setPen(kTextPrimary);
+        painter.drawText(QRect(0, y, pageWidth, 50), Qt::AlignCenter,
+                          QStringLiteral("Журнал регистрации температуры и влажности"));
+        y += 55;
+
+        QFont periodFont("Arial", 12);
+        painter.setFont(periodFont);
+        painter.setPen(kTextSecondary);
+        const QString period = QStringLiteral("%1 - %2")
+                                    .arg(m_dataProvider->getLogStartTimeString(), m_dataProvider->getLogEndTimeString());
+        painter.drawText(QRect(0, y, pageWidth, 40), Qt::AlignCenter, period);
+        y += 60;
+    }
+
+    // --- Compute the twice-daily rows ---
+    const bool external = m_dataProvider->getIsExternalSensor();
+    const QDateTime firstTs = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(data.first().timestamp));
+    const QDateTime lastTs = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(data.last().timestamp));
+
+    struct Row { QDate date; QString time; QString temp; QString humid; };
+    QVector<Row> rows;
+    const QList<QTime> targets = {QTime(8, 0), QTime(20, 0)};
+    for (QDate d = firstTs.date(); d <= lastTs.date(); d = d.addDays(1)) {
+        for (const QTime &targetTime : targets) {
+            const qint64 targetSecs = QDateTime(d, targetTime).toSecsSinceEpoch();
+
+            qint64 bestDiff = -1;
+            const Data::LogPoint *best = nullptr;
+            for (const auto &point : data) {
+                const qint64 diff = qAbs(static_cast<qint64>(point.timestamp) - targetSecs);
+                if (bestDiff < 0 || diff < bestDiff) {
+                    bestDiff = diff;
+                    best = &point;
+                }
+            }
+
+            Row row;
+            row.date = d;
+            row.time = targetTime.toString("hh:mm");
+            if (best && bestDiff <= kJournalToleranceSecs) {
+                const double temp = external ? best->tempCOut : best->tempCIn;
+                const double humid = external ? best->humidityOut : best->humidityIn;
+                row.temp = QString::number(temp, 'f', 1).replace('.', ',');
+                row.humid = QString::number(humid, 'f', 1).replace('.', ',');
+            }
+            rows.append(row);
+        }
+    }
+
+    // --- Table: Дата | Время | T,°C | Rh,% | Примечание -- Примечание deliberately
+    // left blank (a printed form field for a manual remark), matching the reference
+    // report exactly. Дата is only drawn on the first of each day's two rows, with a
+    // slightly heavier separator line between days, and the pair shares one zebra
+    // shade -- same "clean, good-looking" light-shading paradigm as this app's own
+    // xlsx table exports (see ExportTable212::initTable()'s even/odd row colors),
+    // just grouped by day instead of by single row since each day is one logical
+    // record here.
+    {
+        const int colDate = static_cast<int>(pageWidth * 0.20);
+        const int colTime = static_cast<int>(pageWidth * 0.15);
+        const int colTemp = static_cast<int>(pageWidth * 0.18);
+        const int colHumid = static_cast<int>(pageWidth * 0.18);
+        const int colNote = pageWidth - colDate - colTime - colTemp - colHumid;
+        const int colX[5] = {0, colDate, colDate + colTime, colDate + colTime + colTemp,
+                              colDate + colTime + colTemp + colHumid};
+        const int colW[5] = {colDate, colTime, colTemp, colHumid, colNote};
+        const char *headers[5] = {"Дата", "Время", "T, °C", "Rh, %", "Примечание"};
+
+        QFont headerFont("Arial", 11, QFont::Bold);
+        QFont cellFont("Arial", 11);
+        const int rowHeight = static_cast<int>(painter.fontMetrics().height() * 1.8) + 20;
+        constexpr int bottomMargin = 60;
+
+        auto drawColumnHeader = [&]() {
+            painter.setFont(headerFont);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(kBorder);
+            painter.drawRect(QRect(0, y, pageWidth, rowHeight));
+            painter.setPen(kTextPrimary);
+            for (int c = 0; c < 5; ++c) {
+                painter.drawText(QRect(colX[c], y, colW[c], rowHeight), Qt::AlignCenter,
+                                  QString::fromUtf8(headers[c]));
+            }
+            y += rowHeight;
+        };
+
+        drawColumnHeader();
+
+        for (int i = 0; i < rows.size(); ++i) {
+            // Two rows (08:00/20:00) per day -- keep a pair together rather than
+            // splitting it across a page break.
+            if (i % 2 == 0 && y + rowHeight * 2 > pageHeight - bottomMargin) {
+                writer.newPage();
+                y = 40;
+                drawColumnHeader();
+            }
+
+            const Row &row = rows.at(i);
+            const bool dayShade = (i / 2) % 2 == 1;
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(dayShade ? kSurfaceMuted : Qt::white);
+            painter.drawRect(QRect(0, y, pageWidth, rowHeight));
+
+            painter.setPen(QPen(kBorder, 1));
+            for (int c = 0; c <= 5; ++c) {
+                int x = c < 5 ? colX[c] : pageWidth - 1;
+                painter.drawLine(x, y, x, y + rowHeight);
+            }
+            painter.drawLine(0, y, pageWidth, y);
+            painter.drawLine(0, y + rowHeight, pageWidth, y + rowHeight);
+
+            painter.setFont(cellFont);
+            painter.setPen(kTextPrimary);
+            if (i % 2 == 0) {
+                painter.drawText(QRect(colX[0], y, colW[0], rowHeight), Qt::AlignCenter,
+                                  row.date.toString("dd.MM.yyyy"));
+            }
+            painter.drawText(QRect(colX[1], y, colW[1], rowHeight), Qt::AlignCenter, row.time);
+            painter.setPen(row.temp.isEmpty() ? kTextSecondary : kTextPrimary);
+            painter.drawText(QRect(colX[2], y, colW[2], rowHeight), Qt::AlignCenter, row.temp);
+            painter.drawText(QRect(colX[3], y, colW[3], rowHeight), Qt::AlignCenter, row.humid);
+            // colX[4] (Примечание) intentionally left blank.
+
+            y += rowHeight;
+        }
+    }
+
+    painter.end();
 }
