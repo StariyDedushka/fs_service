@@ -10,6 +10,13 @@ needs next to the exe, then compiles `fs_service.iss` with Inno Setup into a sin
 **Release rule:** no installer for an untested build. `ctest` runs between build and
 packaging and a single failure aborts the script before staging starts.
 
+**Exact-version packaging:** the script resolves `fs_service-<VERSION>.exe`
+specifically and aborts if its `ProductVersion` differs from `VERSION`. Do not relax
+this back to a `fs_service*.exe` wildcard: the 1.3.1 setup packaged a leftover
+`fs_service-1.3.0.exe` from the same build tree, so installing 1.3.1 still launched
+1.3.0. The installer also deletes old `fs_service-*.exe` files from the install
+directory and re-points an existing autostart entry at the new exe.
+
 **Parallelism note:** `/MP` parallelizes the translation units inside one target;
 `/m` parallelizes targets, hence the links of fs_service, the daemon and the tests run
 concurrently. A *single* MSVC `link.exe` invocation has no supported multithreading

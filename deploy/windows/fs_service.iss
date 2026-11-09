@@ -61,6 +61,14 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+[InstallDelete]
+; Versioned exe names change every release (fs_service-<version>.exe). Remove the
+; previous ones before copying the new payload: otherwise stale copies accumulate
+; and an old shortcut/autostart entry keeps launching an old build even after a
+; successful install (the 1.3.1 setup packaged fs_service-1.3.0.exe this way).
+; The pattern deliberately does NOT match appfs_service_daemon.exe.
+Type: files; Name: "{app}\fs_service-*.exe"
+
 [Files]
 ; Everything windeployqt staged (the exe, Qt DLLs, plugins, qml modules,
 ; QtWebEngineProcess.exe + its resources/translations, the MSVC runtime via
@@ -113,6 +121,28 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   TerminateRunningProcesses;
   Result := '';
+end;
+
+// Keep an existing autostart entry pointing at the freshly installed exe. The app
+// normally rewrites this itself on start, but it must already be correct at the
+// next login even if the user launches the app only after a reboot. Only an
+// existing value is updated -- if autostart is disabled (no value), it stays off.
+procedure UpdateAutostartPath;
+var
+  Existing: String;
+begin
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run',
+                         'FSServiceDaemon', Existing) then
+    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run',
+                        'FSServiceDaemon',
+                        '"' + ExpandConstant('{app}\appfs_service_daemon.exe') +
+                        '" --execpath "' + ExpandConstant('{app}\{#MyAppExeName}') + '"');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    UpdateAutostartPath;
 end;
 
 function InitializeUninstall(): Boolean;

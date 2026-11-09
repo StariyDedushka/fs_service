@@ -124,14 +124,25 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "ctest failed (exit $LASTEXITCODE) - not packaging an untested build." }
 
     # The exe is versioned (fs_service-<version>.exe, via CMakeLists.txt's
-    # OUTPUT_NAME) so its filename carries the version end to end - wildcard match
-    # instead of the old fixed "fs_service.exe" name, and exclude the daemon exe
-    # explicitly since "fs_service*.exe" would otherwise also match
-    # "fs_service_daemon.exe"/"appfs_service_daemon.exe".
-    $ExeItem = Get-ChildItem -Path $BuildDir -Recurse -Filter "fs_service*.exe" -ErrorAction SilentlyContinue |
+    # OUTPUT_NAME). Resolve EXACTLY the version being packaged: a wildcard
+    # "fs_service*.exe" + First picked the previous release's exe left in the build
+    # tree (1.3.1 setup shipped fs_service-1.3.0.exe because both files existed), and
+    # the installer then created shortcuts/launch entries for the wrong version.
+    $ExeItem = Get-ChildItem -Path $BuildDir -Recurse -Filter "fs_service-$AppVersion.exe" -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notlike "*daemon*" } | Select-Object -First 1
-    if (-not $ExeItem) { throw "fs_service*.exe not found anywhere under $BuildDir after a build that reported success - this shouldn't happen; check the build output above." }
-    Write-Host "Built: $($ExeItem.FullName)"
+    if (-not $ExeItem) {
+        $found = (Get-ChildItem -Path $BuildDir -Recurse -Filter "fs_service-*.exe" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike "*daemon*" } | Select-Object -ExpandProperty Name) -join ", "
+        throw "fs_service-$AppVersion.exe not found under $BuildDir after a successful build (found: $found)."
+    }
+    $exeVersion = $ExeItem.VersionInfo.ProductVersion
+    if ($exeVersion -ne $AppVersion) {
+        throw "Built exe '$($ExeItem.Name)' reports ProductVersion '$exeVersion', expected '$AppVersion' - refusing to package a mismatched binary."
+    }
+    if ($ExeItem.Name -ne "fs_service-$AppVersion.exe") {
+        throw "Resolved exe '$($ExeItem.Name)' does not match fs_service-$AppVersion.exe - refusing to package it."
+    }
+    Write-Host "Built: $($ExeItem.FullName) (ProductVersion $exeVersion)"
 
     # fs_service_daemon is built from daemon/ in this repo by the root CMakeLists.txt
     # (add_subdirectory(daemon ...)), so the same build above always produces
@@ -160,6 +171,10 @@ try {
     # copied above preserving $ExeItem.Name, so a literal "fs_service.exe" here would
     # silently point windeployqt at a file that no longer exists under that name.
     $stagedExe = Join-Path $StageDir $ExeItem.Name
+    $stagedVersion = (Get-Item $stagedExe).VersionInfo.ProductVersion
+    if ($stagedVersion -ne $AppVersion) {
+        throw "Staged exe '$stagedExe' reports ProductVersion '$stagedVersion', expected '$AppVersion'."
+    }
     & $WinDeployQt --release --compiler-runtime --qmldir "src\ui\qml" $stagedExe
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed (exit $LASTEXITCODE)" }
 
