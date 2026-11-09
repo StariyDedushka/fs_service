@@ -204,6 +204,15 @@ void ApplicationContext::initExportManager()
         m_exporterProxy->connectTo(m_exportManager->activePdf());
     });
 
+    // Report output folder: chosen by the user (first-run prompt in Main.qml,
+    // changeable from the report settings), persisted in config.ini -- see complaint
+    // R0 about reports silently landing next to the installed program on C:.
+    m_exportManager->setReportDirectory(m_settings->reportDirectory());
+    connect(m_settings, &ISettings::settingChanged, this, [this](const QString &key, const QVariant &) {
+        if (key == QLatin1String("report/directory"))
+            m_exportManager->setReportDirectory(m_settings->reportDirectory());
+    });
+
 }
 
 void ApplicationContext::initConnections()

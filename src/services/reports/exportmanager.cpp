@@ -104,10 +104,22 @@ QString ExportManager::buildDescriptiveOutputPath(const QString &modelId, const 
     if (start.isEmpty()) start = QDate::currentDate().toString("dd.MM.yyyy");
     if (end.isEmpty()) end = QDate::currentDate().toString("dd.MM.yyyy");
 
-    const QString folder = QDir::currentPath() + "/reports";
+    const QString folder = m_reportDirectory.isEmpty() ? QDir::currentPath() + "/reports"
+                                                       : m_reportDirectory;
     QDir().mkpath(folder);
 
-    return folder + "/" + modelName + "_" + sn + "_" + start + "_" + end + "." + extension;
+    // 212 has two independent sensors, and its internal/external reports are genuinely
+    // separate files whose names were otherwise identical -- generating one and then
+    // the other silently overwrote the first (customer complaint R14). The suffix
+    // matches the reference tool's own journal naming (_in/_out). 102 has no external
+    // sensor, so its file names stay exactly as before.
+    QString sensorSuffix;
+    if (modelId == QStringLiteral("212") && m_dataProvider)
+        sensorSuffix = m_dataProvider->getIsExternalSensor() ? QStringLiteral("_out")
+                                                            : QStringLiteral("_in");
+
+    return folder + "/" + modelName + "_" + sn + "_" + start + "_" + end + sensorSuffix
+           + "." + extension;
 }
 
 void ExportManager::generateTable()
@@ -146,24 +158,38 @@ void ExportManager::generatePdf()
         const bool external = m_dataProvider && m_dataProvider->getIsExternalSensor();
         const Sensors::ReadingType tempType = external ? Sensors::TemperatureOut : Sensors::TemperatureIn;
 
-        const double tempLower = m_dataProvider ? m_dataProvider->getControlRangeLower(tempType) : 0.0;
-        const double tempUpper = m_dataProvider ? m_dataProvider->getControlRangeUpper(tempType) : 0.0;
+        // Disabled control channels are encoded as 0,0 (102) or -110,-110 (212); the
+        // chart renderer only knows "no range" as 0,0, so normalise both to that --
+        // otherwise a disabled external sensor would draw a bogus -110 line.
+        auto chartRange = [](double lower, double upper) {
+            return lower == upper ? std::pair<double, double>{0.0, 0.0}
+                                  : std::pair<double, double>{lower, upper};
+        };
 
-        if (m_activePdfId == QStringLiteral("si3k")) {
-            // si3k's own working-range constant, already shown as "Диапазон рабочих
-            // температур: -30..60 °C" elsewhere in its report (pdfexportersi3k.cpp) --
-            // reused here for the chart's fixed axis scale, matching how 102/212 use
-            // their own fixed -40..70 scale.
-            QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -30, 60, tempLower, tempUpper);
-            m_activePdf->setChartImages(tempImage, QImage());
-        } else {
-            const Sensors::ReadingType humidType = external ? Sensors::HumidityOut : Sensors::HumidityIn;
-            const double humidLower = m_dataProvider ? m_dataProvider->getControlRangeLower(humidType) : 0.0;
-            const double humidUpper = m_dataProvider ? m_dataProvider->getControlRangeUpper(humidType) : 0.0;
+        {
+            const auto range = chartRange(
+                m_dataProvider ? m_dataProvider->getControlRangeLower(tempType) : 0.0,
+                m_dataProvider ? m_dataProvider->getControlRangeUpper(tempType) : 0.0);
+            const double tempLower = range.first;
+            const double tempUpper = range.second;
 
-            QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -40, 70, tempLower, tempUpper);
-            QImage humidityImage = captureChartImage(QStringLiteral("humidity"), labels, humidityValues, 0, 100, humidLower, humidUpper);
-            m_activePdf->setChartImages(tempImage, humidityImage);
+            if (m_activePdfId == QStringLiteral("si3k")) {
+                // si3k's own working-range constant, already shown as "Диапазон рабочих
+                // температур: -30..60 °C" elsewhere in its report (pdfexportersi3k.cpp) --
+                // reused here for the chart's fixed axis scale, matching how 102/212 use
+                // their own fixed -40..70 scale.
+                QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -30, 60, tempLower, tempUpper);
+                m_activePdf->setChartImages(tempImage, QImage());
+            } else {
+                const Sensors::ReadingType humidType = external ? Sensors::HumidityOut : Sensors::HumidityIn;
+                const auto humidRange = chartRange(
+                    m_dataProvider ? m_dataProvider->getControlRangeLower(humidType) : 0.0,
+                    m_dataProvider ? m_dataProvider->getControlRangeUpper(humidType) : 0.0);
+
+                QImage tempImage = captureChartImage(QStringLiteral("temperature"), labels, tempValues, -40, 70, tempLower, tempUpper);
+                QImage humidityImage = captureChartImage(QStringLiteral("humidity"), labels, humidityValues, 0, 100, humidRange.first, humidRange.second);
+                m_activePdf->setChartImages(tempImage, humidityImage);
+            }
         }
     }
 

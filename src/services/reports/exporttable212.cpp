@@ -61,6 +61,7 @@ void ExportTable212::generateTable()
     }
 
     Logger::logInfo("ExportTable212: Finished generating report: " + m_defaultPath);
+    openOutputFile(m_defaultPath);
     emit generated();
 }
 
@@ -126,21 +127,22 @@ void ExportTable212::generateHeader()
     m_xlsx->write(m_row, 1, "Диапазоны контроля", m_fmtLabel);
     const Sensors::ReadingType tempType = external ? Sensors::TemperatureOut : Sensors::TemperatureIn;
     const Sensors::ReadingType humidType = external ? Sensors::HumidityOut : Sensors::HumidityIn;
-    const QString normTemp = "с " +
-                             QString::number(m_dataProvider->getControlRangeLower(tempType), 'f', 1) +
-                             " до " +
-                             QString::number(m_dataProvider->getControlRangeUpper(tempType), 'f', 1) +
-                             " °C";
+    // Equal bounds mean "контроль выключен": the device itself stores -110 for that
+    // (reference tool FSTool) and shows dashes -- printing "-110.0 до -110.0" was
+    // customer complaint R13. 0,0 is the same "off" state for other paths.
+    auto normRange = [this](Sensors::ReadingType type, const QString &unit) {
+        const double lower = m_dataProvider->getControlRangeLower(type);
+        const double upper = m_dataProvider->getControlRangeUpper(type);
+        if (lower == upper)
+            return QStringLiteral("-");
+        return QStringLiteral("с %1 до %2 %3")
+            .arg(QString::number(lower, 'f', 0), QString::number(upper, 'f', 0), unit);
+    };
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 2), m_fmtCell);
-    m_xlsx->write(m_row, 2, normTemp, m_fmtCell);
+    m_xlsx->write(m_row, 2, normRange(tempType, QStringLiteral("°C")), m_fmtCell);
 
-    const QString normHum = "с " +
-                            QString::number(m_dataProvider->getControlRangeLower(humidType), 'f', 1) +
-                            " до " +
-                            QString::number(m_dataProvider->getControlRangeUpper(humidType), 'f', 1) +
-                            " %";
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 3, m_row, 3), m_fmtCell);
-    m_xlsx->write(m_row, 3, normHum, m_fmtCell);
+    m_xlsx->write(m_row, 3, normRange(humidType, QStringLiteral("%")), m_fmtCell);
 
     m_xlsx->mergeCells(QXlsx::CellRange(m_row, 4, m_row, 5), m_fmtCell);
     m_xlsx->write(m_row, 4, "", m_fmtCell);

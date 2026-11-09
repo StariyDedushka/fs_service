@@ -7,35 +7,70 @@ import fs_service.Sensors
 Item {
     id: root
 
-    // Seeds the sliders/combo from the device's actual current control ranges once
-    // they've been read -- previously the only way to populate them at all was
-    // clicking the (212-only) internal/external tab buttons, so 102 (which has no
-    // such tab) never got them seeded from the device and always showed whatever the
-    // sliders' own default values happened to be, regardless of the real setting.
+    // --- Control-range state -----------------------------------------------------
+    // True while UI values are being seeded from the device. Seeding must never write
+    // back: that was the actual cause of the customer's "device has 5..55 / 15..60 but
+    // the report prints 2..30 / 20..65" complaint (R11) -- the old seeding snapped the
+    // device's values onto the hardcoded checkpoint scale and wrote the snapped values
+    // into the shared DeviceStatus model.
+    property bool seedingRanges: false
+    // 212 has two independent sensors (tab bar below); 102/si3k have one.
+    readonly property bool is212: DeviceStatus.modelDevice === "212"
+    readonly property bool externalSelected: externalSensorOn.btnChecked === true
+    // 212 stores numeric ranges -> any integer within the sensor's working range.
+    // (102 physical limitation: the device stores only flags over fixed boundaries,
+    // so its sliders stay checkpoint-based.)
+    readonly property real tempFrom: externalSelected ? -30 : -40
+    readonly property real tempTo: externalSelected ? 50 : 70
+    // "Not controlled" encoding: 212's own -110 sentinel (reference tool FSTool),
+    // 102's all-zero control-flags byte.
+    readonly property int notControlledValue: is212 ? -110 : 0
+
+    function tempType() { return externalSelected ? Sensors.TemperatureOut : Sensors.TemperatureIn }
+    function humidType() { return externalSelected ? Sensors.HumidityOut : Sensors.HumidityIn }
+    function rangeDisabled(lower, upper) { return lower === upper }
+
+    function seedControlRanges() {
+        seedingRanges = true
+        if (is212) {
+            const tLo = DeviceStatus.getControlRangeLower(tempType())
+            const tHi = DeviceStatus.getControlRangeUpper(tempType())
+            const hLo = DeviceStatus.getControlRangeLower(humidType())
+            const hHi = DeviceStatus.getControlRangeUpper(humidType())
+            controlTempEnabled.checked = !rangeDisabled(tLo, tHi)
+            controlHumidityEnabled.checked = !rangeDisabled(hLo, hHi)
+            rangeTemp.first.value = controlTempEnabled.checked ? tLo : tempFrom
+            rangeTemp.second.value = controlTempEnabled.checked ? tHi : tempTo
+            rangeHumidity.first.value = controlHumidityEnabled.checked ? hLo : 0
+            rangeHumidity.second.value = controlHumidityEnabled.checked ? hHi : 100
+        } else {
+            const tLo = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
+            const tHi = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
+            const hLo = DeviceStatus.getControlRangeLower(Sensors.HumidityIn)
+            const hHi = DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
+            controlTempEnabled.checked = !rangeDisabled(tLo, tHi)
+            controlHumidityEnabled.checked = !rangeDisabled(hLo, hHi)
+            sliderTemperature.setBothHandles(tLo, tHi)
+            sliderHumidity.setBothHandles(hLo, hHi)
+        }
+        seedingRanges = false
+    }
+
+    function updateTempRange() {
+        if (seedingRanges || !is212 || !DeviceStatus.connected)
+            return
+        DeviceStatus.setControlRange(tempType(), Math.round(rangeTemp.first.value), Math.round(rangeTemp.second.value))
+    }
+
+    function updateHumidRange() {
+        if (seedingRanges || !is212 || !DeviceStatus.connected)
+            return
+        DeviceStatus.setControlRange(humidType(), Math.round(rangeHumidity.first.value), Math.round(rangeHumidity.second.value))
+    }
+
     Connections {
         target: DeviceStatus
-        function onAllControlRangesRead() {
-            // si3k used to be excluded here -- back when its slider was combo-only
-            // (4 fixed zones), this seeding wasn't wired in for it and its control-
-            // range UI just started at whatever the component's own defaults were,
-            // never reflecting the device's actual saved range. Now that si3k's
-            // slider is unified with 102/212 (independent handles, same
-            // setBothHandles() call), there's no reason left to skip it -- and
-            // skipping it was the actual bug, not a deliberate model difference.
-            sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
-            sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
-            sliderTemperature.setBothHandles(
-                DeviceStatus.getControlRangeLower(Sensors.TemperatureIn),
-                DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
-            )
-
-            sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityIn)
-            sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
-            sliderHumidity.setBothHandles(
-                DeviceStatus.getControlRangeLower(Sensors.HumidityIn),
-                DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
-            )
-        }
+        function onAllControlRangesRead() { root.seedControlRanges() }
     }
 
     Row {
@@ -130,27 +165,30 @@ Item {
                     contentsText: DeviceStatus.measureInterval.toString()
                 }
 
-                // The device protocol has no "set inspection date to X" command — only
-                // "record an inspection now" — so this is a read-only display of the
-                // most recent recorded inspection plus a button that triggers the real
-                // write. Replaces a previous DateInput field whose write path called a
-                // storage method that was an empty stub and never did anything.
+                // Factory verification (поверка) date -- read-only, straight from the
+                // device. There is deliberately no "Отметить поверку" button any more:
+                // the date is factory calibration data, and the old button (plus the
+                // implicit write on every "Записать настройки") let a user create
+                // unlimited поверки -- the customer's explicit complaint. "Следующая
+                // поверка" is the date + 2 years, same as the reference tool.
                 DisplayField {
-                    id: inspectionDateDisplay
+                    id: verificationDateDisplay
                     labelText: qsTr("Дата поверки")
                     labelWidth: 160
                     height: 40
                     width: 250
-                    contentsText: LogRepository.lastInspectionDate || qsTr("нет данных")
+                    contentsText: DeviceStatus.verificationDateString !== ""
+                                  ? DeviceStatus.verificationDateString
+                                  : qsTr("нет данных")
                 }
-                BouncyButton {
-                    id: markInspectionBtn
-                    height: 36
+                DisplayField {
+                    id: nextVerificationDisplay
+                    labelText: qsTr("Следующая поверка")
+                    labelWidth: 160
+                    height: 40
                     width: 250
-                    text: qsTr("Отметить поверку")
-                    onClicked: {
-                        DeviceStatus.writeInspectionDate()
-                    }
+                    visible: DeviceStatus.nextVerificationDate !== ""
+                    contentsText: DeviceStatus.nextVerificationDate
                 }
             }
         }
@@ -230,42 +268,14 @@ Item {
                             id: externalSensorOff
                             btnTextContent: qsTr("Внутренний")
                             height: 40
-                            onClicked: {
-                                sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureIn)
-                                sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
-                                sliderTemperature.setBothHandles(
-                                    DeviceStatus.getControlRangeLower(Sensors.TemperatureIn),
-                                    DeviceStatus.getControlRangeUpper(Sensors.TemperatureIn)
-                                )
-
-                                sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityIn)
-                                sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
-                                sliderHumidity.setBothHandles(
-                                    DeviceStatus.getControlRangeLower(Sensors.HumidityIn),
-                                    DeviceStatus.getControlRangeUpper(Sensors.HumidityIn)
-                                )
-                            }
+                            onClicked: root.seedControlRanges()
                         }
 
                         CustomTabButton {
                             id: externalSensorOn
                             btnTextContent: qsTr("Внешний")
                             height: 40
-                            onClicked: {
-                                sliderTemperature.rangeMin = DeviceStatus.getControlRangeLower(Sensors.TemperatureOut)
-                                sliderTemperature.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.TemperatureOut)
-                                sliderTemperature.setBothHandles(
-                                    DeviceStatus.getControlRangeLower(Sensors.TemperatureOut),
-                                    DeviceStatus.getControlRangeUpper(Sensors.TemperatureOut)
-                                )
-
-                                sliderHumidity.rangeMin = DeviceStatus.getControlRangeLower(Sensors.HumidityOut)
-                                sliderHumidity.rangeMax = DeviceStatus.getControlRangeUpper(Sensors.HumidityOut)
-                                sliderHumidity.setBothHandles(
-                                    DeviceStatus.getControlRangeLower(Sensors.HumidityOut),
-                                    DeviceStatus.getControlRangeUpper(Sensors.HumidityOut)
-                                )
-                            }
+                            onClicked: root.seedControlRanges()
                         }
                     }
 
@@ -302,6 +312,11 @@ Item {
                             property bool syncing: false
                             onSelectedItemChanged: {
                                 if (syncing) return
+                                // Combo initialisation (currentIndex 0 at creation) must
+                                // not write a fake 2-8 range into DeviceStatus before any
+                                // device is connected -- same class of bug as the old
+                                // unguarded slider seeding.
+                                if (!DeviceStatus.connected) return
                                 syncing = true
                                 const pair = rangePairs[tempCombo.currentIndex]
                                 sliderTemperature.setBothHandles(pair[0], pair[1])
@@ -310,36 +325,72 @@ Item {
                             }
                         }
 
-                        SnapSlider {
-                            id: sliderTemperature
+                        // 212: free two-handle numeric range, integer step, bounds per
+                        // sensor (-40..70 internal / -30..50 external temperature,
+                        // 0..100 %Rh). Its protocol stores plain numeric bounds, so
+                        // "any digit from the range" is genuinely supported -- the old
+                        // hardcoded checkpoints were a UI limitation, not hardware.
+                        RangeSlider {
+                            id: rangeTemp
+                            visible: root.is212
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
-                            // Unified across all three models -- si3k's protocol
-                            // writes control range as two independent lower/upper
-                            // values (confirmed via ProtocolSi3k::
-                            // buildControlRangeCommands()), not a zone-index
-                            // encoding, so it can represent any handle combination
-                            // just as freely as 102/212 already do. See
-                            // docs/claude/control-range.md.
-                            threeHandleMode: true
+                            from: root.tempFrom
+                            to: root.tempTo
+                            stepSize: 1
+                            snapMode: Slider.SnapAlways
+                            first.value: root.tempFrom
+                            second.value: root.tempTo
+                            // RangeSlider itself has no moved() signal; each handle
+                            // (RangeSlider.Handle) does.
+                            first.onMoved: root.updateTempRange()
+                            second.onMoved: root.updateTempRange()
+                        }
 
+                        // 102 / si3k: the device itself only supports the fixed
+                        // checkpoint boundaries (102 flags) or is handled the same way
+                        // for consistency, so the checkpoint slider stays.
+                        SnapSlider {
+                            id: sliderTemperature
+                            visible: !root.is212
+                            width: 400
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            threeHandleMode: true
                             checkpoints: [2, 8, 15, 25, 30]
                             onRangeChanged: {
-                                if(externalSensorOn.btnChecked === true) {
-                                    DeviceStatus.setControlRange(Sensors.TemperatureOut, sliderTemperature.from, sliderTemperature.to)
+                                if (root.seedingRanges || !DeviceStatus.connected)
+                                    return
+                                DeviceStatus.setControlRange(Sensors.TemperatureIn,
+                                                             sliderTemperature.from,
+                                                             sliderTemperature.to)
+                                // Reflect the slider's position on the combo too
+                                // (tempCombo is only shown for si3k; harmless no-op
+                                // on a hidden control otherwise).
+                                if (!tempCombo.syncing) {
+                                    tempCombo.syncing = true
+                                    const idx = tempCombo.rangePairs.findIndex(p => p[0] === from && p[1] === to)
+                                    if (idx !== -1) tempCombo.currentIndex = idx
+                                    tempCombo.syncing = false
+                                }
+                            }
+                        }
+
+                        // "Отключить контроль" (complaint R7): 212 writes its own
+                        // -110 sentinel, 102 writes an all-zero flags byte. Hidden for
+                        // si3k, whose disable semantics were never specified.
+                        LabeledCheckbox {
+                            id: controlTempEnabled
+                            visible: DeviceStatus.modelDevice !== "si3k"
+                            labelText: qsTr("Контроль температуры")
+                            onActive: {
+                                if (root.seedingRanges || !DeviceStatus.connected)
+                                    return
+                                if (root.is212) {
+                                    if (checked) root.updateTempRange()
+                                    else DeviceStatus.setControlRange(root.tempType(), root.notControlledValue, root.notControlledValue)
                                 } else {
-                                    DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
-                                    // Reflect the slider's position on the combo too
-                                    // -- tempCombo is only shown for si3k, which is
-                                    // the only case this branch has any visible
-                                    // effect for (harmless no-op on a hidden control
-                                    // otherwise).
-                                    if (!tempCombo.syncing) {
-                                        tempCombo.syncing = true
-                                        const idx = tempCombo.rangePairs.findIndex(p => p[0] === from && p[1] === to)
-                                        if (idx !== -1) tempCombo.currentIndex = idx
-                                        tempCombo.syncing = false
-                                    }
+                                    if (checked) DeviceStatus.setControlRange(Sensors.TemperatureIn, sliderTemperature.from, sliderTemperature.to)
+                                    else DeviceStatus.setControlRange(Sensors.TemperatureIn, 0, 0)
                                 }
                             }
                         }
@@ -348,7 +399,9 @@ Item {
                             id: labelTemperatureSlider
                             font.pixelSize: 18
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: `${sliderTemperature.from} - ${sliderTemperature.to}`
+                            text: root.is212
+                                  ? `${Math.round(rangeTemp.first.value)} - ${Math.round(rangeTemp.second.value)}`
+                                  : `${sliderTemperature.from} - ${sliderTemperature.to}`
                         }
                     }
 
@@ -359,22 +412,52 @@ Item {
                         visible: enabled
                         width: parent.width
 
-                        SnapSlider {
-                            id: sliderHumidity
-                            enabled: DeviceStatus.modelDevice !== "si3k"
-                            // Unified with 212 -- same gating expression as
-                            // sliderTemperature.threeHandleMode above, both sliders
-                            // now share the identical mechanism/model. See
-                            // docs/claude/control-range.md.
-                            threeHandleMode: DeviceStatus.modelDevice !== "si3k"
+                        // 212: free 0..100 %Rh range, step 1 (see the temperature
+                        // slider's comment above).
+                        RangeSlider {
+                            id: rangeHumidity
+                            visible: root.is212
                             width: 400
                             anchors.horizontalCenter: parent.horizontalCenter
+                            from: 0
+                            to: 100
+                            stepSize: 1
+                            snapMode: Slider.SnapAlways
+                            first.value: 0
+                            second.value: 100
+                            first.onMoved: root.updateHumidRange()
+                            second.onMoved: root.updateHumidRange()
+                        }
+
+                        SnapSlider {
+                            id: sliderHumidity
+                            visible: !root.is212
+                            width: 400
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            threeHandleMode: true
                             checkpoints: [20, 30, 50, 65, 80]
                             onRangeChanged: {
-                                if(externalSensorOn.btnChecked === true) {
-                                    DeviceStatus.setControlRange(Sensors.HumidityOut, sliderHumidity.from, sliderHumidity.to)
+                                if (root.seedingRanges || !DeviceStatus.connected)
+                                    return
+                                DeviceStatus.setControlRange(Sensors.HumidityIn,
+                                                             sliderHumidity.from,
+                                                             sliderHumidity.to)
+                            }
+                        }
+
+                        LabeledCheckbox {
+                            id: controlHumidityEnabled
+                            visible: DeviceStatus.modelDevice !== "si3k"
+                            labelText: qsTr("Контроль влажности")
+                            onActive: {
+                                if (root.seedingRanges || !DeviceStatus.connected)
+                                    return
+                                if (root.is212) {
+                                    if (checked) root.updateHumidRange()
+                                    else DeviceStatus.setControlRange(root.humidType(), root.notControlledValue, root.notControlledValue)
                                 } else {
-                                    DeviceStatus.setControlRange(Sensors.HumidityIn, sliderHumidity.from, sliderHumidity.to)
+                                    if (checked) DeviceStatus.setControlRange(Sensors.HumidityIn, sliderHumidity.from, sliderHumidity.to)
+                                    else DeviceStatus.setControlRange(Sensors.HumidityIn, 0, 0)
                                 }
                             }
                         }
@@ -383,7 +466,9 @@ Item {
                             id: labelHumiditySlider
                             font.pixelSize: 18
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: `${sliderHumidity.from} - ${sliderHumidity.to}`
+                            text: root.is212
+                                  ? `${Math.round(rangeHumidity.first.value)} - ${Math.round(rangeHumidity.second.value)}`
+                                  : `${sliderHumidity.from} - ${sliderHumidity.to}`
                         }
                     }
 
@@ -430,7 +515,10 @@ Item {
                                 height: 50
                                 text: qsTr("Установить дату\nи время компьютера")
                                 onClicked: {
-                                    DeviceStatus.setDateTimeNow()
+                                    // Writes the date/time to the device immediately
+                                    // (used to only stage the value, so the button
+                                    // looked dead -- complaint R7).
+                                    DeviceStatus.applyDateTimeNow()
                                     dateTimeInput.setDate(DeviceStatus.dateTime)
                                 }
                             }
@@ -449,8 +537,15 @@ Item {
                                 text: qsTr("Записать настройки")
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 onClicked: {
-                                    DeviceStatus.measureInterval = parseInt(intervalField.contents)
-                                    DeviceStatus.startDelay = parseInt(delayField.contents)
+                                    // Interval/delay only exist for si3k; parsing the
+                                    // hidden/empty fields for 102/212 produced NaN and
+                                    // overwrote the staged values.
+                                    if (DeviceStatus.modelDevice === "si3k") {
+                                        const interval = parseInt(intervalField.contents)
+                                        const delay = parseInt(delayField.contents)
+                                        DeviceStatus.measureInterval = isNaN(interval) ? 1 : interval
+                                        DeviceStatus.startDelay = isNaN(delay) ? 15 : delay
+                                    }
                                     DeviceStatus.applyDeviceSettings()
                                 }
                             }

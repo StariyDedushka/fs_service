@@ -128,6 +128,13 @@ public:
     bool supportsControlRanges() const override;
     bool hasControlRange(Sensors::ReadingType range) override;
     bool supportsSdCard() const override { return true; }
+    // Read-only factory verification (поверка) date -- same EEPROM layout as 102
+    // (reference tool FSTool: flag 0x4D, BCD date at 0x12..0x15). 212 additionally
+    // has a second copy/flag at 0x04/0x08 which the reference tool falls back to;
+    // the plain 102 layout is attempted first here.
+    bool supportsVerificationDate() const override { return true; }
+    uint8_t getVerificationDateFlagEeprom() const override { return 0x4D; }
+    uint8_t getVerificationDateEepromStart() const override { return 0x12; }
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     bool parseBaudRateResponse(const QByteArray& data) override;

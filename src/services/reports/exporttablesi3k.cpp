@@ -70,6 +70,7 @@ void ExportTableSi3k::generateTable()
     }
 
     Logger::logInfo("ExportTableSi3k: Finished generating report: " + m_defaultPath);
+    openOutputFile(m_defaultPath);
     m_row = 1;
     emit generated();
 }

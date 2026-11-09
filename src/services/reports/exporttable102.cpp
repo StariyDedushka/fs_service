@@ -36,11 +36,17 @@ void ExportTable102::generateTable()
         m_xlsx->write(m_row, 2,
                      QString::number(entry.tempCIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+        // 102 logs humidity too (Protocol102::parseTemperatureHumidity decodes
+        // humidityIn/humidityOut; the device has a humidity control range as well) --
+        // the table simply never showed it, which is customer complaint R3.
         m_xlsx->write(m_row, 3,
-                     entry.tooHot || entry.tooCold ? "Да" : "Нет",
+                     QString::number(entry.humidityIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 4,
-                     "Да",
+                     entry.tooHot || entry.tooCold || entry.tooDry || entry.tooHumid ? "Да" : "Нет",
+                     m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+        m_xlsx->write(m_row, 5,
+                     m_controlEnabled ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
     }
@@ -52,6 +58,7 @@ void ExportTable102::generateTable()
     }
 
     Logger::logInfo("ExportTable102: Finished generating report: " + m_defaultPath);
+    openOutputFile(m_defaultPath);
     emit generated();
 }
 
@@ -74,13 +81,13 @@ void ExportTable102::generateHeader()
     if (!m_dataProvider) return;
 
     // Строка 1: Заголовок
-    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 1, m_row, 4), m_fmtTitle);
-    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ ГИГРОМЕТРА", m_fmtTitle);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 1, m_row, 5), m_fmtTitle);
+    m_xlsx->write(m_row, 1, "ТАБЛИЦА ТЕМПЕРАТУРЫ И ВЛАЖНОСТИ ГИГРОМЕТРА", m_fmtTitle);
     ++m_row;
 
     // Строка 2: Серийный номер
     m_xlsx->write(m_row, 1, "Серийный №", m_fmtLabel);
-    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
     m_xlsx->write(m_row, 2, m_dataProvider->getSn(), m_fmtCell);
     ++m_row;
 
@@ -90,26 +97,42 @@ void ExportTable102::generateHeader()
                            m_dataProvider->getLogStartTimeString() +
                            " по " +
                            m_dataProvider->getLogEndTimeString();
-    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
     m_xlsx->write(m_row, 2, period, m_fmtCell);
     ++m_row;
 
-    // Строка 4: Заголовки колонок
+    // Строка 4: Заголовки колонок (T + Rh, matching the reference tool's 102 table)
     m_xlsx->write(m_row, 1, "Дата/время",  m_fmtHeader);
     m_xlsx->write(m_row, 2, "T,°С",        m_fmtHeader);
-    m_xlsx->write(m_row, 3, "Нарушение",   m_fmtHeader);
-    m_xlsx->write(m_row, 4, "Контроль",    m_fmtHeader);
+    m_xlsx->write(m_row, 3, "Rh, %",       m_fmtHeader);
+    m_xlsx->write(m_row, 4, "Нарушение",   m_fmtHeader);
+    m_xlsx->write(m_row, 5, "Контроль",    m_fmtHeader);
     ++m_row;
 
     // Строка 5: Норма
     m_xlsx->write(m_row, 1, "Диапазоны контроля", m_fmtLabel);
-    const QString norm = "с " +
-                         QString::number(m_dataProvider->getControlRangeLower(Sensors::TemperatureIn), 'f', 1) +
-                         " до " +
-                         QString::number(m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn), 'f', 1);
-    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 4), m_fmtCell);
+    const auto rangeText = [this](Sensors::ReadingType type, const QString &unit) {
+        const double lower = m_dataProvider->getControlRangeLower(type);
+        const double upper = m_dataProvider->getControlRangeUpper(type);
+        // 0.0..0.0 (and 212's -110 sentinel) both mean "контроль выключен" -- print a
+        // dash instead of a meaningless "0.0 до 0.0", matching the device's own "--".
+        if (lower == upper)
+            return QStringLiteral("-");
+        return QStringLiteral("%1 %2 %3 %4")
+            .arg(QString::number(lower, 'f', 0), QStringLiteral("до"),
+                 QString::number(upper, 'f', 0), unit);
+    };
+    const QString norm = rangeText(Sensors::TemperatureIn, QStringLiteral("°C"))
+                       + QStringLiteral("; ")
+                       + rangeText(Sensors::HumidityIn, QStringLiteral("%"));
+    m_xlsx->mergeCells(QXlsx::CellRange(m_row, 2, m_row, 5), m_fmtCell);
     m_xlsx->write(m_row, 2, norm, m_fmtCell);
     ++m_row;
+
+    m_controlEnabled = m_dataProvider->getControlRangeLower(Sensors::TemperatureIn)
+                            != m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn)
+                    || m_dataProvider->getControlRangeLower(Sensors::HumidityIn)
+                            != m_dataProvider->getControlRangeUpper(Sensors::HumidityIn);
 }
 
 void ExportTable102::initTable()
@@ -157,6 +180,7 @@ void ExportTable102::initTable()
     // Ширина колонок
     m_xlsx->setColumnWidth(1, 22); // Дата/время
     m_xlsx->setColumnWidth(2, 14); // T,°C
-    m_xlsx->setColumnWidth(3, 16); // Нарушение
-    m_xlsx->setColumnWidth(4, 14); // Контроль
+    m_xlsx->setColumnWidth(3, 14); // Rh, %
+    m_xlsx->setColumnWidth(4, 16); // Нарушение
+    m_xlsx->setColumnWidth(5, 14); // Контроль
 }

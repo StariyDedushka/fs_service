@@ -15,6 +15,10 @@ class Settings : public ISettings
     Q_PROPERTY(QString companyName READ companyName WRITE setCompanyName NOTIFY companyNameChanged)
     Q_PROPERTY(QString responsiblePerson READ responsiblePerson WRITE setResponsiblePerson NOTIFY responsiblePersonChanged)
     Q_PROPERTY(QString location READ location WRITE setLocation NOTIFY locationChanged)
+    // Chosen folder for generated reports (complaint R0: they used to land in a
+    // "reports" folder next to the installed program on C:). Empty = not chosen yet,
+    // the UI asks once on startup and ExportManager falls back to the old location.
+    Q_PROPERTY(QString reportDirectory READ reportDirectory WRITE setReportDirectory NOTIFY reportDirectoryChanged)
 
 public:
     explicit Settings(QObject *parent = nullptr);
@@ -45,6 +49,9 @@ public:
     QString location() const;
     void setLocation(const QString &location);
 
+    QString reportDirectory() const;
+    void setReportDirectory(const QString &directory);
+
 signals:
     void daemonGenReportChanged(bool enabled);
     void daemonGenTableChanged(bool enabled);
@@ -52,6 +59,7 @@ signals:
     void companyNameChanged(const QString &name);
     void responsiblePersonChanged(const QString &person);
     void locationChanged(const QString &location);
+    void reportDirectoryChanged(const QString &directory);
 
 private:
     QSettings m_settings;

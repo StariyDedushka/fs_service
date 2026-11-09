@@ -51,6 +51,10 @@ public:
     QString activePdfType() const;
 
 
+    // Folder generated reports are written to (chosen by the user, persisted in
+    // Settings). Empty = not chosen yet -> the historical "<cwd>/reports" fallback.
+    void setReportDirectory(const QString &directory) { m_reportDirectory = directory; }
+
     // Настройки
     Q_INVOKABLE void setTableSettings(uint timeStep, bool headersOnEachPage);
     Q_INVOKABLE void setPdfSettings(bool includeInspections, bool includeTable, bool headersOnEachPage);
@@ -102,6 +106,7 @@ private:
     QString m_activePdfId;
     AbstractExportTable *m_activeTable = nullptr;
     AbstractPdfExporter *m_activePdf = nullptr;
+    QString m_reportDirectory;
 };
 
 #endif

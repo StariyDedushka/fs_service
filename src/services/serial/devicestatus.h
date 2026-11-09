@@ -55,6 +55,13 @@ class DeviceStatus : public QObject
     Q_PROPERTY(uint timezoneShift READ timezoneShift NOTIFY timezoneShiftChanged)
     Q_PROPERTY(int measureInterval READ measureInterval WRITE setMeasureInterval NOTIFY measureIntervalChanged)
     Q_PROPERTY(int startDelay READ startDelay WRITE setStartDelay NOTIFY startDelayChanged)
+    // Read-only factory verification (поверка) date, read from the device -- the user
+    // never edits or writes it (customer decision: it is factory calibration data).
+    // nextVerificationDate is that date + 2 years, exactly what the reference tool
+    // prints as "Следующая поверка" and what reports now show.
+    Q_PROPERTY(QDate verificationDate READ verificationDate NOTIFY verificationDateChanged)
+    Q_PROPERTY(QString verificationDateString READ verificationDateString NOTIFY verificationDateChanged)
+    Q_PROPERTY(QString nextVerificationDate READ nextVerificationDate NOTIFY verificationDateChanged)
 
     QML_ELEMENT
     QML_SINGLETON
@@ -79,12 +86,27 @@ public:
     uint timezoneShift() const { return m_timezoneShift; }
     int measureInterval() const { return m_measureInterval; }
     int startDelay() const { return m_startDelay; }
+    QDate verificationDate() const { return m_verificationDate; }
+    QString verificationDateString() const
+    {
+        return m_verificationDate.isValid() ? m_verificationDate.toString("dd.MM.yyyy") : QString();
+    }
+    QString nextVerificationDate() const
+    {
+        return m_verificationDate.isValid()
+                   ? m_verificationDate.addYears(2).toString("dd.MM.yyyy")
+                   : QString();
+    }
     void setDateTime(const QDateTime &dt);
     void setMeasureInterval(int minutes);
     void setStartDelay(int minutes);
     // Parses "DD/MM/YYYY HH:MM" (DateTimeInput's format) into the staged dateTime edit.
     Q_INVOKABLE void setDateTimeFromString(const QString &dateTime);
     Q_INVOKABLE void setDateTimeNow();
+    // Stages "now" AND writes just the date/time to the device (no ranges/interval,
+    // no settings verification) -- the "Установить дату и время компьютера" button
+    // used to only stage the value and look like it did nothing (complaint R7).
+    Q_INVOKABLE void applyDateTimeNow();
     // SD-only sessions never fire onDeviceFound() (SDManager is deliberately independent
     // of any live connection), so the PDF report would otherwise show a blank device
     // model. Called by ApplicationContext with the model type the user already picked in
@@ -139,6 +161,7 @@ signals:
     void timezoneShiftChanged();
     void measureIntervalChanged();
     void startDelayChanged();
+    void verificationDateChanged();
     void controlRangesChanged(Sensors::ReadingType type, int min, int max);
     void measurementChanged();
     // Bare progress pings — no payload beyond "this just happened" — for UI progress
@@ -168,6 +191,7 @@ private:
     uint m_timezoneShift = 0;
     int m_measureInterval = 1;
     int m_startDelay = 15;
+    QDate m_verificationDate;
     QMap<Sensors::ReadingType, std::pair<int, int>> m_currentRanges;
     uint8_t m_controlFlags = 0;
     float m_inTemp = 0;

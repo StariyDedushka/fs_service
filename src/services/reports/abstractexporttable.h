@@ -3,6 +3,8 @@
 #define ABSTRACTEXPORTTABLE_H
 
 #include <QObject>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QtQml/QtQml>
 #include "logging.h"
 #include "xlsxdocument.h"
@@ -39,6 +41,15 @@ signals:
 
 protected:
     IExportDataProvider *m_dataProvider = nullptr;
+
+    // Opens a just-written report with the system default application. The customer
+    // explicitly asked for all generated reports to open automatically, not only the
+    // chart PDF (complaint R1) -- same mechanism the PDF exporters already use.
+    void openOutputFile(const QString &path) const
+    {
+        if (!path.isEmpty())
+            QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    }
 };
 
 #endif

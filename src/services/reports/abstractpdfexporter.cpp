@@ -12,6 +12,7 @@
 #include <QDate>
 #include <QTime>
 #include <QDateTime>
+#include <QMap>
 #include <algorithm>
 
 namespace {
@@ -251,22 +252,16 @@ void AbstractPdfExporter::drawStandardReport(const QString &filePath)
 }
 
 namespace {
-// Journal sampling rule: two fixed manual-check times per calendar day (08:00 and
-// 20:00), matching the reference report this was built from (see Требование #17,
-// docs/customer-corrections-analysis.md) -- a printed twice-daily reading form, the
-// same paradigm as e.g. cold-chain/pharma storage logs. For each day the log
-// spans, the nearest actual log entry to each target time is shown; a slot with
-// nothing within kJournalToleranceSecs of its target is left blank rather than
-// showing a misleadingly-distant reading. The tolerance is half the 12-hour
-// spacing between the two daily targets, so each log entry can only ever "claim"
-// whichever of the two slots it's actually closer to.
+// Journal sampling rule -- matches the customer's reference tool exactly
+// (FSTool's Journal::calculateRangeOfEachDay()): each calendar day is split at 12:00
+// into two halves, and a half's cell holds the arithmetic MEAN of every log point in
+// that half. Entries before noon -> the 08:00 row, entries from noon on -> the 20:00
+// row; a half with no entries is left blank ("-"), same as the reference.
 //
-// NOT independently verified against the customer's own reference tool's exact
-// output byte-for-byte -- the boundary rows right at the start/end of a log period
-// are the ones most likely to disagree if its actual rule differs from this one.
-// See the reply this was built from for the specific discrepancy found while
-// reverse-engineering the sample PDFs.
-constexpr qint64 kJournalToleranceSecs = 6 * 3600;
+// This replaces the earlier "nearest point to 08:00/20:00, tolerance ±6 h" guess,
+// which put a session that only ran 12:30-14:05 into the 08:00 row (the customer's
+// complaint R4/R12) -- with the real rule that session belongs to the 20:00 row.
+constexpr int kJournalNoonHour = 12;
 }
 
 // Deliberately doesn't emit generated()/generationError() or call openPDF(): this
@@ -325,39 +320,45 @@ void AbstractPdfExporter::drawJournalReport(const QString &filePath)
         y += 60;
     }
 
-    // --- Compute the twice-daily rows ---
+    // --- Compute the twice-daily rows: mean per 12-hour half, see the rule above ---
     const bool external = m_dataProvider->getIsExternalSensor();
-    const QDateTime firstTs = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(data.first().timestamp));
-    const QDateTime lastTs = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(data.last().timestamp));
+
+    struct HalfAccumulator {
+        double tempSum = 0.0;
+        double humidSum = 0.0;
+        int count = 0;
+    };
+    struct DayAccumulator {
+        HalfAccumulator firstHalf;   // before noon  -> 08:00 row
+        HalfAccumulator secondHalf;  // noon and on  -> 20:00 row
+    };
+
+    QMap<QDate, DayAccumulator> perDay;
+    for (const auto &point : data) {
+        const QDateTime ts = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(point.timestamp));
+        DayAccumulator &day = perDay[ts.date()];
+        HalfAccumulator &half = ts.time().hour() < kJournalNoonHour ? day.firstHalf : day.secondHalf;
+        half.tempSum += external ? point.tempCOut : point.tempCIn;
+        half.humidSum += external ? point.humidityOut : point.humidityIn;
+        ++half.count;
+    }
 
     struct Row { QDate date; QString time; QString temp; QString humid; };
     QVector<Row> rows;
-    const QList<QTime> targets = {QTime(8, 0), QTime(20, 0)};
-    for (QDate d = firstTs.date(); d <= lastTs.date(); d = d.addDays(1)) {
-        for (const QTime &targetTime : targets) {
-            const qint64 targetSecs = QDateTime(d, targetTime).toSecsSinceEpoch();
 
-            qint64 bestDiff = -1;
-            const Data::LogPoint *best = nullptr;
-            for (const auto &point : data) {
-                const qint64 diff = qAbs(static_cast<qint64>(point.timestamp) - targetSecs);
-                if (bestDiff < 0 || diff < bestDiff) {
-                    bestDiff = diff;
-                    best = &point;
-                }
-            }
+    auto average = [](double sum, int count) {
+        return count > 0 ? QString::number(sum / count, 'f', 1).replace('.', ',') : QString();
+    };
 
-            Row row;
-            row.date = d;
-            row.time = targetTime.toString("hh:mm");
-            if (best && bestDiff <= kJournalToleranceSecs) {
-                const double temp = external ? best->tempCOut : best->tempCIn;
-                const double humid = external ? best->humidityOut : best->humidityIn;
-                row.temp = QString::number(temp, 'f', 1).replace('.', ',');
-                row.humid = QString::number(humid, 'f', 1).replace('.', ',');
-            }
-            rows.append(row);
-        }
+    // Only days that actually have log entries get rows (the reference tool iterates
+    // its entries, it does not pad empty calendar days between them).
+    for (auto it = perDay.constBegin(); it != perDay.constEnd(); ++it) {
+        rows.append({it.key(), QStringLiteral("08:00"),
+                     average(it->firstHalf.tempSum, it->firstHalf.count),
+                     average(it->firstHalf.humidSum, it->firstHalf.count)});
+        rows.append({it.key(), QStringLiteral("20:00"),
+                     average(it->secondHalf.tempSum, it->secondHalf.count),
+                     average(it->secondHalf.humidSum, it->secondHalf.count)});
     }
 
     // --- Table: Дата | Время | T,°C | Rh,% | Примечание -- Примечание deliberately
@@ -439,4 +440,12 @@ void AbstractPdfExporter::drawJournalReport(const QString &filePath)
     }
 
     painter.end();
+
+    // The customer explicitly wants all generated report files opened (they had to
+    // hunt for the journal in the reports folder before -- complaint R1). The chart
+    // PDF is opened by drawStandardReport(); the journal opens itself here. Still
+    // no generated()/generationError() emission: PdfExporter102/212 calls this
+    // straight after drawStandardReport(), which already surfaces exactly one success
+    // popup/sound per click -- only the viewer windows are added here.
+    openPDF(filePath);
 }

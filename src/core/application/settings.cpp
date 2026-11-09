@@ -111,3 +111,16 @@ void Settings::setLocation(const QString &location)
         emit locationChanged(location);
     }
 }
+
+QString Settings::reportDirectory() const
+{
+    return value("report/directory", "").toString();
+}
+
+void Settings::setReportDirectory(const QString &directory)
+{
+    if (reportDirectory() != directory) {
+        setValue("report/directory", directory);
+        emit reportDirectoryChanged(directory);
+    }
+}

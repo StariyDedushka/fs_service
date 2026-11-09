@@ -306,11 +306,11 @@ void SerialManager::writeControlRange(const QMap<Sensors::ReadingType, std::pair
 
     for (const auto &type : types) {
         if (m_protocol->hasControlRange(type) && ranges.contains(type)) {
-            int lower = ranges[type].first;
-            int upper = ranges[type].second;
-            if (lower != 0 || upper != 0) {
-                filtered[type] = {lower, upper};
-            }
+            // Deliberately no "skip 0,0" filter: {0,0} (102) and {-110,-110} (212)
+            // are the real "контроль выключен" encodings, and the whole point of the
+            // disable-control feature (complaint R7) is that writing them must reach
+            // the device. A type that was never read simply isn't present in the map.
+            filtered[type] = ranges[type];
         }
     }
 
@@ -365,7 +365,11 @@ void SerialManager::writeAllSettings(const QDateTime &dateTime,
     writeControlRange(ranges);
     writeMeasureInterval(measureInterval);
     writeStartDelay(startDelay);
-    writeInspectionDate();
+    // Deliberately no writeInspectionDate() here any more: the verification (поверка)
+    // date is factory calibration data and is read-only for the user (customer's
+    // decision). writeAllSettings() used to record a fresh "inspection" on every
+    // settings save, which let the user create unlimited поверки by repeatedly
+    // pressing "Записать настройки" -- exactly what the customer complained about.
 
     const QStringList failedFields = verifySettingsWrite(dateTime, ranges, measureInterval, startDelay);
     emit settingsWriteFinished(failedFields.isEmpty(), failedFields);
@@ -502,6 +506,14 @@ void SerialManager::readControlFlags()
     for (auto it = decoded.begin(); it != decoded.end(); ++it) {
         emit controlRangeReadFinished(it->first, it->second.first, it->second.second);
     }
+    // An all-zero flags byte means both channels are switched off. decodeControlFlags
+    // then returns nothing at all, so emit explicit {0,0} bounds -- without that,
+    // DeviceStatus keeps stale/empty ranges and the UI/report can neither show "нет
+    // контроля" nor write the disabled state back (complaint R7).
+    if (decoded.find(Sensors::TemperatureIn) == decoded.end())
+        emit controlRangeReadFinished(Sensors::TemperatureIn, 0, 0);
+    if (decoded.find(Sensors::HumidityIn) == decoded.end())
+        emit controlRangeReadFinished(Sensors::HumidityIn, 0, 0);
 
     // readControlRanges() (the supportsControlRanges() sibling path, used by
     // 212/si3k) already emits this at its own end; readControlFlags() didn't,
@@ -615,6 +627,47 @@ void SerialManager::readInspectionDate()
     }
 
     emit inspectionDatesReadFinished(result);
+}
+
+void SerialManager::readVerificationDate()
+{
+    if (!m_protocol || !m_protocol->supportsVerificationDate())
+        return;
+
+    // Layout confirmed against the customer's reference tool (FSTool,
+    // SerialPortManager::getVerificationDate()): a "date is set" flag byte at 0x4D
+    // (1 = set, 0 = not set), then four BCD bytes at 0x12..0x15 for
+    // year/100, year%100, month, day. Read byte-by-byte through the same
+    // buildReadEepromCommand()/requestData() primitive every other EEPROM read in
+    // this class already uses (our command variant reads one byte per request).
+    const QByteArray flag = requestData(
+        m_protocol->buildReadEepromCommand(m_protocol->getVerificationDateFlagEeprom()), 80, 6000);
+    if (flag.isEmpty() || static_cast<uint8_t>(flag.at(0)) != 1) {
+        Logger::logInfo("Verification date: not set on the device");
+        emit verificationDateReadFinished(QDate());
+        return;
+    }
+
+    QByteArray raw;
+    const uint8_t start = m_protocol->getVerificationDateEepromStart();
+    for (uint8_t i = 0; i < 4; ++i) {
+        const QByteArray part = requestData(m_protocol->buildReadEepromCommand(start + i), 80, 6000);
+        if (part.isEmpty()) {
+            Logger::logWarning("Verification date: incomplete date read");
+            emit verificationDateReadFinished(QDate());
+            return;
+        }
+        raw.append(part.at(0));
+    }
+
+    auto bcdToInt = [](uint8_t value) {
+        return static_cast<int>((value >> 4) * 10 + (value & 0x0F));
+    };
+    const QDate date(bcdToInt(static_cast<uint8_t>(raw.at(0))) * 100 + bcdToInt(static_cast<uint8_t>(raw.at(1))),
+                     bcdToInt(static_cast<uint8_t>(raw.at(2))),
+                     bcdToInt(static_cast<uint8_t>(raw.at(3))));
+    Logger::logInfo("Verification date: " + (date.isValid() ? date.toString("dd.MM.yyyy") : QStringLiteral("invalid")));
+    emit verificationDateReadFinished(date.isValid() ? date : QDate());
 }
 
 void SerialManager::writeInspectionDate()
@@ -898,6 +951,7 @@ void SerialManager::updateAllData()
     readSerialNumber();
     readFirmwareVersion();
     readInspectionDate();
+    readVerificationDate();
     readTempHumid();
     readLogs();
     readDeviceState();

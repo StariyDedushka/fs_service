@@ -84,6 +84,8 @@ void DeviceStatus::resetDeviceStatus()
     emit measureIntervalChanged();
     m_startDelay = 15;
     emit startDelayChanged();
+    m_verificationDate = QDate();
+    emit verificationDateChanged();
 
     m_currentRanges.clear();
     m_controlFlags = 0;
@@ -142,6 +144,17 @@ void DeviceStatus::setDateTimeNow()
 {
     m_dateTime = QDateTime::currentDateTime();
     emit dateTimeChanged();
+}
+
+void DeviceStatus::applyDateTimeNow()
+{
+    m_dateTime = QDateTime::currentDateTime();
+    emit dateTimeChanged();
+
+    const QDateTime dt = m_dateTime;
+    QMetaObject::invokeMethod(m_manager, [this, dt]() {
+        m_manager->writeDateTime(dt);
+    }, Qt::QueuedConnection);
 }
 
 int DeviceStatus::getControlRangeLower(Sensors::ReadingType type) const
@@ -300,6 +313,11 @@ void DeviceStatus::connectManagerSignals()
     connect(m_manager, &SerialManager::allControlRangesReadFinished,
             this, &DeviceStatus::allControlRangesRead,
             Qt::QueuedConnection);
+    connect(m_manager, &SerialManager::verificationDateReadFinished,
+            this, [this](const QDate &date) {
+                m_verificationDate = date;
+                emit verificationDateChanged();
+            }, Qt::QueuedConnection);
     connect(m_manager, &SerialManager::settingsWriteFinished,
             this, &DeviceStatus::settingsWriteFinished,
             Qt::QueuedConnection);

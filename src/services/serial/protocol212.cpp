@@ -405,9 +405,27 @@ QByteArray Protocol212::buildWriteControlSettingsCommand(
     const std::map<Sensors::ReadingType, std::pair<int, int>> &ranges) const
 {
     QByteArray commands;
-    int shift = 0;
+    // The EEPROM layout is fixed by sensor, not by iteration order: 0x44/0x45 =
+    // internal temperature, 0x46/0x47 = external temperature, 0x48/0x49 = internal
+    // humidity, 0x4A/0x4B = external humidity (reference tool FSTool's
+    // writeControlSettings()). The previous shift++ over a std::map assigned offsets
+    // by iteration position, so any missing/disabled channel shifted every following
+    // one onto the wrong sensor -- which is exactly how a report could show ranges
+    // the device never had (complaint R11).
+    auto shiftForType = [](Sensors::ReadingType type) -> int {
+        switch (type) {
+        case Sensors::TemperatureIn: return 0;
+        case Sensors::TemperatureOut: return 1;
+        case Sensors::HumidityIn: return 2;
+        case Sensors::HumidityOut: return 3;
+        default: return -1;
+        }
+    };
     for (const auto &[type, range] : ranges) {
-        commands.append(buildControlRangeCommands(range.first, range.second, shift++));
+        const int shift = shiftForType(type);
+        if (shift < 0)
+            continue;
+        commands.append(buildControlRangeCommands(range.first, range.second, shift));
     }
     commands.append(buildSaveSettingsCommand());
     return commands;

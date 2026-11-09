@@ -1,6 +1,7 @@
 import QtCore
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtWebEngine
 import QtWebChannel
 import fs_service.Storage
@@ -353,6 +354,16 @@ Item {
                         onEdited: ReportMetadata.nextCalibrationDate = contents
                         fieldMaxLength: 20
                     }
+                    // When a live device is connected, its factory verification date is
+                    // authoritative and goes into the report (date + 2 years, same rule
+                    // as the reference tool) -- the field above then only applies to
+                    // SD-card sessions, where the date cannot be read from the card.
+                    Label {
+                        visible: DeviceStatus.nextVerificationDate !== ""
+                        text: qsTr("из прибора: %1").arg(DeviceStatus.nextVerificationDate)
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                    }
                 }
 
                 Column {
@@ -566,6 +577,29 @@ Item {
                     visible: enabled
                     labelText: qsTr("Заголовки на каждой странице")
                 }
+
+                // Report output folder -- asked once on first launch, changeable here
+                // (complaint R0: reports used to disappear into a folder next to the
+                // installed program on C:).
+                Row {
+                    spacing: 8
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Папка отчётов: %1").arg(Settings.reportDirectory !== ""
+                                                           ? Settings.reportDirectory
+                                                           : qsTr("не выбрана"))
+                        font.pixelSize: AppTheme.fontSecondary
+                        color: AppTheme.textSecondary
+                        width: 360
+                        elide: Text.ElideMiddle
+                    }
+                    BouncyButton {
+                        width: 120
+                        height: 34
+                        text: qsTr("Изменить")
+                        onClicked: reportFolderDialog.open()
+                    }
+                }
             }
         }
         BouncyButton {
@@ -582,6 +616,20 @@ Item {
                 ExportManager.generateTable()
                 ExportManager.generatePdf()
             }
+        }
+    }
+
+    // Changing the report folder later (the first-run prompt lives in Main.qml).
+    FolderDialog {
+        id: reportFolderDialog
+        title: qsTr("Выберите папку для сохранения отчётов")
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+
+        onAccepted: {
+            var path = selectedFolder.toString().replace(/^file:\/\//, "")
+            if (/^\/[A-Za-z]:/.test(path))
+                path = path.substring(1)
+            Settings.reportDirectory = decodeURIComponent(path)
         }
     }
 }

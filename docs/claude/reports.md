@@ -154,3 +154,23 @@ call instead: `m_row = 1` plus a fresh `QXlsx::Document` (rebuilt via
 `m_xlsx` is now a `std::unique_ptr<QXlsx::Document>` rather than a value member). The
 fresh document also fixes a second, non-crashing bug: without it, a second run with
 *fewer* rows than the first would leave stale trailing rows from the longer run.
+
+## 2026-09-29 customer round: journal, period, save path, auto-open
+
+- **Journal rule** (`AbstractPdfExporter::drawJournalReport`): matches the reference
+  tool exactly -- split each day at 12:00, before noon -> 08:00 row, from noon ->
+  20:00 row, cell = arithmetic mean of that half, "-" when the half has no entries.
+  The previous nearest-point-to-08:00/20:00 guess put a 12:30-14:05 session into the
+  08:00 row.
+- **Report period** in title/table headers is the slider-cut range
+  (`getLogCutStartTimeString`/`End`), not the full log -- header, axes and table now
+  agree.
+- **Filenames**: 212 gets an `_in`/`_out` suffix (reference tool naming) so internal
+  and external reports no longer overwrite each other.
+- **Opening**: one "Сгенерировать" click now opens all three produced files -- chart
+  PDF, journal PDF and xlsx -- not just the chart.
+- **Save path**: `Settings.reportDirectory` (chosen on first launch, changeable in the
+  report settings) instead of a `reports` folder next to the installed program.
+- **Verification date**: read-only from the device (EEPROM flag 0x4D + BCD date
+  0x12..0x15); reports print date + 2 years as "Следующая поверка". The manual field
+  remains only as an SD-card fallback.

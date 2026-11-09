@@ -31,6 +31,10 @@ private:
     uint m_timeStep = 1;
     uint m_row = 1;
     bool m_headersOnEachPage = false;
+    // Whether any control range is actually configured on the device -- drives the
+    // per-row "Контроль" column ("Да"/"Нет"), so switching the feature off on the
+    // Device tab is visible in the exported table too.
+    bool m_controlEnabled = true;
 
     QXlsx::Format m_fmtTitle;
     QXlsx::Format m_fmtLabel;

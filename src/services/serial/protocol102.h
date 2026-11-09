@@ -136,6 +136,10 @@ public:
     QString type() const override { return QStringLiteral("102"); }
     bool hasControlRange(Sensors::ReadingType range) override;
     bool supportsSdCard() const override { return true; }
+    // Read-only factory verification (поверка) date -- see the base-class comment.
+    bool supportsVerificationDate() const override { return true; }
+    uint8_t getVerificationDateFlagEeprom() const override { return 0x4D; }
+    uint8_t getVerificationDateEepromStart() const override { return 0x12; }
 
     QByteArray buildSetBaudRateCommand(uint32_t baud) override;
     QByteArray buildResetBaudRateCommand() override;

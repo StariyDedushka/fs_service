@@ -1,8 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
+import QtCore
 import QtMultimedia
 import fs_service.Services
+import fs_service.Storage
 
 Window {
     id: main
@@ -222,6 +225,33 @@ Window {
                 text: qsTr("Версия %1").arg(appContext.appVersion)
             }
         }
+    }
+
+    // First-run report folder prompt. The customer's complaint R0: reports were
+    // silently written into a "reports" folder next to the installed program on C:,
+    // which testers couldn't find. Ask once, remember the answer in config.ini
+    // (Settings.reportDirectory); changeable later from the report settings panel.
+    FolderDialog {
+        id: reportFolderDialog
+        title: qsTr("Выберите папку для сохранения отчётов")
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+
+        onAccepted: Settings.reportDirectory = main.localPath(selectedFolder)
+    }
+
+    // FolderDialog returns a file:// URL; convert it to a native path without
+    // dragging in a C++ helper (Windows "file:///C:/..." drops the leading slash,
+    // POSIX "file:///home/..." keeps it).
+    function localPath(url) {
+        var path = url.toString().replace(/^file:\/\//, "")
+        if (/^\/[A-Za-z]:/.test(path))
+            path = path.substring(1)
+        return decodeURIComponent(path)
+    }
+
+    Component.onCompleted: {
+        if (Settings.reportDirectory === "")
+            reportFolderDialog.open()
     }
 
     // Функция для переключения страниц

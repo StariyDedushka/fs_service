@@ -75,6 +75,10 @@ public slots:
     void readMeasureInterval();
     void readStartDelay();
     void readInspectionDate();
+    // Read-only factory verification (поверка) date: flag at 0x4D + BCD date at
+    // 0x12..0x15, matching the reference tool. Emits an invalid QDate when the flag
+    // says "not set" (or the protocol doesn't support it).
+    void readVerificationDate();
     void readDeviceState();
     void readTempHumid();
 
@@ -131,6 +135,7 @@ signals:
     void intervalReadFinished(int minutes);
     void startDelayReadFinished(int minutes);
     void inspectionDatesReadFinished(const QVector<Data::Inspection> &inspections);
+    void verificationDateReadFinished(const QDate &date);
     void controlRangeReadFinished(Sensors::ReadingType type, int lower, int upper);
     void allControlRangesReadFinished();
     // success is false if verifySettingsWrite() found any mismatch between what was

@@ -31,10 +31,27 @@ QString ExportDataAggregator::getModelDevice() const { return m_deviceStatus->mo
 QString ExportDataAggregator::getCompany() const { return m_reportMetadata->company(); }
 QString ExportDataAggregator::getLocation() const { return m_reportMetadata->location(); }
 QString ExportDataAggregator::getResponsible() const { return m_reportMetadata->responsible(); }
-QString ExportDataAggregator::getNextCalibrationDate() const { return m_reportMetadata->nextCalibrationDate(); }
+QString ExportDataAggregator::getNextCalibrationDate() const
+{
+    // Reports must show the device's own verification (поверка) date, not a manually
+    // typed one -- complaint R2, and the reference tool prints exactly this: the
+    // device date plus 2 years as "Следующая поверка". The manual ReportMetadata
+    // value remains only as a fallback for data that has no live device behind it
+    // (SD-card sessions), where the date cannot be read at all.
+    const QDate deviceDate = m_deviceStatus->verificationDate();
+    if (deviceDate.isValid())
+        return deviceDate.addYears(2).toString("dd.MM.yyyy");
+    return m_reportMetadata->nextCalibrationDate();
+}
 bool ExportDataAggregator::getIsExternalSensor() const { return m_reportMetadata->isExternalSensor(); }
-QString ExportDataAggregator::getLogStartTimeString() const { return m_logRepository->getLogStartTimeString(); }
-QString ExportDataAggregator::getLogEndTimeString() const { return m_logRepository->getLogEndTimeString(); }
+// The report's title/header period must describe the SAME window the charts, table and
+// journal are built from -- i.e. the slider-cut range, not the full downloaded log.
+// (Complaint R6: header said the full measurement period while the report itself was
+// for the selected interval.) LogRepository's cut getters fall back to the full range
+// when no cut has been applied (m_logDataStart/End default 0/1), so a full-range report
+// is unchanged.
+QString ExportDataAggregator::getLogStartTimeString() const { return m_logRepository->getLogCutStartTimeString(); }
+QString ExportDataAggregator::getLogEndTimeString() const { return m_logRepository->getLogCutEndTimeString(); }
 QString ExportDataAggregator::getLogDurationString() const { return m_logRepository->getLogDurationString(); }
 double ExportDataAggregator::getControlRangeLower(Sensors::ReadingType type) const { return m_deviceStatus->getControlRangeLower(type); }
 double ExportDataAggregator::getControlRangeUpper(Sensors::ReadingType type) const { return m_deviceStatus->getControlRangeUpper(type); }

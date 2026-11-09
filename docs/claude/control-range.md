@@ -48,3 +48,26 @@ were already fully model-agnostic before this change. No protocol, command, or d
 format changes anywhere. Switching device (102в†”212) already goes through
 `resetDeviceStatus()` on any intervening disconnect, so no stale "wrong device" UI
 state risk was introduced or found.
+
+## 212 numeric ranges + disable (customer feedback 2026-09-29)
+
+212 stores plain numeric bounds, so its UI is now a free two-handle `RangeSlider`
+(step 1) instead of the checkpoint `SnapSlider`: internal temperature -40..+70 °C,
+external -30..+50 °C, humidity 0..100 %. 102 keeps the checkpoint slider because its
+protocol only has a flags byte over fixed boundaries (2/8/15/25/30, 20/30/50/65/80) --
+a device limitation, not UI.
+
+"Контроль температуры"/"Контроль влажности" checkboxes switch a channel off:
+212 writes its own sentinel `-110` (reference tool FSTool's `kNotControlledValue`),
+102 writes an all-zero flags byte. Both are rendered as "-" in reports; the chart
+skips the boundary lines for a disabled channel. `SerialManager::writeControlRange()`
+no longer drops disabled (0/0, -110) entries -- dropping them made "off" impossible.
+
+Two real bugs fixed along the way:
+
+- `Protocol212::buildWriteControlSettingsCommand()` assigned EEPROM offsets by
+  `std::map` iteration order (`shift++`), so a missing/disabled channel shifted every
+  later channel onto another sensor's address. Offsets are now chosen per sensor.
+- Seeding the sliders from the device triggered their write-back handler, snapping
+  5..55/15..60 to the old checkpoints and putting 2..30/20..65 into reports. A
+  `seedingRanges` guard now makes programmatic seeding side-effect free.

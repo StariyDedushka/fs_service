@@ -82,6 +82,15 @@ public:
     // docs/claude/windows-epoch-forensics.md.
     virtual QVector<std::pair<qint64, qint64>> parseInspectionDateTime(const QByteArray& data, qint64 startTime) = 0;
 
+    // Verification date (поверка) -- read-only factory calibration date, 102/212
+    // only, matching the reference tool (FSTool): a "date is set" flag byte at 0x4D,
+    // then four BCD bytes at 0x12..0x15 (year/100, year%100, month, day). The app
+    // never writes it; it is displayed and printed in reports as "Следующая поверка"
+    // = date + 2 years, exactly like the reference tool. Default: unsupported.
+    virtual bool supportsVerificationDate() const { return false; }
+    virtual uint8_t getVerificationDateFlagEeprom() const { return 0; }
+    virtual uint8_t getVerificationDateEepromStart() const { return 0; }
+
     // Firmware
     virtual uint8_t getReadFirmwareCommand() const = 0;
     virtual QByteArray buildReadFirmwareCommand(uint8_t address) = 0;
