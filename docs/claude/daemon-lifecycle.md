@@ -81,7 +81,11 @@ purely "the daemon disappears and never comes back," not port contention.
 
 ## Daemon logging (see `logging.md`)
 
-Every real transition is logged: daemon started + version, polling started, device
-found + launching, polling stopped, service program closed + polling resumed, scan
-finished with no device found. This is what lets the cyclic behavior be verified via
-the log file rather than guessed at.
+Every real transition is logged: daemon started + version, scan started, device
+found + launching, polling stopped, service program closed + polling resumed.
+
+An individual scan that finds nothing is deliberately **not** logged: with no device
+attached that is the daemon's normal idle state, and one line per 2-second attempt is
+~43 000 lines/day (see `logging.md` for how that also used to erase the GUI's log).
+`Daemon: scan started` marks the start of each scanning session instead, from
+`SerialProtocolDispatcher::startPollTimer()`.
