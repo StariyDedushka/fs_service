@@ -16,6 +16,21 @@ target_link_libraries(test_protocol102_eeprom
 
 add_test(NAME test_protocol102_eeprom COMMAND test_protocol102_eeprom)
 
+# Control-range write encoding: 212 per-sensor EEPROM offsets + disabled sentinel,
+# 102 temperature/humidity flags. Regression for R7/R8/R11, testable without hardware.
+qt_add_executable(test_control_range_writes
+    serial/test_control_range_writes.cpp
+)
+
+target_link_libraries(test_control_range_writes
+    PRIVATE
+    Qt6::Test
+    serial
+    utils
+)
+
+add_test(NAME test_control_range_writes COMMAND test_control_range_writes)
+
 qt_add_executable(test_log_timestamp_types
     storage/test_log_timestamp_types.cpp
 )

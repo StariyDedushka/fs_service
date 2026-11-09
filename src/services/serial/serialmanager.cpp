@@ -311,6 +311,10 @@ void SerialManager::writeControlRange(const QMap<Sensors::ReadingType, std::pair
             // disable-control feature (complaint R7) is that writing them must reach
             // the device. A type that was never read simply isn't present in the map.
             filtered[type] = ranges[type];
+            Logger::logInfo(QString("Writing control range: type %1 = %2..%3")
+                                .arg(static_cast<int>(type))
+                                .arg(ranges[type].first)
+                                .arg(ranges[type].second));
         }
     }
 
@@ -372,6 +376,10 @@ void SerialManager::writeAllSettings(const QDateTime &dateTime,
     // pressing "Записать настройки" -- exactly what the customer complained about.
 
     const QStringList failedFields = verifySettingsWrite(dateTime, ranges, measureInterval, startDelay);
+    if (failedFields.isEmpty())
+        Logger::logInfo("Settings write verified: every field read back matches");
+    else
+        Logger::logWarning("Settings write verification FAILED for: " + failedFields.join(", "));
     emit settingsWriteFinished(failedFields.isEmpty(), failedFields);
 }
 
@@ -546,6 +554,11 @@ void SerialManager::readControlRanges()
     for(const auto type : types) {
         if(m_protocol->hasControlRange(type)) {
             auto [lower, upper] = m_protocol->parseControlRange(type, response);
+            // Field diagnostics: the raw response hex alone doesn't show which sensor
+            // the bytes ended up on, so log the decoded pair per type too (R11/R13
+            // come back as "report vs device" disputes; this is the line to compare).
+            Logger::logInfo(QString("Control range read: type %1 = %2..%3")
+                                .arg(static_cast<int>(type)).arg(lower).arg(upper));
             emit controlRangeReadFinished(type, lower, upper);
         }
     }
@@ -643,7 +656,9 @@ void SerialManager::readVerificationDate()
     const QByteArray flag = requestData(
         m_protocol->buildReadEepromCommand(m_protocol->getVerificationDateFlagEeprom()), 80, 6000);
     if (flag.isEmpty() || static_cast<uint8_t>(flag.at(0)) != 1) {
-        Logger::logInfo("Verification date: not set on the device");
+        Logger::logInfo("Verification date: not set on the device (flag="
+                        + QString::number(flag.isEmpty() ? -1 : static_cast<uint8_t>(flag.at(0)))
+                        + ")");
         emit verificationDateReadFinished(QDate());
         return;
     }
@@ -663,6 +678,7 @@ void SerialManager::readVerificationDate()
     auto bcdToInt = [](uint8_t value) {
         return static_cast<int>((value >> 4) * 10 + (value & 0x0F));
     };
+    Logger::logInfo("Verification date raw BCD bytes: " + QString(raw.toHex(' ')));
     const QDate date(bcdToInt(static_cast<uint8_t>(raw.at(0))) * 100 + bcdToInt(static_cast<uint8_t>(raw.at(1))),
                      bcdToInt(static_cast<uint8_t>(raw.at(2))),
                      bcdToInt(static_cast<uint8_t>(raw.at(3))));

@@ -71,3 +71,14 @@ Two real bugs fixed along the way:
 - Seeding the sliders from the device triggered their write-back handler, snapping
   5..55/15..60 to the old checkpoints and putting 2..30/20..65 into reports. A
   `seedingRanges` guard now makes programmatic seeding side-effect free.
+
+## Regression tests and field diagnostics
+
+`tests/serial/test_control_range_writes.cpp` locks down: 212 per-sensor EEPROM
+offsets even when channels are missing/disabled, the -110 disabled sentinel, and
+102's temperature+humidity flags (including that humidity control is writable at all).
+
+Field diagnostics added to the connect/save path (`serialmanager.cpp`) so a tester's
+log alone shows what happened: `Control range read: type N = lower..upper`,
+`Writing control range: ...`, `Verification date raw BCD bytes: ...`,
+`Settings write verified` / `Settings write verification FAILED for: ...`.

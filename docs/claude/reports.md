@@ -174,3 +174,9 @@ fresh document also fixes a second, non-crashing bug: without it, a second run w
 - **Verification date**: read-only from the device (EEPROM flag 0x4D + BCD date
   0x12..0x15); reports print date + 2 years as "Следующая поверка". The manual field
   remains only as an SD-card fallback.
+
+## Tests
+
+The journal rule is covered by `tests/reports/test_journal_aggregator.cpp` (noon
+split, mean per half, empty half blank, 12:30-14:05 -> 20:00 row, external
+columns, days without entries skipped).
