@@ -1,6 +1,7 @@
 // serialmanagerdispatcher.cpp
 #include "serialprotocoldispatcher.h"
 #include <QTimer>
+#include "logging.h"
 
 SerialProtocolDispatcher::SerialProtocolDispatcher(SerialManager *manager,
                                                    QObject *parent)
@@ -8,6 +9,16 @@ SerialProtocolDispatcher::SerialProtocolDispatcher(SerialManager *manager,
     , m_manager(manager)
 {
     Q_ASSERT(m_manager != nullptr);
+    // One-time wiring, deliberately NOT inside startPollTimer(): that function runs
+    // again on every resume after the service program closes (main.cpp's
+    // serviceProgramClosed handler), so a connect() living there added one more
+    // duplicate timeout->connectToDevice connection per resume cycle -- two scan
+    // attempts per tick after one cycle, three after two, each of them re-opening
+    // every COM port. Same accumulating-wiring bug already fixed the same way in the
+    // GUI's SerialManager (src/services/serial/serialmanager.cpp, "One-time wiring,
+    // not inside setupPollTimer()").
+    m_pollTimer.setInterval(2 * 1000);
+    connect(&m_pollTimer, &QTimer::timeout, this, &SerialProtocolDispatcher::connectToDevice);
     startPollTimer();
     connect(manager, &SerialManager::deviceFound, this, &SerialProtocolDispatcher::onDeviceFound);
     connect(manager, &SerialManager::failedToConnect, this, &SerialProtocolDispatcher::onFailedToConnect);
@@ -18,9 +29,13 @@ SerialProtocolDispatcher::~SerialProtocolDispatcher() {
 }
 
 void SerialProtocolDispatcher::startPollTimer() {
-    m_pollTimer.setInterval(2 * 1000);
-    connect(&m_pollTimer, &QTimer::timeout, this, &SerialProtocolDispatcher::connectToDevice);
     m_pollTimer.start();
+    // Once per scanning session (startup, and each resume after the service program
+    // closes) -- deliberately NOT once per 2-second scan attempt. A scan that finds
+    // nothing is the normal state of an idle daemon: logging its result produced
+    // ~43 000 "scan finished, no device found" lines a day, flooded daemon_logs.txt
+    // and overflowed the rotating sink. See docs/claude/logging.md.
+    Logger::logInfo("Daemon: scan started");
 }
 
 void SerialProtocolDispatcher::stopPollTimer() {

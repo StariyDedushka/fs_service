@@ -109,15 +109,15 @@ only visible on Linux from an interactive terminal. Fixed by linking the GUI's
 `utils` library (`src/utils/`, zero GUI/QML/Widgets dependency of its own) into the
 daemon's `CMakeLists.txt` and reusing `Logger` as-is — no second logger
 implementation. Same directory-selection logic applies identically (the daemon needs
-the exact same Windows/Linux writability treatment as the GUI). The daemon's own
-version comes from its own `CMakeLists.txt`'s `project(fs_service_daemon VERSION
-...)`, propagated through the identical `version.h.in`/`configure_file()` pattern
-already proven for the GUI (see `versioning.md`) — a second, independent single
-source of truth for the daemon's own version, not shared with the GUI's (they're
-different executables with different release cadences).
+the exact same Windows/Linux writability treatment as the GUI). The daemon lives in
+this repo (`daemon/`) and takes its version from the shared repo-root `VERSION` file
+through the parent project's `FS_SERVICE_VERSION` (see `versioning.md`) — one version
+per release, so its startup header can never disagree with the GUI's.
 
 `Logger::startSession("daemon")` is called unconditionally with `"daemon"` — the
 daemon executable has no other meaningfully different way to be started.
+`Logger::setLogFile("daemon_logs.txt")` runs just before it, so the daemon's entries
+go to their own file (see "One log file per executable" above).
 
 Lifecycle log points added (see `daemon-lifecycle.md` for the full state machine):
 daemon started (+ version), scan started, device found, service program

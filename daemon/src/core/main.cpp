@@ -14,6 +14,14 @@ int main(int argc, char *argv[])
 {
     QCoreApplication a(argc, argv);
     QCoreApplication::setApplicationVersion(APP_VERSION);
+    // The daemon and the GUI used to share one logs.txt in the same directory. The
+    // daemon's 2-second scan loop writes ~43 000 lines a day (2 s interval, 24/7), which
+    // rotated the GUI's log out of existence and interleaved partial lines into it --
+    // that is why users had "application launched, but no application log" reports.
+    // A separate file (same directory, same rotating-sink policy) ends both problems.
+    // Must be called before the first log call, i.e. before startSession() below --
+    // see docs/claude/logging.md.
+    Logger::setLogFile("daemon_logs.txt");
     // Always "daemon" -- there's no other meaningfully different way this executable
     // itself gets started (unlike the GUI, which can be launched either manually or
     // by this daemon). See docs/claude/logging.md.
@@ -80,9 +88,10 @@ int main(int argc, char *argv[])
         dispatcher.stopPollTimer();
         Logger::logInfo("Daemon: polling stopped, service program running");
     });
-    QObject::connect(&dispatcher, &SerialProtocolDispatcher::failedToConnect, [&]() {
-        Logger::logWarning("Daemon: scan finished, no device found");
-    });
+    // Deliberately NOT logged: a scan that finds no device. failedToConnect() fires on
+    // every 2-second poll tick while no device is attached (~43 000 lines/day), which
+    // is what flooded the log. The start of each scanning session is logged once, in
+    // SerialProtocolDispatcher::startPollTimer() instead.
     // The daemon no longer quits once it hands off to fs_service -- it keeps running
     // and resumes polling once the service program closes, so repeated device-found/
     // launch/close cycles work indefinitely instead of only once. See
@@ -92,6 +101,8 @@ int main(int argc, char *argv[])
         dispatcher.startPollTimer();
     });
 
-    Logger::logInfo("Daemon: polling started");
+    // "Daemon: scan started" is logged by the dispatcher itself (startPollTimer()),
+    // from the one place that actually begins scanning -- on startup and on every
+    // resume -- so the two can't drift apart or get logged twice.
     return a.exec();
 }
