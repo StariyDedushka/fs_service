@@ -60,3 +60,18 @@ target_link_libraries(test_journal_aggregator
 )
 
 add_test(NAME test_journal_aggregator COMMAND test_journal_aggregator)
+
+# End-to-end xlsx generation with a fake provider: 102 humidity column (R3), 212
+# disabled-range dashes (R13), 212 sensor suffix in file names (R14).
+qt_add_executable(test_report_tables
+    reports/test_report_tables.cpp
+)
+
+target_link_libraries(test_report_tables
+    PRIVATE
+    Qt6::Test
+    reports
+    utils
+)
+
+add_test(NAME test_report_tables COMMAND test_report_tables)

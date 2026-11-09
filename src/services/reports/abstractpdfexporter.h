@@ -66,6 +66,9 @@ protected:
 
     // Общий метод открытия PDF
     void openPDF(const QString &filePath) const {
+        // Headless/test runs must not pop system viewers (unit tests set this).
+        if (qEnvironmentVariableIsSet("FS_SERVICE_DISABLE_REPORT_OPEN"))
+            return;
         QFileInfo fileInfo(filePath);
         if (!fileInfo.exists()) {
             qWarning("PDF file does not exist: %s", qPrintable(filePath));

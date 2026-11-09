@@ -47,6 +47,9 @@ protected:
     // chart PDF (complaint R1) -- same mechanism the PDF exporters already use.
     void openOutputFile(const QString &path) const
     {
+        // Headless/test runs must not pop Excel/LibreOffice (unit tests set this).
+        if (qEnvironmentVariableIsSet("FS_SERVICE_DISABLE_REPORT_OPEN"))
+            return;
         if (!path.isEmpty())
             QDesktopServices::openUrl(QUrl::fromLocalFile(path));
     }

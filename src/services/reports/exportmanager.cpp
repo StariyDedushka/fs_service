@@ -1,6 +1,7 @@
 // exportmanager.cpp
 #include "exportmanager.h"
 #include "chartexportbridge.h"
+#include "reportnaming.h"
 #include "logging.h"
 #include <QDate>
 #include <QDateTime>
@@ -118,8 +119,8 @@ QString ExportManager::buildDescriptiveOutputPath(const QString &modelId, const 
         sensorSuffix = m_dataProvider->getIsExternalSensor() ? QStringLiteral("_out")
                                                             : QStringLiteral("_in");
 
-    return folder + "/" + modelName + "_" + sn + "_" + start + "_" + end + sensorSuffix
-           + "." + extension;
+    return folder + "/"
+           + ReportNaming::buildFileName(modelName, sn, start, end, extension, sensorSuffix);
 }
 
 void ExportManager::generateTable()

@@ -4,6 +4,9 @@ add_library(reports STATIC
     # Journal row aggregation kept in its own pure module (unit-tested).
     journalaggregator.h
     journalaggregator.cpp
+    # Report file naming kept in its own pure module (unit-tested).
+    reportnaming.h
+    reportnaming.cpp
     chartexportbridge.h
     chartexportbridge.cpp
     pdfexportersi3k.cpp

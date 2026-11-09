@@ -180,3 +180,7 @@ fresh document also fixes a second, non-crashing bug: without it, a second run w
 The journal rule is covered by `tests/reports/test_journal_aggregator.cpp` (noon
 split, mean per half, empty half blank, 12:30-14:05 -> 20:00 row, external
 columns, days without entries skipped).
+`tests/reports/test_report_tables.cpp` generates real xlsx files with a fake
+provider and asserts the 102 humidity column (R3), 212 disabled-range dashes (R13)
+and the _in/_out file-name suffix (R14); the naming helper itself lives in
+`reportnaming.h/.cpp`.
