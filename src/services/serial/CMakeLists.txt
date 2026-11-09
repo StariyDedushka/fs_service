@@ -22,6 +22,8 @@ add_library(serial STATIC
     si3ktablegateway.h
     sdlogextractor.cpp
     sdlogextractor.h
+    sdblockheader.cpp
+    sdblockheader.h
     sdtimestampresolver.cpp
     sdtimestampresolver.h
     sdreaderworker.cpp

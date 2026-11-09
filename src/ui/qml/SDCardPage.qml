@@ -303,6 +303,34 @@ Item {
                     color: AppTheme.border
                 }
 
+                // Device(s) found on the card. The block headers carry model + six-digit
+                // serial, so a card with several devices (102 and 212 together) can be
+                // split instead of merged; the selection drives the report template,
+                // its file name and the serial/verification date printed in it.
+                Column {
+                    width: parent.width
+                    spacing: AppTheme.spacingXSmall
+                    visible: SDManager.detectedDevices.length > 0
+
+                    Text {
+                        text: qsTr("Прибор на карте")
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSecondary
+                    }
+                    ComboBox {
+                        width: parent.width
+                        model: SDManager.detectedDevices
+                        currentIndex: SDManager.selectedDeviceIndex
+                        onActivated: (index) => SDManager.selectDevice(index)
+                    }
+                    Text {
+                        visible: SDManager.selectedDeviceNextCalibrationDate !== ""
+                        text: qsTr("Поверка до: %1").arg(SDManager.selectedDeviceNextCalibrationDate)
+                        color: AppTheme.textSecondary
+                        font.pixelSize: AppTheme.fontSecondary
+                    }
+                }
+
                 // Only shown when the card actually holds more than one recording
                 // session (see SDManager::onExtracted()'s session-boundary scan) —
                 // a single-session card has nothing to pick between. Switching here

@@ -5,6 +5,9 @@
 #include <QObject>
 #include <QByteArray>
 #include <QString>
+#include <QVector>
+
+#include "sdblockheader.h"
 
 // Owns the actual file I/O for reading an SD data file — lives on its own worker
 // thread (mirroring SerialManager's thread ownership pattern in ApplicationContext) so
@@ -21,8 +24,11 @@ public slots:
     void readFile(const QString &filePath);
 
 signals:
-    void extracted(qint64 fileSizeBytes, const QByteArray &headerSectorPayload,
-                   const QByteArray &blockStream, int unknownBlockCount);
+    // One entry per block header (device + its 6-byte record stream). Splitting here,
+    // on the worker thread, is what lets a card holding both 102 and 212 data be parsed
+    // with the right protocol per block instead of everything being merged.
+    void extracted(qint64 fileSizeBytes, const QVector<SdDeviceBlock> &blocks,
+                   int unknownBlockCount);
     void error(const QString &message);
 };
 

@@ -47,6 +47,29 @@ SdExtractionResult SdLogExtractor::extract(const QByteArray &fileData)
     qsizetype pos = SdDataOffset;
     int zeroCounter = 0;
     bool headerCaptured = false;
+    int headerCursor = -1;
+
+    // Block headers live on sector boundaries and identify device + block period
+    // (model, 6-digit serial, first/last data time). Scan them aligned, independently
+    // of the 6-byte walker below, whose position can be 2 bytes off after a header
+    // skip (preserved reference quirk) and therefore can't be trusted to find them.
+    for (qsizetype off = 0; off + 512 <= fileData.size(); off += 512) {
+        if (static_cast<quint8>(fileData.at(off)) != 0x01)
+            continue;
+        const SdBlockHeader header = SdBlockHeaderParser::parse(fileData, off);
+        if (header.isValid())
+            result.headers.append(header);
+    }
+
+    // Owner of a 6-byte record: the last header that starts at or before it. Records
+    // emitted before any header are dropped by splitByHeader() (device unknown).
+    auto ownerOf = [&](qsizetype blockStart) {
+        while (headerCursor + 1 < result.headers.size()
+               && result.headers.at(headerCursor + 1).startOffset <= blockStart) {
+            ++headerCursor;
+        }
+        return headerCursor;
+    };
 
     // Parallel to the C# reference's `points` list: one entry per block classified as
     // DataPoint/ServicePoint/UnknownPoint (never for discarded all-zero/sector blocks),
@@ -78,6 +101,9 @@ SdExtractionResult SdLogExtractor::extract(const QByteArray &fileData)
             // reference's exact skip range (i = 4..511, 508 more reads) even though,
             // combined with data[4]/data[5] already read, this consumes 2 bytes past a
             // clean 512-byte boundary. See the class doc comment.
+            //
+            // Headers themselves are collected by the sector-aligned pre-scan below,
+            // not from this (possibly misaligned) walker position.
             if (!headerCaptured) {
                 result.headerSectorPayload.append(reinterpret_cast<const char*>(data) + 4, 2);
             }
@@ -127,15 +153,17 @@ SdExtractionResult SdLogExtractor::extract(const QByteArray &fileData)
         }
 
         uint8_t nibble = b >> 4;
-        if (nibble == 1 || nibble == 2 || nibble == 3) {
-            // DataPoint (nibble 1) or ServicePoint (nibble 2/3). Both are passed
-            // through untouched — AbstractSerialProtocol::parseLogs() already performs
-            // this exact same classification internally (flag1 vs flag2/flag3) on the
-            // resulting block stream, so it isn't duplicated here.
+        if (nibble >= 1 && nibble <= 5) {
+            // DataPoint (1), ServicePoint (2/3) and the 212 control-range ServicePoints
+            // (4 = temperature, 5 = humidity) are all passed through untouched.
+            // parseLogs() already skips 2/3/4/5 and only decodes nibble 1; keeping
+            // 4/5 in the stream is what lets SDManager recover the ranges the reference
+            // tool displays for SD reports (they used to be dropped as "unclassified").
             uint8_t data[6];
             readSix(fileData, pos, b, data);
             result.blockStream.append(reinterpret_cast<const char*>(data), 6);
-            pointAllZeroFlags.append(false); // structurally can't be all-zero: byte[0]'s nibble is 1/2/3
+            result.blockHeaderIndex.append(ownerOf(pos - 6));
+            pointAllZeroFlags.append(false); // structurally can't be all-zero: byte[0]'s nibble is 1..5
             continue;
         }
 
@@ -146,4 +174,23 @@ SdExtractionResult SdLogExtractor::extract(const QByteArray &fileData)
     }
 
     return result;
+}
+
+QVector<SdDeviceBlock> SdLogExtractor::splitByHeader(const SdExtractionResult &result)
+{
+    QVector<SdDeviceBlock> blocks;
+    blocks.reserve(result.headers.size());
+    for (const SdBlockHeader &header : result.headers)
+        blocks.append({header, QByteArray()});
+
+    const int recordCount = static_cast<int>(result.blockStream.size() / 6);
+    for (int record = 0; record < recordCount; ++record) {
+        const int headerIndex = record < result.blockHeaderIndex.size()
+                                    ? result.blockHeaderIndex.at(record)
+                                    : -1;
+        if (headerIndex < 0 || headerIndex >= blocks.size())
+            continue;
+        blocks[headerIndex].stream.append(result.blockStream.constData() + record * 6, 6);
+    }
+    return blocks;
 }

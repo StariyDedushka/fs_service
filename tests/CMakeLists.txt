@@ -31,6 +31,21 @@ target_link_libraries(test_control_range_writes
 
 add_test(NAME test_control_range_writes COMMAND test_control_range_writes)
 
+# SD block headers: device identity (model/serial/date) + per-device splitting, plus an
+# optional real-card check when FS_SERVICE_SD_TEST_FILE points at a TH_Data.bin.
+qt_add_executable(test_sd_block_headers
+    serial/test_sd_block_headers.cpp
+)
+
+target_link_libraries(test_sd_block_headers
+    PRIVATE
+    Qt6::Test
+    serial
+    utils
+)
+
+add_test(NAME test_sd_block_headers COMMAND test_sd_block_headers)
+
 qt_add_executable(test_log_timestamp_types
     storage/test_log_timestamp_types.cpp
 )

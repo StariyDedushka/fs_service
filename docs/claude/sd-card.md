@@ -1,3 +1,28 @@
+## 2026-11 correction: the card DOES identify the device
+
+Earlier passes in this file concluded "the SD container format carries no
+model-identifying marker". That was wrong: it came from looking only at the data
+stream, not at the 512-byte block headers. The customer's Delphi reference
+(`U_SDMap.pas`, `THeader`) and a real FARMSIBSD card confirm every data block starts
+with `01 AA BB CC` followed by:
+
+- 0x04/0x08 block byte/sector lengths;
+- 0x10..0x1F THSN: model (`102`/`212`) + spaces + six serial digits;
+- 0x2C..0x2F factory calibration date;
+- 0x70..0x75 / 0x80..0x85 first/last data timestamps (day+minute since 2015).
+
+`SdBlockHeaderParser` (`sdblockheader.h/.cpp`) decodes that; `SdLogExtractor` now
+returns every header plus a per-record header index; `splitByHeader()` separates one
+card's blocks per device; `SDManager` groups them into selectable devices (model,
+serial, sessions) and recovers 212 control ranges from the nibble 4/5 ServicePoints
+that used to be dropped as "unclassified". Reports then use the right template,
+serial number and "Следующая поверка" = factory date + 2 years.
+
+Verified on a real card: 8x 102 №000036 + 3x 212 №000022 in one TH_Data.bin; the 212
+batch has no zero dips once parsed separately (tests/serial/test_sd_block_headers.cpp,
+and docs/customer-testing-2026-09-29.md for the full result). Remaining gap: 102
+control ranges live inside its data records, not in `$40/$50` ServicePoints, so SD
+reports for a 102 still show no range.
 # SD card log reading (102/212)
 
 Status: backend implemented; a real read against actual hardware confirmed the

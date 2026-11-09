@@ -55,9 +55,9 @@ SdTimestampResolver::Result SdTimestampResolver::resolve(const QByteArray &block
             result.dataPoints.append(r);
             ++dataPointCounter;
         }
-        // Any other nibble shouldn't occur here — SdLogExtractor only ever passes
-        // nibble 1/2/3 blocks into blockStream — but if it somehow did, it's neither a
-        // DataPoint nor a ServicePoint, so it's simply not counted either way.
+        // Any other nibble (including the 212 control-range ServicePoints 4/5, which
+        // the extractor now keeps so ranges can be recovered) is neither a DataPoint
+        // nor a time ServicePoint, so it is simply not counted either way.
     }
 
     return result;

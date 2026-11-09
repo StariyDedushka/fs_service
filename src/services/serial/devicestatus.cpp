@@ -40,10 +40,24 @@ void DeviceStatus::onLogsReadFinished()
 
 void DeviceStatus::setModelFromSdRead(const QString &modelType)
 {
+    setIdentityFromSdRead(modelType, QString(), QDate());
+}
+
+void DeviceStatus::setIdentityFromSdRead(const QString &modelType, const QString &serial,
+                                         const QDate &verificationDate)
+{
     if (m_connected)
         return;
     m_modelDevice = modelType;
     emit modelDeviceChanged(modelType);
+    if (!serial.isEmpty()) {
+        m_sn = serial;
+        emit snChanged(serial);
+    }
+    if (verificationDate.isValid()) {
+        m_verificationDate = verificationDate;
+        emit verificationDateChanged();
+    }
 }
 
 QString DeviceStatus::modelDisplayName(const QString &modelCode)

@@ -23,6 +23,11 @@
 SDManager::SDManager(QObject *parent)
     : QObject(parent)
 {
+    // SdDeviceBlock/QVector<SdDeviceBlock> cross a queued signal from the reader
+    // thread, so they must be registered before the worker emits.
+    qRegisterMetaType<SdDeviceBlock>("SdDeviceBlock");
+    qRegisterMetaType<QVector<SdDeviceBlock>>("QVector<SdDeviceBlock>");
+
     m_thread = new QThread(this);
     m_worker = new SDReaderWorker();
     m_worker->moveToThread(m_thread);
@@ -82,163 +87,178 @@ void SDManager::readFile(const QString &filePath, const QString &modelType)
     }, Qt::QueuedConnection);
 }
 
-void SDManager::onExtracted(qint64 fileSizeBytes, const QByteArray &headerSectorPayload,
-                            const QByteArray &blockStream, int unknownBlockCount)
+void SDManager::onExtracted(qint64 fileSizeBytes, const QVector<SdDeviceBlock> &blocks,
+                            int unknownBlockCount)
 {
-    Q_UNUSED(headerSectorPayload); // see the class doc comment in sdtimestampresolver.h —
-                                    // this was wrongly assumed to carry parseLogs()'s
-                                    // header; it isn't used for timing anymore.
     if (unknownBlockCount > 0) {
         Logger::logInfo(QString("SD extraction: %1 unclassified block(s) encountered")
                              .arg(unknownBlockCount));
     }
 
-    auto protocol = createProtocol(m_pendingModelType);
-    if (!protocol) {
-        emit error(QStringLiteral("Unsupported model for SD parsing: %1").arg(m_pendingModelType));
+    if (blocks.isEmpty()) {
+        emit error(QStringLiteral("SD data file has no device data blocks"));
         emit finished();
         return;
     }
 
-    // interval is unused by Protocol102/Protocol212's parseLogs() (confirmed via their
-    // own Q_UNUSED(interval)) — passing 1 to match SerialManager's own default. This
-    // gives correct temperature/humidity values (confirmed bit-identical to the
-    // reference decoder) but WRONG timestamps — parseLogs() assumes a single
-    // serial-style header, which SD data doesn't have. Timestamps are recomputed below
-    // and overwrite parseLogs()'s own.
-    ProcessedLogBatch batch = protocol->parseLogs(blockStream, 1);
+    struct ParsedBlock {
+        SdBlockHeader header;
+        ProcessedLogBatch batch;
+        std::map<Sensors::ReadingType, std::pair<int, int>> ranges;
+    };
 
-    if (batch.isEmpty()) {
+    // Decode each block with ITS OWN protocol. Blocks are grouped by the header's
+    // model+serial, so a card holding both 102 and 212 data is no longer parsed as one
+    // merged (and therefore partly wrong/zeroed) stream.
+    QVector<ParsedBlock> parsedBlocks;
+    for (const SdDeviceBlock &block : blocks) {
+        const SdBlockHeader &header = block.header;
+        auto protocol = createProtocol(header.model);
+        if (!protocol) {
+            Logger::logWarning(QString("SD block at sector %1 has unsupported model '%2'")
+                                   .arg(header.sector).arg(header.model));
+            continue;
+        }
+
+        ProcessedLogBatch values = protocol->parseLogs(block.stream, 1);
+        if (values.isEmpty())
+            continue;
+
+        const SdTimestampResolver::Result resolveResult = SdTimestampResolver::resolve(block.stream);
+        const QVector<SdTimestampResolver::Resolved> &resolved = resolveResult.dataPoints;
+
+        ProcessedLogBatch corrected;
+        corrected.reserve(values.size());
+        for (int k = 0; k < values.size() && k < resolved.size(); ++k) {
+            if (!resolved[k].valid)
+                continue;
+            Data::LogPoint point = values[k];
+            point.timestamp = static_cast<quint64>(resolved[k].epochSeconds);
+            corrected.append(point);
+        }
+        if (corrected.isEmpty())
+            continue;
+        std::sort(corrected.begin(), corrected.end(), [](const Data::LogPoint &a, const Data::LogPoint &b) {
+            return a.timestamp < b.timestamp;
+        });
+
+        ParsedBlock parsed;
+        parsed.header = header;
+        parsed.batch = corrected;
+
+        // 212 stores control ranges in $40/$50 ServicePoints inside the block
+        // (reference: ranges211Unpackage()). Latest record wins; 102 keeps its range
+        // inside the data records and is not handled here.
+        for (int off = 0; off + 6 <= block.stream.size(); off += 6) {
+            const auto *record = reinterpret_cast<const quint8 *>(block.stream.constData() + off);
+            const int nibble = record[0] >> 4;
+            if (nibble != 0x4 && nibble != 0x5)
+                continue;
+            const int intMin = static_cast<qint8>(record[2]);
+            const int intMax = static_cast<qint8>(record[3]);
+            const int extMin = static_cast<qint8>(record[4]);
+            const int extMax = static_cast<qint8>(record[5]);
+            if (nibble == 0x4) {
+                parsed.ranges[Sensors::TemperatureIn] = {intMin, intMax};
+                parsed.ranges[Sensors::TemperatureOut] = {extMin, extMax};
+            } else {
+                parsed.ranges[Sensors::HumidityIn] = {intMin, intMax};
+                parsed.ranges[Sensors::HumidityOut] = {extMin, extMax};
+            }
+        }
+
+        Logger::logInfo(QString("SD block: %1, sector %2, %3 point(s), %4 - %5")
+                            .arg(header.displayLabel())
+                            .arg(header.sector)
+                            .arg(corrected.size())
+                            .arg(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(corrected.first().timestamp))
+                                     .toString("dd.MM.yyyy HH:mm"),
+                                 QDateTime::fromSecsSinceEpoch(static_cast<qint64>(corrected.last().timestamp))
+                                     .toString("dd.MM.yyyy HH:mm")));
+        parsedBlocks.append(parsed);
+    }
+
+    if (parsedBlocks.isEmpty()) {
         emit error(QStringLiteral("SD data parsed to zero log points"));
         emit finished();
         return;
     }
 
-    // SdTimestampResolver walks the exact same blockStream and produces one entry per
-    // DataPoint block, in the same order parseLogs() emits its own DataPoint-only
-    // output for that buffer — see sdtimestampresolver.h for why they line up. Points
-    // with no ServicePoint anchor yet (before the first one in the file) are dropped —
-    // there's no way to know their real time, and a wrong-but-plausible guess would be
-    // worse than omitting them.
-    SdTimestampResolver::Result resolveResult = SdTimestampResolver::resolve(blockStream);
-    const QVector<SdTimestampResolver::Resolved> &resolved = resolveResult.dataPoints;
-
-    // --- Temporary diagnostics: not a fix, just visibility into what the resolver
-    // actually found, to distinguish "byte-misalignment produces scattered garbage
-    // anchors" from "genuine old/stale data still present on the card" from something
-    // else entirely. Remove once the real cause is confirmed. ---
-    {
-        const auto &anchors = resolveResult.serviceAnchors;
-        int backwardJumps = 0;
-        for (int i = 1; i < anchors.size(); ++i) {
-            if (anchors[i].epochSeconds < anchors[i - 1].epochSeconds)
-                ++backwardJumps;
+    // Group by device identity from the block headers.
+    QVector<DeviceEntry> devices;
+    for (const ParsedBlock &parsed : parsedBlocks) {
+        int index = -1;
+        for (int i = 0; i < devices.size(); ++i) {
+            if (devices.at(i).header.model == parsed.header.model
+                && devices.at(i).header.serial == parsed.header.serial) {
+                index = i;
+                break;
+            }
         }
-        QMap<QDate, int> perDay;
-        for (const auto &a : anchors)
-            perDay[QDateTime::fromSecsSinceEpoch(a.epochSeconds).date()]++;
-
-        Logger::logInfo(QString("SD diag: %1 block(s) total, %2 ServicePoint anchor(s), "
-                                "%3 DataPoint block(s), %4 distinct calendar date(s) among "
-                                "anchors, %5/%6 anchor-to-anchor transitions go backward in time")
-                             .arg(blockStream.size() / 6)
-                             .arg(anchors.size())
-                             .arg(resolved.size())
-                             .arg(perDay.size())
-                             .arg(backwardJumps)
-                             .arg(qMax(0, anchors.size() - 1)));
-
-        for (auto it = perDay.constBegin(); it != perDay.constEnd(); ++it) {
-            Logger::logInfo(QString("SD diag: date %1 — %2 anchor(s)")
-                                 .arg(it.key().toString("dd.MM.yyyy"))
-                                 .arg(it.value()));
+        if (index < 0) {
+            DeviceEntry entry;
+            entry.header = parsed.header;
+            devices.append(entry);
+            index = devices.size() - 1;
         }
-
-        int logCount = qMin(anchors.size(), 20);
-        for (int i = 0; i < logCount; ++i) {
-            Logger::logInfo(QString("SD diag: anchor[block %1] = %2")
-                                 .arg(anchors[i].blockIndex)
-                                 .arg(QDateTime::fromSecsSinceEpoch(anchors[i].epochSeconds)
-                                          .toString("dd.MM.yyyy HH:mm")));
-        }
-        if (anchors.size() > logCount) {
-            Logger::logInfo(QString("SD diag: ... %1 more anchor(s) ...").arg(anchors.size() - logCount));
-        }
-    }
-    // --- end diagnostics ---
-
-    ProcessedLogBatch corrected;
-    corrected.reserve(batch.size());
-    for (int k = 0; k < batch.size() && k < resolved.size(); ++k) {
-        if (!resolved[k].valid)
-            continue;
-        Data::LogPoint point = batch[k];
-        point.timestamp = static_cast<quint64>(resolved[k].epochSeconds);
-        corrected.append(point);
-    }
-    batch = corrected;
-
-    if (batch.isEmpty()) {
-        emit error(QStringLiteral("SD data contained no timestamped points (no ServicePoint "
-                                  "anchor found before any DataPoint)"));
-        emit finished();
-        return;
+        devices[index].fullBatch += parsed.batch;
+        for (const auto &[type, range] : parsed.ranges)
+            devices[index].ranges[type] = range;
     }
 
-    // SD data's ServicePoint-anchored timing isn't guaranteed monotonic in FILE order —
-    // confirmed against real data: SD storage can hold several old/leftover sessions
-    // (previous deployments/tests) in non-chronological byte order, e.g. reused fixed
-    // slots. LogRepository/the chart assume chronological order (it's what a single
-    // continuous serial read always produces), so this is sorted into that order here.
-    std::sort(batch.begin(), batch.end(), [](const Data::LogPoint &a, const Data::LogPoint &b) {
-        return a.timestamp < b.timestamp;
-    });
-
-    // Split into every contiguous recording session on the card — confirmed against
-    // real data: SD storage can hold several old/leftover sessions (previous
-    // deployments/tests). Boundary: a forward scan collecting every gap over 6 hours
-    // (comfortably bigger than any measurement interval this device supports,
-    // comfortably smaller than the multi-day-plus gaps confirmed between real
-    // leftover sessions) as a new session's start. Previously this only kept the
-    // single most recent session and discarded the rest outright; now every session
-    // is kept and exposed via detectedSessions()/selectSession() so the user can pick
-    // which recorded period to load into the chart/table/report.
+    // Per device: chronological order + contiguous recording sessions (same >6h gap
+    // rule as before, now applied INSIDE one device instead of across all of them).
     constexpr qint64 SessionGapThresholdSecs = 6 * 3600;
-    QVector<Session> sessions;
-    int segmentStart = 0;
-    for (int i = 1; i < batch.size(); ++i) {
-        qint64 gap = static_cast<qint64>(batch[i].timestamp) - static_cast<qint64>(batch[i - 1].timestamp);
-        if (gap > SessionGapThresholdSecs) {
-            sessions.append({segmentStart, i - 1});
-            segmentStart = i;
+    m_deviceLabels.clear();
+    for (DeviceEntry &device : devices) {
+        std::sort(device.fullBatch.begin(), device.fullBatch.end(),
+                  [](const Data::LogPoint &a, const Data::LogPoint &b) {
+                      return a.timestamp < b.timestamp;
+                  });
+
+        int segmentStart = 0;
+        for (int i = 1; i < device.fullBatch.size(); ++i) {
+            const qint64 gap = static_cast<qint64>(device.fullBatch[i].timestamp)
+                               - static_cast<qint64>(device.fullBatch[i - 1].timestamp);
+            if (gap > SessionGapThresholdSecs) {
+                device.sessions.append({segmentStart, i - 1});
+                segmentStart = i;
+            }
         }
+        device.sessions.append({segmentStart, static_cast<int>(device.fullBatch.size()) - 1});
+
+        device.sessionLabels.clear();
+        for (const Session &s : device.sessions) {
+            const QDateTime start = QDateTime::fromSecsSinceEpoch(
+                static_cast<qint64>(device.fullBatch.at(s.startIndex).timestamp));
+            const QDateTime end = QDateTime::fromSecsSinceEpoch(
+                static_cast<qint64>(device.fullBatch.at(s.endIndex).timestamp));
+            device.sessionLabels << QString("%1 - %2").arg(start.toString("dd.MM.yyyy HH:mm"),
+                                                           end.toString("dd.MM.yyyy HH:mm"));
+        }
+        m_deviceLabels << device.header.displayLabel();
     }
-    sessions.append({segmentStart, static_cast<int>(batch.size()) - 1});
 
-    QStringList labels;
-    labels.reserve(sessions.size());
-    for (const Session &s : sessions) {
-        const QDateTime start = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(batch[s.startIndex].timestamp));
-        const QDateTime end = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(batch[s.endIndex].timestamp));
-        labels << QString("%1 - %2").arg(start.toString("dd.MM.yyyy HH:mm"), end.toString("dd.MM.yyyy HH:mm"));
+    if (devices.size() > 1) {
+        Logger::logInfo(QString("SD: detected %1 device(s) on the card").arg(devices.size()));
     }
 
-    if (sessions.size() > 1) {
-        Logger::logInfo(QString("SD: detected %1 recording session(s) on the card").arg(sessions.size()));
-    }
-
-    m_fullBatch = batch;
-    m_sessions = sessions;
-    m_sessionLabels = labels;
-
+    m_devices = devices;
     m_lastFileSize = fileSizeBytes;
     m_lastReadDurationMs = m_readTimer.elapsed();
 
-    // Default to the newest session -- matches this feature's previous behavior
-    // (only the latest session was ever shown) as the starting point; the user can
-    // switch to an older one afterward via selectSession() without re-reading the
-    // card.
-    selectSession(m_sessions.size() - 1);
+    // Default: the device with the newest data (matches the previous "latest session"
+    // behavior); the user can switch devices/sessions without re-reading the card.
+    int newestDevice = 0;
+    qint64 newestTimestamp = -1;
+    for (int i = 0; i < m_devices.size(); ++i) {
+        const qint64 last = static_cast<qint64>(m_devices.at(i).fullBatch.last().timestamp);
+        if (last > newestTimestamp) {
+            newestTimestamp = last;
+            newestDevice = i;
+        }
+    }
+    selectDevice(newestDevice);
     emit finished();
 }
 
@@ -263,6 +283,81 @@ void SDManager::selectSession(int index)
     emit statisticsChanged();
 
     emit logDataReady(selected);
+}
+
+
+void SDManager::selectDevice(int index)
+{
+    if (index < 0 || index >= m_devices.size()) {
+        Logger::logWarning(QString("SDManager::selectDevice: index %1 out of range (0..%2)")
+                               .arg(index).arg(m_devices.size() - 1));
+        return;
+    }
+
+    m_selectedDeviceIndex = index;
+    m_fullBatch = m_devices.at(index).fullBatch;
+    m_sessions = m_devices.at(index).sessions;
+    m_sessionLabels = m_devices.at(index).sessionLabels;
+    m_selectedSessionIndex = -1;
+    emit statisticsChanged();
+
+    // Default to this device's newest session; the user can pick an older one without
+    // re-reading the card (selectSession() only re-slices already-parsed data).
+    if (!m_sessions.isEmpty())
+        selectSession(m_sessions.size() - 1);
+}
+
+QString SDManager::selectedDeviceModel() const
+{
+    return (m_selectedDeviceIndex >= 0 && m_selectedDeviceIndex < m_devices.size())
+               ? m_devices.at(m_selectedDeviceIndex).header.model
+               : QString();
+}
+
+QString SDManager::selectedDeviceSerial() const
+{
+    return (m_selectedDeviceIndex >= 0 && m_selectedDeviceIndex < m_devices.size())
+               ? m_devices.at(m_selectedDeviceIndex).header.serial
+               : QString();
+}
+
+QString SDManager::selectedDeviceNextCalibrationDate() const
+{
+    if (m_selectedDeviceIndex < 0 || m_selectedDeviceIndex >= m_devices.size())
+        return QString();
+    const QDate production = m_devices.at(m_selectedDeviceIndex).header.productionDate;
+    if (!production.isValid())
+        return QString();
+    // Same rule as the reference tool's thReCheckDate: production date + 2 years.
+    return production.addYears(2).toString("dd.MM.yyyy");
+}
+
+bool SDManager::hasControlRange(Sensors::ReadingType type) const
+{
+    if (m_selectedDeviceIndex < 0 || m_selectedDeviceIndex >= m_devices.size())
+        return false;
+    return m_devices.at(m_selectedDeviceIndex).ranges.count(type) > 0;
+}
+
+int SDManager::controlRangeLower(Sensors::ReadingType type) const
+{
+    if (!hasControlRange(type))
+        return 0;
+    return m_devices.at(m_selectedDeviceIndex).ranges.at(type).first;
+}
+
+int SDManager::controlRangeUpper(Sensors::ReadingType type) const
+{
+    if (!hasControlRange(type))
+        return 0;
+    return m_devices.at(m_selectedDeviceIndex).ranges.at(type).second;
+}
+
+QString SDManager::lastModelType() const
+{
+    // Kept under the old name for existing callers; the model now comes from the block
+    // header of the selected device, not from the (legacy) readFile() argument.
+    return selectedDeviceModel();
 }
 
 void SDManager::onWorkerError(const QString &message)

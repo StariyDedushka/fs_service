@@ -35,5 +35,12 @@ void SDReaderWorker::readFile(const QString &filePath)
         return;
     }
 
-    emit extracted(data.size(), result.headerSectorPayload, result.blockStream, result.unknownBlockCount);
+    const QVector<SdDeviceBlock> blocks = SdLogExtractor::splitByHeader(result);
+    if (blocks.isEmpty()) {
+        emit error(QStringLiteral("SD data file has data records but no device block "
+                                  "headers: %1").arg(filePath));
+        return;
+    }
+
+    emit extracted(data.size(), blocks, result.unknownBlockCount);
 }

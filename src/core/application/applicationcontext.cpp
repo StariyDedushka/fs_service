@@ -254,27 +254,50 @@ void ApplicationContext::initConnections()
             m_tableIntervals, &TableModelIntervals::fillFromDeviceData, Qt::QueuedConnection);
 
     // === SD card import: same LogRepository, same existing pipeline, different source.
-    // SDManager already emits a fully-parsed ProcessedLogBatch (parsed via the same
-    // AbstractSerialProtocol::parseLogs() the serial path uses) and already runs this
-    // handler on the main thread, so no Qt::QueuedConnection is needed here. ===
+    // SDManager already emits an already-parsed ProcessedLogBatch on the main thread,
+    // and now also carries the device identity read from the block header (model,
+    // serial, factory calibration date) plus any control ranges found in the block.
+    // Order matters: identity and ranges must be in DeviceStatus BEFORE setLogData(),
+    // because LogRepository scores points against the control ranges it is given. ===
     connect(m_sdManager, &SDManager::logDataReady,
             this, [this](const ProcessedLogBatch &data) {
+        const QString type = m_sdManager->lastModelType();
+        m_deviceStatus->setIdentityFromSdRead(
+            type,
+            m_sdManager->selectedDeviceSerial(),
+            QDate()); // set below together with the next-calibration date
+
+        // The card may hold 102 and 212 blocks; switching devices must not leave the
+        // previous device's ranges behind (they would be scored as violations).
+        for (Sensors::ReadingType sensor : {Sensors::TemperatureIn, Sensors::TemperatureOut,
+                                           Sensors::HumidityIn, Sensors::HumidityOut}) {
+            m_deviceStatus->setControlRange(sensor, 0, 0);
+        }
+        for (Sensors::ReadingType sensor : {Sensors::TemperatureIn, Sensors::TemperatureOut,
+                                           Sensors::HumidityIn, Sensors::HumidityOut}) {
+            if (m_sdManager->hasControlRange(sensor)) {
+                m_deviceStatus->setControlRange(sensor,
+                                                m_sdManager->controlRangeLower(sensor),
+                                                m_sdManager->controlRangeUpper(sensor));
+            }
+        }
+
+        // Reports print "Следующая поверка" = factory date + 2 years (same rule as the
+        // reference tool); SDManager derives it from the block header's THDate.
+        const QDate nextCalibration = QDate::fromString(
+            m_sdManager->selectedDeviceNextCalibrationDate(), "dd.MM.yyyy");
+        if (nextCalibration.isValid())
+            m_deviceStatus->setIdentityFromSdRead(type, m_sdManager->selectedDeviceSerial(),
+                                                  nextCalibration.addYears(-2));
+
+        m_exportManager->setActiveTable(type);
+        m_exportManager->setActivePdf(type);
+
         m_logRepository->setLogData(data,
             m_deviceStatus->getControlRangeLower(Sensors::TemperatureIn),
             m_deviceStatus->getControlRangeUpper(Sensors::TemperatureIn),
             m_deviceStatus->getControlRangeLower(Sensors::HumidityIn),
             m_deviceStatus->getControlRangeUpper(Sensors::HumidityIn));
-    });
-
-    // SD path has no deviceFound-equivalent signal (see the deviceFound handler below
-    // for the live-path counterpart) — reuse the model type SDManager cached from the
-    // readFile() call so SD-only sessions can still generate a report.
-    connect(m_sdManager, &SDManager::logDataReady,
-            this, [this](const ProcessedLogBatch &) {
-        const QString type = m_sdManager->lastModelType();
-        m_deviceStatus->setModelFromSdRead(type);
-        m_exportManager->setActiveTable(type);
-        m_exportManager->setActivePdf(type);
     });
 
     connect(m_serialManager, &SerialManager::inspectionDatesReadFinished,

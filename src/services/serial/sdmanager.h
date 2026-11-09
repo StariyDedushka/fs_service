@@ -7,8 +7,10 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QStringList>
+#include <map>
 #include <memory>
 #include "data_structures.h"
+#include "sdblockheader.h"
 
 class QThread;
 class QTimer;
@@ -64,6 +66,19 @@ class SDManager : public QObject
     Q_PROPERTY(QStringList detectedSessions READ detectedSessions NOTIFY statisticsChanged)
     Q_PROPERTY(int selectedSessionIndex READ selectedSessionIndex NOTIFY statisticsChanged)
 
+    // Devices found on the card. Unlike the old assumption ("the SD format carries no
+    // model/serial"), every data block's 512-byte header DOES carry the model ("102"/
+    // "212") and the six-digit serial, plus the block's first/last data time -- that is
+    // how the customer's reference tool labels blocks. A single card can contain data
+    // from several devices, so the UI lists them and the selected one drives both the
+    // parse protocol and the report template/name.
+    Q_PROPERTY(QStringList detectedDevices READ detectedDevices NOTIFY statisticsChanged)
+    Q_PROPERTY(int selectedDeviceIndex READ selectedDeviceIndex NOTIFY statisticsChanged)
+    Q_PROPERTY(QString selectedDeviceModel READ selectedDeviceModel NOTIFY statisticsChanged)
+    Q_PROPERTY(QString selectedDeviceSerial READ selectedDeviceSerial NOTIFY statisticsChanged)
+    Q_PROPERTY(QString selectedDeviceNextCalibrationDate READ selectedDeviceNextCalibrationDate
+                   NOTIFY statisticsChanged)
+
     // Reactive card presence — polled independently of any device connection, so the
     // UI can enable reading the moment a FARMSIBSD-named volume shows up, whether or
     // not a device is connected or even in the room. cardPresent reflects the volume
@@ -92,6 +107,16 @@ public:
     QDateTime lastPeriodEnd() const { return m_lastPeriodEnd; }
     QStringList detectedSessions() const { return m_sessionLabels; }
     int selectedSessionIndex() const { return m_selectedSessionIndex; }
+    QStringList detectedDevices() const { return m_deviceLabels; }
+    int selectedDeviceIndex() const { return m_selectedDeviceIndex; }
+    QString selectedDeviceModel() const;
+    QString selectedDeviceSerial() const;
+    QString selectedDeviceNextCalibrationDate() const;
+    // Latest control ranges decoded from this device's range ServicePoints (212 only;
+    // 102 carries its range inside the data records instead). No entry = not present.
+    bool hasControlRange(Sensors::ReadingType type) const;
+    int controlRangeLower(Sensors::ReadingType type) const;
+    int controlRangeUpper(Sensors::ReadingType type) const;
     // Re-slices the full (uncut, all-sessions) batch from the most recent read down
     // to just the session at `index` (as ordered in detectedSessions()) and re-emits
     // it through logDataReady() -- same downstream path (LogRepository::setLogData())
@@ -99,11 +124,16 @@ public:
     // chart/table/report without re-reading the card. No-op if `index` is out of
     // range or no read has happened yet.
     Q_INVOKABLE void selectSession(int index);
+    // Switches to another device found on the card (re-slices its already-parsed data;
+    // no re-read). Selects that device's newest session.
+    Q_INVOKABLE void selectDevice(int index);
     // The model type passed into the most recent readFile() call — SDManager has no
     // deviceFound-equivalent signal (deliberately independent of any live device), so
     // ApplicationContext reads this back after logDataReady() to wire up the exporter/
     // device-identity the same way the live serial path does off deviceFound.
-    QString lastModelType() const { return m_pendingModelType; }
+    // The model of the currently selected device (from its block header). Kept under
+    // the old name because ApplicationContext already reads it after logDataReady().
+    QString lastModelType() const;
 
     bool cardPresent() const { return m_cardPresent; }
     QString cardVolumeName() const { return m_sdVolumeName; }
@@ -121,8 +151,8 @@ signals:
     void cardPresenceChanged();
 
 private slots:
-    void onExtracted(qint64 fileSizeBytes, const QByteArray &headerSectorPayload,
-                     const QByteArray &blockStream, int unknownBlockCount);
+    void onExtracted(qint64 fileSizeBytes, const QVector<SdDeviceBlock> &blocks,
+                     int unknownBlockCount);
     void onWorkerError(const QString &message);
     void checkCardPresence();
 
@@ -151,10 +181,25 @@ private:
     // m_sessions marks each contiguous run's [start, end] index range within it.
     // selectSession() slices from m_fullBatch, never re-reads the card.
     struct Session { int startIndex; int endIndex; };
+
+    // One physical device found on the card (unique model + serial), with all of its
+    // blocks merged chronologically and split into recording sessions.
+    struct DeviceEntry {
+        SdBlockHeader header;              // identity/date from its first block
+        ProcessedLogBatch fullBatch;       // all blocks of this device, sorted by time
+        QVector<Session> sessions;
+        QStringList sessionLabels;
+        std::map<Sensors::ReadingType, std::pair<int, int>> ranges;
+    };
+
     ProcessedLogBatch m_fullBatch;
     QVector<Session> m_sessions;
     QStringList m_sessionLabels;
     int m_selectedSessionIndex = -1;
+
+    QVector<DeviceEntry> m_devices;
+    QStringList m_deviceLabels;
+    int m_selectedDeviceIndex = -1;
 };
 
 #endif // SDMANAGER_H

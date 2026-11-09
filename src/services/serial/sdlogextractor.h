@@ -3,6 +3,9 @@
 #define SDLOGEXTRACTOR_H
 
 #include <QByteArray>
+#include <QVector>
+
+#include "sdblockheader.h"
 
 // Container-format extraction result. Neither field here is interpreted —
 // SdLogExtractor only strips SD-specific container framing, it does not decode device
@@ -31,6 +34,17 @@ struct SdExtractionResult
     // Not surfaced any further than a log line; no point building structure around it
     // unless something downstream actually needs it.
     int unknownBlockCount = 0;
+
+    // Every block header encountered, in file order. Unlike the old assumption, these
+    // DO identify the device (model + 6-digit serial) and the block's first/last data
+    // time — the reference tool labels blocks straight from them.
+    QVector<SdBlockHeader> headers;
+
+    // Parallel to blockStream's 6-byte records: index into `headers` of the block each
+    // record belongs to (-1 before the first header). Lets the caller split one card
+    // that carries 102 and 212 data into per-device streams instead of parsing
+    // everything with one protocol.
+    QVector<int> blockHeaderIndex;
 };
 
 // Ported from a reference C# tool (THDataParser/Form1.cs) that reverse-engineered the
@@ -56,6 +70,10 @@ class SdLogExtractor
 {
 public:
     static SdExtractionResult extract(const QByteArray &fileData);
+    // Groups blockStream into one 6-byte-record stream per block header, keeping the
+    // original file order inside each group. Records that precede every header are
+    // dropped (nothing identifies their device).
+    static QVector<SdDeviceBlock> splitByHeader(const SdExtractionResult &result);
 };
 
 #endif // SDLOGEXTRACTOR_H

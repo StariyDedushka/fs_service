@@ -113,6 +113,11 @@ public:
     // SDCardPage.qml. No-ops while a device is actually connected, so it can never
     // clobber real (live) device identity with an SD read for a different model.
     Q_INVOKABLE void setModelFromSdRead(const QString &modelType);
+    // SD blocks carry the full identity in their header, so an SD-only session can now
+    // show the real model, serial number and factory calibration date in reports
+    // (previously every SD report was labelled 102 with no serial/date at all).
+    void setIdentityFromSdRead(const QString &modelType, const QString &serial,
+                               const QDate &verificationDate);
 
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;
