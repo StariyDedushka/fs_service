@@ -28,3 +28,20 @@ target_link_libraries(test_log_timestamp_types
 )
 
 add_test(NAME test_log_timestamp_types COMMAND test_log_timestamp_types)
+
+# Twice-daily journal rule (customer complaint R4/R10/R12) -- pure aggregation,
+# taken from the reference tool's Journal::calculateRangeOfEachDay().
+qt_add_executable(test_journal_aggregator
+    reports/test_journal_aggregator.cpp
+)
+
+target_link_libraries(test_journal_aggregator
+    PRIVATE
+    Qt6::Test
+    reports
+    # reports links utils PRIVATE, so its public include dir (data_structures.h)
+    # doesn't propagate to this consumer.
+    utils
+)
+
+add_test(NAME test_journal_aggregator COMMAND test_journal_aggregator)

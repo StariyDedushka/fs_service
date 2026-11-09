@@ -1,5 +1,6 @@
 // abstractpdfexporter.cpp
 #include "abstractpdfexporter.h"
+#include "journalaggregator.h"
 #include <QPdfWriter>
 #include <QPainter>
 #include <QPageSize>
@@ -251,27 +252,13 @@ void AbstractPdfExporter::drawStandardReport(const QString &filePath)
     emit generated();
 }
 
-namespace {
-// Journal sampling rule -- matches the customer's reference tool exactly
-// (FSTool's Journal::calculateRangeOfEachDay()): each calendar day is split at 12:00
-// into two halves, and a half's cell holds the arithmetic MEAN of every log point in
-// that half. Entries before noon -> the 08:00 row, entries from noon on -> the 20:00
-// row; a half with no entries is left blank ("-"), same as the reference.
-//
-// This replaces the earlier "nearest point to 08:00/20:00, tolerance ±6 h" guess,
-// which put a session that only ran 12:30-14:05 into the 08:00 row (the customer's
-// complaint R4/R12) -- with the real rule that session belongs to the 20:00 row.
-constexpr int kJournalNoonHour = 12;
-}
-
-// Deliberately doesn't emit generated()/generationError() or call openPDF(): this
-// is always invoked as a second, supplementary step right after
-// drawStandardReport() already has (see PdfExporter102/212::createPdf()), which
-// already surfaces exactly one success popup/sound and opens exactly one PDF
-// per "Generate Report" click -- doing the same here a second time would fire that
-// popup/sound twice and pop a second PDF viewer window for one user action. The
-// journal file is still written in full; it just lands quietly next to the main
-// report instead of separately announcing itself.
+// Journal report. The twice-daily sampling rule itself lives in journalaggregator.h/
+// .cpp (pure, unit-tested); this function only lays the rows out on the page.
+// It deliberately doesn't emit generated()/generationError(): it is always invoked
+// as a second, supplementary step right after drawStandardReport() already has (see
+// PdfExporter102/212::createPdf()), which already surfaces exactly one success
+// popup/sound per click -- emitting here would fire it twice. The file does open
+// itself (openPDF below), because the customer wants all produced reports visible.
 void AbstractPdfExporter::drawJournalReport(const QString &filePath)
 {
     if (!m_dataProvider) {
@@ -320,46 +307,10 @@ void AbstractPdfExporter::drawJournalReport(const QString &filePath)
         y += 60;
     }
 
-    // --- Compute the twice-daily rows: mean per 12-hour half, see the rule above ---
+    // --- Compute the twice-daily rows (see journalaggregator.h for the exact rule,
+    // shared with the unit test) ---
     const bool external = m_dataProvider->getIsExternalSensor();
-
-    struct HalfAccumulator {
-        double tempSum = 0.0;
-        double humidSum = 0.0;
-        int count = 0;
-    };
-    struct DayAccumulator {
-        HalfAccumulator firstHalf;   // before noon  -> 08:00 row
-        HalfAccumulator secondHalf;  // noon and on  -> 20:00 row
-    };
-
-    QMap<QDate, DayAccumulator> perDay;
-    for (const auto &point : data) {
-        const QDateTime ts = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(point.timestamp));
-        DayAccumulator &day = perDay[ts.date()];
-        HalfAccumulator &half = ts.time().hour() < kJournalNoonHour ? day.firstHalf : day.secondHalf;
-        half.tempSum += external ? point.tempCOut : point.tempCIn;
-        half.humidSum += external ? point.humidityOut : point.humidityIn;
-        ++half.count;
-    }
-
-    struct Row { QDate date; QString time; QString temp; QString humid; };
-    QVector<Row> rows;
-
-    auto average = [](double sum, int count) {
-        return count > 0 ? QString::number(sum / count, 'f', 1).replace('.', ',') : QString();
-    };
-
-    // Only days that actually have log entries get rows (the reference tool iterates
-    // its entries, it does not pad empty calendar days between them).
-    for (auto it = perDay.constBegin(); it != perDay.constEnd(); ++it) {
-        rows.append({it.key(), QStringLiteral("08:00"),
-                     average(it->firstHalf.tempSum, it->firstHalf.count),
-                     average(it->firstHalf.humidSum, it->firstHalf.count)});
-        rows.append({it.key(), QStringLiteral("20:00"),
-                     average(it->secondHalf.tempSum, it->secondHalf.count),
-                     average(it->secondHalf.humidSum, it->secondHalf.count)});
-    }
+    const QVector<JournalRow> rows = JournalAggregator::buildRows(data, external);
 
     // --- Table: Дата | Время | T,°C | Rh,% | Примечание -- Примечание deliberately
     // left blank (a printed form field for a manual remark), matching the reference
@@ -409,7 +360,7 @@ void AbstractPdfExporter::drawJournalReport(const QString &filePath)
                 drawColumnHeader();
             }
 
-            const Row &row = rows.at(i);
+            const JournalRow &row = rows.at(i);
             const bool dayShade = (i / 2) % 2 == 1;
             painter.setPen(Qt::NoPen);
             painter.setBrush(dayShade ? kSurfaceMuted : Qt::white);

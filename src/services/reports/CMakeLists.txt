@@ -1,6 +1,9 @@
 add_library(reports STATIC
     abstractpdfexporter.h
     abstractpdfexporter.cpp
+    # Journal row aggregation kept in its own pure module (unit-tested).
+    journalaggregator.h
+    journalaggregator.cpp
     chartexportbridge.h
     chartexportbridge.cpp
     pdfexportersi3k.cpp
