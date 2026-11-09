@@ -71,6 +71,21 @@ The daemon executable (`appfs_service_daemon`/`.exe`) is intentionally **not**
 versioned — it's an internal/background component, not user-facing, and versioning it
 would need its own OUTPUT_NAME plus updates to both wrapper scripts for no real benefit.
 
+## The daemon shares this version
+
+`daemon/` (`appfs_service_daemon`) is built as a subdirectory of the same CMake
+project and takes its version from the same repo-root `VERSION` file: its
+`project(fs_service_daemon VERSION ${FS_SERVICE_VERSION})` reads the variable the
+root `CMakeLists.txt` parsed out of `VERSION`, and `daemon/src/core/version.h.in`
+turns that into its own `APP_VERSION` for the startup log header. One version per
+release, so a daemon log line can never report a version that doesn't match the GUI
+it was shipped with (it used to be a separate 0.1 alongside a 1.2.0 GUI, which is
+exactly what confused users reading the then-shared log file).
+
+The daemon's *executable filename* is still unversioned on purpose — it is an
+internal/background component, not user-facing, and versioning it would need its own
+`OUTPUT_NAME` plus updates to both wrapper scripts for no real benefit.
+
 ## Windows executable metadata
 
 `src/core/version.rc.in` → `configure_file()` → `generated/version.rc`, added to the

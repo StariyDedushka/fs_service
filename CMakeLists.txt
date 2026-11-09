@@ -173,20 +173,16 @@ if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
-# fs_service_daemon is a separate project that lives in a sibling directory
-# (../fs_service_daemon), not nested inside this repo — add_subdirectory() needs an
-# explicit BINARY_DIR whenever SOURCE_DIR sits outside the current source tree,
-# otherwise CMake tries to map its build files onto a path outside this project's
-# binary tree and fails. Building it here (rather than requiring a separate build)
-# is what makes `cmake --build .` produce both fs_service.exe/appfs_service_daemon.exe
-# from one configure/build pass. Warns and skips (doesn't hard-fail) when the sibling
-# checkout isn't present, so fs_service alone still configures on its own.
-set(FS_SERVICE_DAEMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../fs_service_daemon")
-if(EXISTS "${FS_SERVICE_DAEMON_DIR}/CMakeLists.txt")
-    add_subdirectory(${FS_SERVICE_DAEMON_DIR} ${CMAKE_CURRENT_BINARY_DIR}/fs_service_daemon)
-else()
-    message(WARNING "fs_service_daemon not found at ${FS_SERVICE_DAEMON_DIR} -- appfs_service_daemon will not be built. Place it as a sibling directory of fs_service to include it.")
-endif()
+# The companion daemon (device watcher that launches the GUI) lives in this repo
+# under daemon/ and is always built here -- one configure/build pass produces both
+# fs_service and appfs_service_daemon, and the two ship in the same installer/RPM
+# under the same VERSION tag. It cannot be built on its own: it links the `utils`
+# library defined by src/utils above. See docs/claude/architecture.md.
+#
+# The explicit BINARY_DIR keeps the historical "fs_service_daemon" build directory
+# name, which deploy/linux/fs-service.spec's %{_vpath_builddir}/fs_service_daemon/...
+# install path relies on.
+add_subdirectory(daemon ${CMAKE_CURRENT_BINARY_DIR}/fs_service_daemon)
 
 # Создаем исполняемый файл
 qt_add_executable(${PROJECT_NAME}
@@ -225,8 +221,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
     AUTOGEN_BUILD_DIR ${CMAKE_CURRENT_BINARY_DIR}/fs_service_autogen
-    # Same relocatable-RPATH fix as appfs_service_daemon (see fs_service_daemon's
-    # CMakeLists.txt for why) -- purely additive, its existing wrapper-based launch
+    # Same relocatable-RPATH fix as appfs_service_daemon (see daemon/CMakeLists.txt
+    # for why) -- purely additive, its existing wrapper-based launch
     # is unaffected, this just makes the raw binary correct too if ever launched
     # directly (e.g. by an OS-level autostart entry). Second entry
     # (FS_SERVICE_QT_LIB_DIR, set above) is what makes running the raw build-tree

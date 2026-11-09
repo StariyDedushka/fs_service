@@ -77,41 +77,19 @@ else
     exit 1
 fi
 
-# --- fs_service_daemon: optional, sibling-directory project ---
-# Mirrors the same optional-inclusion pattern as the root CMakeLists.txt's
-# add_subdirectory(../fs_service_daemon ...) and the Windows installer script:
-# bundled automatically if the sibling checkout is present, skipped (not an error)
-# otherwise. Packaged from its last commit (git archive HEAD), same reproducibility
-# rationale — and same caveat — as fs_service's own tarball above: an uncommitted
-# working tree there won't be reflected in the RPM unless committed first.
-DAEMON_DIR="$PROJECT_ROOT/../fs_service_daemon"
-WITH_DAEMON=0
-if [ -f "$DAEMON_DIR/CMakeLists.txt" ]; then
-    WITH_DAEMON=1
-    if git -C "$DAEMON_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        if [ -n "$(git -C "$DAEMON_DIR" status --porcelain)" ]; then
-            echo "WARNING: fs_service_daemon has uncommitted changes — it will be packaged" >&2
-            echo "  from its last commit (git archive HEAD), NOT its working tree. Commit" >&2
-            echo "  first if you want them included." >&2
-        fi
-        git -C "$DAEMON_DIR" archive --format=tar.gz --prefix="fs_service_daemon/" \
-            -o "$RPMBUILD_ROOT/SOURCES/fs_service_daemon.tar.gz" HEAD
-    else
-        tar --transform "s,^,fs_service_daemon/," -czf "$RPMBUILD_ROOT/SOURCES/fs_service_daemon.tar.gz" \
-            --exclude=build -C "$DAEMON_DIR" .
-    fi
-    cp "$SCRIPT_DIR/fs-service-daemon-wrapper.sh" "$RPMBUILD_ROOT/SOURCES/"
-    echo "Bundling fs_service_daemon (found at $DAEMON_DIR)"
-else
-    echo "NOTE: fs_service_daemon not found at $DAEMON_DIR — packaging fs_service alone." >&2
-fi
+# --- fs_service_daemon launcher wrapper ---
+# The daemon itself is part of this repo (daemon/) and is built by the same
+# %cmake/%cmake_build pass further below -- there is no separate source tarball or
+# sibling checkout to assemble any more. Only its /usr/bin launcher wrapper, which
+# points the dynamic loader at the bundled Qt libs and execs the real binary, is an
+# extra SOURCE file.
+cp "$SCRIPT_DIR/fs-service-daemon-wrapper.sh" "$RPMBUILD_ROOT/SOURCES/"
 
 # --- Build ---
 rpmbuild -ba "$RPMBUILD_ROOT/SPECS/fs-service.spec" \
     --define "_topdir $RPMBUILD_ROOT" \
     --define "qt_prefix $QT_PREFIX" \
-    --define "app_version $APP_VERSION" \
-    --define "with_daemon $WITH_DAEMON"
+    --define "app_version $APP_VERSION"
 
 echo
 echo "Done. RPM(s):"

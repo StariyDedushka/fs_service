@@ -32,16 +32,15 @@ deploy\windows\build_installer.ps1 -QtDir C:\Qt\6.10.2\msvc2022_64
 
 Output: `dist\FSServiceSetup-<version>.exe`.
 
-## fs_service_daemon is bundled automatically, if present
+## fs_service_daemon ships in the same installer
 
-If `fs_service_daemon` is checked out as a **sibling directory** of `fs_service`
-(i.e. `..\fs_service_daemon` relative to this repo), the root `CMakeLists.txt` pulls
-it in as a subproject (`add_subdirectory`), so the single build this script runs
-produces `appfs_service_daemon.exe` alongside `fs_service.exe` — no separate build
-step. This script then stages and packages both into the same installer
-automatically. If the sibling checkout isn't present, CMake logs a warning (not an
-error) and only `fs_service.exe` gets built/packaged — this script mirrors that: a
-missing daemon build is a warning here too, not a failure.
+The daemon is part of this repo (`daemon/`) and the root `CMakeLists.txt` builds it
+as a subdirectory, so the single build this script runs always produces
+`appfs_service_daemon.exe` alongside `fs_service.exe` — no separate build step and
+no sibling checkout. A missing daemon build is a hard error here, not a warning: a
+setup package silently shipped without the daemon would install an app whose
+autostart never works. This script stages and packages both into the same installer
+automatically.
 
 **Not done here, a deliberate scope call**: no Start Menu shortcut, autostart entry,
 or scheduled task was added for the daemon — it's staged into `{app}` alongside

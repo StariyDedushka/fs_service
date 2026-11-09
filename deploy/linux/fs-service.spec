@@ -50,14 +50,10 @@ Source0:        %{name}-%{version}.tar.gz
 Source1:        fs-service.desktop
 Source2:        fs-service.png
 Source3:        fs-service-wrapper.sh
-# fs_service_daemon is a separate, sibling-directory project (see the root
-# CMakeLists.txt's add_subdirectory(../fs_service_daemon ...)) — optional, only
-# declared/packaged when build_rpm.sh actually found that checkout and passed
-# --define "with_daemon 1". See deploy/linux/README.md.
-%if 0%{?with_daemon}
-Source4:        fs_service_daemon.tar.gz
-Source5:        fs-service-daemon-wrapper.sh
-%endif
+# fs_service_daemon is built from this same source tree (daemon/ in the repo root)
+# by the same %cmake/%cmake_build pass below -- no separate source tarball, and it is
+# no longer optional. Only its /usr/bin launcher wrapper is an additional SOURCE file.
+Source4:        fs-service-daemon-wrapper.sh
 
 BuildRequires:  cmake >= 3.16
 BuildRequires:  gcc-c++
@@ -84,13 +80,6 @@ than relying on system Qt packages.
 
 %prep
 %autosetup
-# Extracted as a sibling of this source tree (not nested inside it), matching the
-# exact relative path the root CMakeLists.txt's add_subdirectory(../fs_service_daemon
-# ...) expects — %{SOURCE4}'s tarball already has "fs_service_daemon/" as its own
-# top-level directory, so extracting into ".." lands it exactly there.
-%if 0%{?with_daemon}
-tar -xzf %{SOURCE4} -C ..
-%endif
 
 %build
 # FS_SERVICE_DEV_RPATH=OFF: without it, the built binaries' RPATH bakes in this
@@ -195,10 +184,9 @@ cp -aL %{qt_prefix}/libexec/QtWebEngineProcess %{buildroot}/opt/fs_service/libex
 cp -a %{qt_prefix}/resources %{buildroot}/opt/fs_service/resources
 cp -a %{qt_prefix}/translations %{buildroot}/opt/fs_service/translations
 
-%if 0%{?with_daemon}
 # --- fs_service_daemon binary + launcher wrapper ---
 install -Dm755 %{_vpath_builddir}/fs_service_daemon/appfs_service_daemon %{buildroot}/opt/fs_service/bin/appfs_service_daemon
-install -Dm755 %{SOURCE5} %{buildroot}%{_bindir}/fs_service_daemon
+install -Dm755 %{SOURCE4} %{buildroot}%{_bindir}/fs_service_daemon
 
 # Its Qt dependency set (Core/SerialPort/Gui) is a strict subset of fs_service's own
 # (already bundled above), but re-run ldd against it anyway rather than assuming
@@ -209,16 +197,13 @@ install -Dm755 %{SOURCE5} %{buildroot}%{_bindir}/fs_service_daemon
 LD_LIBRARY_PATH=%{qt_prefix}/lib ldd %{_vpath_builddir}/fs_service_daemon/appfs_service_daemon | awk '{print $3}' | grep -E "^%{qt_prefix}/lib/" | while read -r lib; do
     cp -Ln "$lib" %{buildroot}/opt/fs_service/lib/
 done
-%endif
 
 %files
 /opt/fs_service/
 %{_bindir}/fs_service
 %{_datadir}/applications/fs-service.desktop
 %{_datadir}/icons/hicolor/256x256/apps/fs-service.png
-%if 0%{?with_daemon}
 %{_bindir}/fs_service_daemon
-%endif
 
 %changelog
 * Thu Sep 10 2026 fs_corp <fs_corp@example.invalid> - 0.1-1

@@ -131,8 +131,9 @@ a `connected` bool and stop/restart the timer. All of this logic has been supers
 external daemon + command-line `device`/`port` args approach used in `main.cpp` today.
 
 **Actual daemon interaction model**: the real background daemon is a *separate
-executable/process*, external to this repo (not found under `src/`). It detects a
-connected device on its own, then launches `fs_service <device> <port>` as a subprocess.
+executable/process*, built from this repo's `daemon/` directory (`appfs_service_daemon`)
+and shipped in the same installer/RPM. It detects a connected device on its own, then
+launches `fs_service <device> <port> --launch-mode daemon` as a subprocess.
 `main.cpp`/`ApplicationContext` consume those two positional args to skip device discovery
 and jump straight to a connected state (`daemonFoundDevice` signal, see commit
 `6af6a43`). Whether the GUI actually shows during that daemon-triggered run is controlled

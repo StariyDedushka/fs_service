@@ -22,29 +22,18 @@ QT_PREFIX=/home/you/Qt/6.11.0/gcc_64 deploy/linux/build_rpm.sh
 
 Output lands in `~/rpmbuild/RPMS/x86_64/fs-service-<version>-1.<dist>.x86_64.rpm`.
 
-## fs_service_daemon is bundled automatically, if present
+## fs_service_daemon ships in the same .rpm
 
-If `fs_service_daemon` is checked out as a **sibling directory** of `fs_service`
-(`../fs_service_daemon` relative to this repo — same layout the root
-`CMakeLists.txt`'s `add_subdirectory(../fs_service_daemon ...)` expects), this script
-packages it into the same `.rpm` automatically: `appfs_service_daemon` under
-`/opt/fs_service/bin/`, plus a `/usr/bin/fs_service_daemon` wrapper (same pattern as
-`fs_service`'s own `/usr/bin/fs_service` — points the dynamic loader at the bundled
-Qt libs, then execs the real binary). Its Qt dependency set (Core/SerialPort/Gui) is
-a strict subset of what's already bundled for fs_service, so no separate lib/plugin
-directory is needed — `ldd` is still re-run against it independently rather than
-assuming that, for the same "not hand-guessed" reason the rest of this script
-already uses.
-
-If the sibling checkout isn't present, this script just packages fs_service alone
-(a note on stderr, not an error) — same graceful-skip behavior as the CMake and
-Windows-installer side.
-
-**Packaged from `git archive HEAD`, same as fs_service itself**: if
-`fs_service_daemon` has uncommitted changes, this script warns and packages its last
-*commit*, not the working tree — commit there first if you want local changes
-included. (The Windows installer script doesn't have this caveat — it builds
-directly from whatever's on disk, no git-archive step for either project.)
+The daemon is part of this repo (`daemon/`) and is built by the same
+`%cmake`/`%cmake_build` pass as the GUI, so this script always packages it: no
+sibling checkout to assemble, no separate source tarball, and no "package the GUI
+alone" fallback. It lands as `appfs_service_daemon` under `/opt/fs_service/bin/`,
+plus a `/usr/bin/fs_service_daemon` wrapper (same pattern as `fs_service`'s own
+`/usr/bin/fs_service` — points the dynamic loader at the bundled Qt libs, then execs
+the real binary). Its Qt dependency set (Core/SerialPort/Gui) is a strict subset of
+what's already bundled for fs_service, so no separate lib/plugin directory is
+needed — `ldd` is still re-run against it independently rather than assuming that,
+for the same "not hand-guessed" reason the rest of this script already uses.
 
 **Not done here, a deliberate scope call** (matching the Windows side): no autostart
 mechanism (systemd unit, udev rule, etc.) was added — `fs_service_daemon` is

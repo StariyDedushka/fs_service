@@ -4,13 +4,12 @@
 
 .DESCRIPTION
   1. Configures + builds the project in Release mode against a Qt 6.10+ install.
-     If fs_service_daemon is checked out as a sibling directory of fs_service
-     (..\fs_service_daemon), the root CMakeLists.txt pulls it in as a subproject
-     automatically, so this one build also produces appfs_service_daemon.exe -
-     nothing else to run for that.
-  2. Runs windeployqt to stage fs_service.exe (and appfs_service_daemon.exe, if
-     built) plus every Qt/WebEngine runtime file either needs (DLLs, plugins,
-     qml modules, QtWebEngineProcess.exe + its resources).
+     The companion daemon lives in this repo (daemon/) and is built by the same
+     configure/build pass, so this one build also produces
+     appfs_service_daemon.exe - nothing else to run for that.
+  2. Runs windeployqt to stage fs_service.exe and appfs_service_daemon.exe plus
+     every Qt/WebEngine runtime file either needs (DLLs, plugins, qml modules,
+     QtWebEngineProcess.exe + its resources).
   3. Compiles deploy\windows\fs_service.iss with Inno Setup (ISCC.exe) into a
      single setup .exe under dist\.
 
@@ -123,18 +122,15 @@ try {
     if (-not $ExeItem) { throw "fs_service*.exe not found anywhere under $BuildDir after a build that reported success - this shouldn't happen; check the build output above." }
     Write-Host "Built: $($ExeItem.FullName)"
 
-    # fs_service_daemon is pulled in as a sibling-directory subproject by the root
-    # CMakeLists.txt (add_subdirectory(../fs_service_daemon ...)) when that checkout is
-    # present next to fs_service, so the same build above already produced it too -
-    # nothing extra to configure/build here. Optional, not required: CMake only warns
-    # (doesn't fail) if the sibling directory is missing, so this script mirrors that -
-    # package it if it built, skip it (with a warning, not an error) if it didn't.
+    # fs_service_daemon is built from daemon/ in this repo by the root CMakeLists.txt
+    # (add_subdirectory(daemon ...)), so the same build above always produces
+    # appfs_service_daemon.exe - nothing extra to configure/build here. Missing it is
+    # a hard error, not a warning: the installer is the only way users get autostart,
+    # and a setup package silently shipped without the daemon is exactly the
+    # "works until they restart" failure this project already had.
     $DaemonExeItem = Get-ChildItem -Path $BuildDir -Recurse -Filter "appfs_service_daemon.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($DaemonExeItem) {
-        Write-Host "Built: $($DaemonExeItem.FullName)"
-    } else {
-        Write-Warning "appfs_service_daemon.exe not found under $BuildDir - fs_service_daemon wasn't present as a sibling directory at configure time, so the installer will package fs_service alone. See CMakeLists.txt if this is unexpected."
-    }
+    if (-not $DaemonExeItem) { throw "appfs_service_daemon.exe not found anywhere under $BuildDir after a successful build - daemon/ is part of this repo, so this shouldn't happen; check the build output above." }
+    Write-Host "Built: $($DaemonExeItem.FullName)"
 
     # --- Stage a clean deploy directory ---
     Write-Host "`n[4/6] Staging deploy directory..." -ForegroundColor Cyan
@@ -142,7 +138,7 @@ try {
     if (Test-Path $StageDir) { Remove-Item $StageDir -Recurse -Force }
     New-Item -ItemType Directory -Path $StageDir | Out-Null
     Copy-Item $ExeItem.FullName -Destination $StageDir
-    if ($DaemonExeItem) { Copy-Item $DaemonExeItem.FullName -Destination $StageDir }
+    Copy-Item $DaemonExeItem.FullName -Destination $StageDir
 
     # --- windeployqt: stages every Qt/WebEngine runtime file the exe needs ---
     $WinDeployQt = Join-Path $QtDir "bin\windeployqt6.exe"
@@ -156,17 +152,15 @@ try {
     & $WinDeployQt --release --compiler-runtime --qmldir "src\ui\qml" $stagedExe
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed (exit $LASTEXITCODE)" }
 
-    if ($DaemonExeItem) {
-        # Separate windeployqt pass for the daemon: it links a different, smaller set of
-        # Qt modules (Core/SerialPort/Gui only, no Quick/WebEngine/Multimedia) than
-        # fs_service.exe, so its own dependency walk can surface files (e.g. a platform
-        # plugin) the fs_service pass alone wouldn't necessarily have staged. Same target
-        # directory as above - windeployqt only adds what's missing, doesn't disturb what's
-        # already staged there.
-        $stagedDaemonExe = Join-Path $StageDir "appfs_service_daemon.exe"
-        & $WinDeployQt --release --compiler-runtime $stagedDaemonExe
-        if ($LASTEXITCODE -ne 0) { throw "windeployqt failed for appfs_service_daemon.exe (exit $LASTEXITCODE)" }
-    }
+    # Separate windeployqt pass for the daemon: it links a different, smaller set of
+    # Qt modules (Core/SerialPort/Gui only, no Quick/WebEngine/Multimedia) than
+    # fs_service.exe, so its own dependency walk can surface files (e.g. a platform
+    # plugin) the fs_service pass alone wouldn't necessarily have staged. Same target
+    # directory as above - windeployqt only adds what's missing, doesn't disturb what's
+    # already staged there.
+    $stagedDaemonExe = Join-Path $StageDir "appfs_service_daemon.exe"
+    & $WinDeployQt --release --compiler-runtime $stagedDaemonExe
+    if ($LASTEXITCODE -ne 0) { throw "windeployqt failed for appfs_service_daemon.exe (exit $LASTEXITCODE)" }
 
     # windeployqt has auto-detected and copied QtWebEngineProcess.exe + its resources
     # for a while now, but this is a safety net in case that ever silently regresses
