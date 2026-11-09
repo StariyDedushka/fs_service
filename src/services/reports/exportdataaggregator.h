@@ -41,6 +41,7 @@ public:
 
     // IExportDataProvider
     QVector<Data::LogPoint> getLogData() const override;
+    QVector<Data::LogPoint> getChartLogData() const override;
     QString getSn() const override;
     QString getModelDevice() const override;
     QString getCompany() const override;

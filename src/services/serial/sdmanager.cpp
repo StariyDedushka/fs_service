@@ -200,6 +200,11 @@ void SDManager::onExtracted(qint64 fileSizeBytes, const QVector<SdDeviceBlock> &
             entry.header = parsed.header;
             devices.append(entry);
             index = devices.size() - 1;
+        } else if (!devices.at(index).header.productionDate.isValid()
+                   && parsed.header.productionDate.isValid()) {
+            // The first block of this device may have an empty THDate (seen on the
+            // real 16.08 block); use the first block of the same serial that has one.
+            devices[index].header.productionDate = parsed.header.productionDate;
         }
         devices[index].fullBatch += parsed.batch;
         for (const auto &[type, range] : parsed.ranges)

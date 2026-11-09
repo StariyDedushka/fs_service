@@ -17,6 +17,11 @@ public:
 
     // Данные для таблиц и графиков
     virtual QVector<Data::LogPoint> getLogData() const = 0;
+    // Data used only to DRAW charts (decimated is fine). Reports that print values
+    // (xlsx tables, journal means, statistics) must keep using getLogData(), which is
+    // full-resolution for the selected period. Defaults to getLogData() for providers
+    // that have no separate chart sample.
+    virtual QVector<Data::LogPoint> getChartLogData() const { return getLogData(); }
 
     // Метаданные устройства
     virtual QString getSn() const = 0;

@@ -41,6 +41,8 @@ target_link_libraries(test_sd_block_headers
     PRIVATE
     Qt6::Test
     serial
+    storage
+    reports
     utils
 )
 
@@ -58,6 +60,21 @@ target_link_libraries(test_log_timestamp_types
 )
 
 add_test(NAME test_log_timestamp_types COMMAND test_log_timestamp_types)
+
+# Decompression must keep the first measurement and its timestamp (it used to drop
+# point 0 and shift every value one interval earlier), plus humidity-aware statistics.
+qt_add_executable(test_log_decompression
+    storage/test_log_decompression.cpp
+)
+
+target_link_libraries(test_log_decompression
+    PRIVATE
+    Qt6::Test
+    storage
+    utils
+)
+
+add_test(NAME test_log_decompression COMMAND test_log_decompression)
 
 # Twice-daily journal rule (customer complaint R4/R10/R12) -- pure aggregation,
 # taken from the reference tool's Journal::calculateRangeOfEachDay().

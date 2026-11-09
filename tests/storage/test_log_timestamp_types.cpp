@@ -52,10 +52,9 @@ private slots:
         constexpr quint64 kStepSecs = 3600ULL;
 
         LogRepository repo;
-        // LogRepository::decompressLogs() uses the *first* point purely as a timing
-        // reference (its own timestamp is never itself emitted as an output point --
-        // see logprocessor.cpp) -- three evenly-spaced input points are the minimum
-        // needed to get two genuinely distinct output timestamps back out.
+        // Every input point is preserved now (the old decompressor dropped the first
+        // one and shifted timestamps; see tests/storage/test_log_decompression.cpp).
+        // The end of the period must therefore be the LAST input timestamp.
         QVector<Data::LogPoint> points{
             makePoint(kBeyond32Bit),
             makePoint(kBeyond32Bit + kStepSecs),
@@ -65,7 +64,7 @@ private slots:
         repo.setLogData(points, 0, 100, 0, 100);
 
         QCOMPARE(repo.getLogsStartTime(), static_cast<qint64>(kBeyond32Bit));
-        QCOMPARE(repo.getLogsEndTime(), static_cast<qint64>(kBeyond32Bit + kStepSecs));
+        QCOMPARE(repo.getLogsEndTime(), static_cast<qint64>(kBeyond32Bit + 2 * kStepSecs));
     }
 
     // Data::Inspection is the other struct that used to be `long timeStart/timeEnd`

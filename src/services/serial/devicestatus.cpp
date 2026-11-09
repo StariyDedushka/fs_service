@@ -44,9 +44,13 @@ void DeviceStatus::setModelFromSdRead(const QString &modelType)
 }
 
 void DeviceStatus::setIdentityFromSdRead(const QString &modelType, const QString &serial,
-                                         const QDate &verificationDate)
+                                         const QDate &verificationDate, bool force)
 {
-    if (m_connected)
+    // force=true is used when the card's device is NOT the one currently connected:
+    // the SD report must then carry the card's model/serial/date, not the live
+    // device's (otherwise a report for 212 №000022 took the serial/date of whatever
+    // happened to be plugged in).
+    if (m_connected && !force)
         return;
     m_modelDevice = modelType;
     emit modelDeviceChanged(modelType);

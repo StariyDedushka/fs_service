@@ -56,6 +56,11 @@ public:
 
     QVector<Data::LogPoint> getLogData() const { return m_logs; }
     QVector<Data::LogPoint> getFilteredLogData() const { return m_logsCut; }
+    // Full-resolution points for the slider-selected period: cut like the chart data
+    // but NOT decimated. Reports (xlsx/journal/statistics) must use this -- exporting
+    // m_logsCut shipped a ~120-point chart sample of a 4879-point measurement series
+    // (one row every 41st minute) and computed journal means/violations from it.
+    QVector<Data::LogPoint> getReportLogData() const { return m_logsReport; }
     QVector<Data::Inspection> getInspectionDateTimes() const { return m_inspectionDates; }
 
     // qint64, not long -- this exact QML-visible getter (called directly from
@@ -145,6 +150,7 @@ private:
 
     QVector<Data::LogPoint> m_logs;
     QVector<Data::LogPoint> m_logsCut;
+    QVector<Data::LogPoint> m_logsReport;
     QVector<Data::Inspection> m_inspectionDates;
 
     // qint64, not long -- see getLogsStartTime()/getLogsEndTime() above and

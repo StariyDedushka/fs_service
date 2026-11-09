@@ -24,7 +24,11 @@ ExportDataAggregator::ExportDataAggregator(DeviceStatus *deviceStatus,
 // cut is whatever LogRepository::setLogDataRange() last set from the slider's
 // current position -- captured fresh at the moment generateTable()/generatePdf()
 // actually runs, not a separate snapshot mechanism.
-QVector<Data::LogPoint> ExportDataAggregator::getLogData() const { return m_logRepository->getFilteredLogData(); }
+QVector<Data::LogPoint> ExportDataAggregator::getLogData() const { return m_logRepository->getReportLogData(); }
+
+// Chart-only sample: the on-screen/PDF chart stays at ~120 points for rendering
+// speed and readable axis labels, while tables/journal/statistics use every point.
+QVector<Data::LogPoint> ExportDataAggregator::getChartLogData() const { return m_logRepository->getFilteredLogData(); }
 
 QString ExportDataAggregator::getSn() const { return m_deviceStatus->sn(); }
 QString ExportDataAggregator::getModelDevice() const { return m_deviceStatus->modelDevice(); }

@@ -35,21 +35,45 @@ void ExportTable212::generateTable()
     const bool external = m_dataProvider->getIsExternalSensor();
 
     const auto data = m_dataProvider->getLogData();
+
+    // Violations are computed from the values actually printed against the ranges
+    // shown in the header -- for the SELECTED sensor (the old code used the internal
+    // pre-scored flags even for an external-sensor report, and ignored humidity
+    // altogether: with Rh 25..45 % against a 65..80 % range every row still said
+    // "Нет", customer complaint R15).
+    const Sensors::ReadingType tempType =
+        external ? Sensors::TemperatureOut : Sensors::TemperatureIn;
+    const Sensors::ReadingType humidType =
+        external ? Sensors::HumidityOut : Sensors::HumidityIn;
+    const double tempLower = m_dataProvider->getControlRangeLower(tempType);
+    const double tempUpper = m_dataProvider->getControlRangeUpper(tempType);
+    const double humidLower = m_dataProvider->getControlRangeLower(humidType);
+    const double humidUpper = m_dataProvider->getControlRangeUpper(humidType);
+    const bool tempControlled = tempLower != tempUpper;
+    const bool humidControlled = humidLower != humidUpper;
+    const bool anyControl = tempControlled || humidControlled;
+
     for (const auto &entry : data) {
+        const double temperature = external ? entry.tempCOut : entry.tempCIn;
+        const double humidity = external ? entry.humidityOut : entry.humidityIn;
         m_xlsx->write(m_row, 1,
                      QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 2,
-                     QString::number(external ? entry.tempCOut : entry.tempCIn, 'f', 1),
+                     QString::number(temperature, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 3,
-                     QString::number(external ? entry.humidityOut : entry.humidityIn, 'f', 1),
+                     QString::number(humidity, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+        const bool violation = (tempControlled
+                                    && (temperature < tempLower || temperature > tempUpper))
+                               || (humidControlled
+                                   && (humidity < humidLower || humidity > humidUpper));
         m_xlsx->write(m_row, 4,
-                     entry.tooCold || entry.tooHot ? "Да" : "Нет",
+                     violation ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 5,
-                     "Да",
+                     anyControl ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
     }

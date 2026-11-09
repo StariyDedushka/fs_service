@@ -14,13 +14,19 @@
 #include <QDateTime>
 #include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTime>
 #include <QVector>
 #include <algorithm>
+#include <map>
+#include <utility>
 
+#include "exporttable212.h"
+#include "logrepository.h"
 #include "sdblockheader.h"
 #include "sdlogextractor.h"
 #include "sdmanager.h"
+#include "xlsxdocument.h"
 
 namespace {
 
@@ -75,18 +81,82 @@ QByteArray makeHeader(const QString &model, const QString &serial,
 
 } // namespace
 
+namespace {
+
+// Minimal provider so the real SD session can go through the same exporters the app
+// uses, without a GUI. Data comes from LogRepository::getReportLogData(), exactly as
+// ExportDataAggregator supplies it.
+class SdReportProvider : public IExportDataProvider
+{
+public:
+    QVector<Data::LogPoint> data;
+    QString sn;
+    QString model;
+    QString start;
+    QString end;
+    bool external = false;
+    std::map<Sensors::ReadingType, std::pair<double, double>> ranges;
+
+    QVector<Data::LogPoint> getLogData() const override { return data; }
+    QString getSn() const override { return sn; }
+    QString getModelDevice() const override { return model; }
+    QString getCompany() const override { return QStringLiteral("Тест"); }
+    QString getLocation() const override { return QStringLiteral("Тест"); }
+    QString getResponsible() const override { return QStringLiteral("Тест"); }
+    QString getNextCalibrationDate() const override { return QString(); }
+    bool getIsExternalSensor() const override { return external; }
+    QString getLogStartTimeString() const override { return start; }
+    QString getLogEndTimeString() const override { return end; }
+    QString getLogDurationString() const override { return QString(); }
+    double getControlRangeLower(Sensors::ReadingType type) const override
+    {
+        const auto it = ranges.find(type);
+        return it == ranges.end() ? 0.0 : it->second.first;
+    }
+    double getControlRangeUpper(Sensors::ReadingType type) const override
+    {
+        const auto it = ranges.find(type);
+        return it == ranges.end() ? 0.0 : it->second.second;
+    }
+    double getMaxTemperature(bool) const override { return 0; }
+    double getMinTemperature(bool) const override { return 0; }
+    double getAverageTemperature(bool) const override { return 0; }
+    double getMedianTemperature(bool) const override { return 0; }
+    double getMaxHumidity(bool) const override { return 0; }
+    double getMinHumidity(bool) const override { return 0; }
+    double getAverageHumidity(bool) const override { return 0; }
+    double getAverageWeightedHumidity(bool) const override { return 0; }
+    QString getNormTimeString() const override { return QString(); }
+    QString getOvercoolingTimeString() const override { return QString(); }
+    QString getOverheatingTimeString() const override { return QString(); }
+    QString getViolationTimeString() const override { return QString(); }
+    QString getUnderHumidTimeString() const override { return QString(); }
+    QString getOverHumidTimeString() const override { return QString(); }
+    bool getIsCriticalViolation() const override { return false; }
+    int getTimezone() const override { return 0; }
+    int getMeasureInterval() const override { return 1; }
+    int getStartDelay() const override { return 0; }
+    QVector<Data::Inspection> getInspectionDateTimes() const override { return {}; }
+};
+
+} // namespace
+
 class TestSdBlockHeaders : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void decodesIdentityAndBlockPeriod();
     void splitByHeaderGroupsRecordsPerDevice();
     void realCardIfProvided();
     void sdManagerSelectsDevicesOnRealCard();
 };
 
-void TestSdBlockHeaders::decodesIdentityAndBlockPeriod()
+void TestSdBlockHeaders::initTestCase()
+{
+    qputenv("FS_SERVICE_DISABLE_REPORT_OPEN", "1");
+}void TestSdBlockHeaders::decodesIdentityAndBlockPeriod()
 {
     const QDate prod(2026, 5, 10);
     const QDateTime first(QDate(2026, 8, 18), QTime(21, 1));
@@ -222,6 +292,74 @@ void TestSdBlockHeaders::sdManagerSelectsDevicesOnRealCard()
             << "RhIn" << manager.hasControlRange(Sensors::HumidityIn)
             << manager.controlRangeLower(Sensors::HumidityIn)
             << manager.controlRangeUpper(Sensors::HumidityIn);
+
+    // 16.08 session on the verification card: session #1 of the 212 device (after
+    // 18.05 and before 18.08). Dump it so the report's values can be compared against
+    // the raw SD block and the app's own parse.
+    manager.selectDevice(1);
+    if (manager.detectedSessions().size() > 1) {
+        manager.selectSession(1);
+        qInfo() << "16.08 session batch:" << captured.size() << "points";
+        for (int i = 0; i < captured.size() && i < 20; ++i) {
+            qInfo() << "  " << QDateTime::fromSecsSinceEpoch(static_cast<qint64>(captured.at(i).timestamp))
+                               .toString("dd.MM.yyyy hh:mm")
+                    << "T=" << captured.at(i).tempCIn << "Rh=" << captured.at(i).humidityIn;
+        }
+    }
+
+    // --- End-to-end: the selected 16.08 SD session must reach the report at FULL
+    // resolution and with the raw values. The old decompressor dropped the first
+    // point and shifted every value by one interval, so this used to be 11 rows
+    // ending 15:53 with values 26.0..24.9; the raw block has 12 points 15:43..15:54.
+    {
+        LogRepository repository;
+        repository.setLogData(captured,
+                              static_cast<int>(manager.controlRangeLower(Sensors::TemperatureIn)),
+                              static_cast<int>(manager.controlRangeUpper(Sensors::TemperatureIn)),
+                              static_cast<int>(manager.controlRangeLower(Sensors::HumidityIn)),
+                              static_cast<int>(manager.controlRangeUpper(Sensors::HumidityIn)));
+
+        const QVector<Data::LogPoint> reportData = repository.getReportLogData();
+        QCOMPARE(reportData.size(), 12);
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.first().timestamp))
+                     .toString("dd.MM.yyyy hh:mm"),
+                 QStringLiteral("16.08.2026 15:43"));
+        QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.last().timestamp))
+                     .toString("dd.MM.yyyy hh:mm"),
+                 QStringLiteral("16.08.2026 15:54"));
+        QCOMPARE(reportData.first().tempCIn, 26.1f);
+        QCOMPARE(reportData.last().tempCIn, 24.9f);
+
+        SdReportProvider provider;
+        provider.data = reportData;
+        provider.sn = manager.selectedDeviceSerial();
+        provider.model = manager.selectedDeviceModel();
+        provider.start = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.first().timestamp))
+                             .toString("dd.MM.yyyy hh:mm:ss");
+        provider.end = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.last().timestamp))
+                           .toString("dd.MM.yyyy hh:mm:ss");
+        provider.ranges = {
+            {Sensors::TemperatureIn, {manager.controlRangeLower(Sensors::TemperatureIn),
+                                      manager.controlRangeUpper(Sensors::TemperatureIn)}},
+            {Sensors::HumidityIn, {manager.controlRangeLower(Sensors::HumidityIn),
+                                   manager.controlRangeUpper(Sensors::HumidityIn)}},
+        };
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("sd_16_08.xlsx");
+        ExportTable212 table(&provider);
+        table.setOutputPath(path);
+        table.generateTable();
+        QVERIFY(QFile::exists(path));
+
+        QXlsx::Document doc(path);
+        QCOMPARE(doc.read(7, 1).toString(), QStringLiteral("16.08.26 15:43"));
+        QCOMPARE(doc.read(7, 2).toString(), QStringLiteral("26.1"));
+        QCOMPARE(doc.read(18, 1).toString(), QStringLiteral("16.08.26 15:54"));
+        QCOMPARE(doc.read(18, 2).toString(), QStringLiteral("24.9"));
+        QCOMPARE(doc.read(18, 4).toString(), QStringLiteral("Нет")); // inside 15..30 / 30..65
+    }
 
     // Selecting the 102 device switches model/serial and re-slices its sessions.
     manager.selectDevice(0);

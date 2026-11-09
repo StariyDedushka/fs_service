@@ -55,31 +55,31 @@ QString LogRepository::getLogDurationString() const {
 }
 
 float LogRepository::getMinTemperature(bool external) const {
-    return m_processor->calculateMinTemperature(m_logs, external);
+    return m_processor->calculateMinTemperature(m_logsReport, external);
 }
 
 float LogRepository::getMaxTemperature(bool external) const {
-    return m_processor->calculateMaxTemperature(m_logs, external);
+    return m_processor->calculateMaxTemperature(m_logsReport, external);
 }
 
 float LogRepository::getAverageTemperature(bool external) const {
-    return m_processor->calculateAverageTemperature(m_logs, external);
+    return m_processor->calculateAverageTemperature(m_logsReport, external);
 }
 
 float LogRepository::getMedianTemperature(bool external) const {
-    return m_processor->calculateWeightedAverageTemperature(m_logs, external);
+    return m_processor->calculateWeightedAverageTemperature(m_logsReport, external);
 }
 
 float LogRepository::getMinHumidity(bool external) const {
-    return m_processor->calculateMinHumidity(m_logs, external);
+    return m_processor->calculateMinHumidity(m_logsReport, external);
 }
 
 float LogRepository::getMaxHumidity(bool external) const {
-    return m_processor->calculateMaxHumidity(m_logs, external);
+    return m_processor->calculateMaxHumidity(m_logsReport, external);
 }
 
 float LogRepository::getAverageHumidity(bool external) const {
-    return m_processor->calculateAverageHumidity(m_logs, external);
+    return m_processor->calculateAverageHumidity(m_logsReport, external);
 }
 
 float LogRepository::getAverageWeightedHumidity(bool external) const {
@@ -148,27 +148,27 @@ QString LogRepository::formatDuration(qint64 minutesIn) const {
 }
 
 QString LogRepository::getViolationTimeString() const {
-    return formatDuration(m_processor->calculateViolationTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateViolationTime(m_logsReport, m_measureInterval));
 }
 
 QString LogRepository::getUnderHumidTimeString() const {
-    return formatDuration(m_processor->calculateUnderHumidTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateUnderHumidTime(m_logsReport, m_measureInterval));
 }
 
 QString LogRepository::getOverHumidTimeString() const {
-    return formatDuration(m_processor->calculateOverHumidTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateOverHumidTime(m_logsReport, m_measureInterval));
 }
 
 QString LogRepository::getOvercoolingTimeString() const {
-    return formatDuration(m_processor->calculateOvercoolTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateOvercoolTime(m_logsReport, m_measureInterval));
 }
 
 QString LogRepository::getOverheatingTimeString() const {
-    return formatDuration(m_processor->calculateOverheatTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateOverheatTime(m_logsReport, m_measureInterval));
 }
 
 QString LogRepository::getNormTimeString() const {
-    return formatDuration(m_processor->calculateNormTime(m_logs, m_measureInterval));
+    return formatDuration(m_processor->calculateNormTime(m_logsReport, m_measureInterval));
 }
 
 void LogRepository::setLogTimePeriod(qint64 start, qint64 end)
@@ -253,6 +253,7 @@ void LogRepository::clear()
 {
     m_logs.clear();
     m_logsCut.clear();
+    m_logsReport.clear();
     m_inspectionDates.clear();
     m_logStartTime = 0;
     m_logEndTime = 0;
@@ -271,8 +272,12 @@ void LogRepository::clear()
 
 void LogRepository::updateFilteredLogs()
 {
-    m_logsCut = m_logs;
-    cutLogData(m_logsCut);
+    m_logsReport = m_logs;
+    cutLogData(m_logsReport);
+    // The chart keeps a ~120-point sample for smooth rendering; everything the
+    // reports export (xlsx rows, journal means, statistics) uses m_logsReport, the
+    // SAME cut window at full resolution.
+    m_logsCut = m_logsReport;
     decimateLogToSize(m_logsCut);
     emit logsDataChanged(m_logsCut);
     emit logsStartTimeChanged(getLogCutStartTimeString());

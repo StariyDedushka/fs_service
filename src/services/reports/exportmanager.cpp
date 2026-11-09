@@ -204,7 +204,7 @@ std::tuple<QVariantList, QVariantList, QVariantList> ExportManager::buildChartSe
         return {labels, tempValues, humidityValues};
 
     bool external = m_dataProvider->getIsExternalSensor();
-    const auto data = m_dataProvider->getLogData();
+    const auto data = m_dataProvider->getChartLogData();
     for (const auto &point : data) {
         labels.append(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(point.timestamp))
                            .toString("dd.MM.yyyy hh:mm"));

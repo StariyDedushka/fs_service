@@ -3,59 +3,76 @@
 
 QVector<Data::LogPoint> LogProcessor::decompressLogs(const QVector<Data::LogPoint>& compressed, int measureInterval)
 {
+    // 102/212/SD produce one point per record (amount = 1, not interpolated), so the
+    // result must be the input, point for point, with the SAME timestamps. The old
+    // implementation started its loop at index 1, which silently dropped the first
+    // measurement and labelled every remaining value with the PREVIOUS point's time —
+    // visible in reports as "11 rows instead of 12" and values shifted by one interval
+    // (16.08.2026 SD session: 12 raw points 15:43..15:54 became 11 points 15:43..15:53).
+    //
+    // SI-3K still packs several identical/interpolated points into one record via
+    // amount/interpolated: those expand to `amount` points spaced by measureInterval,
+    // starting at the record's own timestamp.
     QVector<Data::LogPoint> decompressed;
-    qint64 currentTime = compressed.first().timestamp;
+    if (compressed.isEmpty())
+        return decompressed;
+    decompressed.reserve(compressed.size());
 
-    auto prev = compressed.first();
-    auto point = compressed.first();
-    int timeDelta = 0;
-    for(int i = 1; i < compressed.size(); i++) {
-        point = compressed.at(i);
-        prev = compressed.at(i - 1);
-        if(!point.interpolated) {
-            int count = (point.amount == 0) ? 1 : point.amount;
-            for (int i = 0; i < count; ++i) {
-                auto p = point;
-                p.timestamp = currentTime;
+    const qint64 stepSecs = qMax(1, measureInterval) * 60;
+
+    for (int i = 0; i < compressed.size(); ++i) {
+        const Data::LogPoint &point = compressed.at(i);
+        const int count = qMax(1, static_cast<int>(point.amount));
+
+        if (!point.interpolated) {
+            for (int k = 0; k < count; ++k) {
+                Data::LogPoint p = point;
                 p.amount = 1;
-                decompressed.append(p);
-                timeDelta = (point.timestamp - prev.timestamp);
-                currentTime += timeDelta;
-            }
-        } else {
-            // Тип 1: линейная интерполяция
-            if (point.amount > 0) {
-                float step = (point.tempCIn - prev.tempCIn) / point.amount;
-                for (int i = 1; i < point.amount; ++i) {
-                    auto p = point;
-                    p.tempCIn = prev.tempCIn + step * i;
-                    p.timestamp = currentTime;
-                    p.amount = 1;
-                    decompressed.append(p);
-                    currentTime += timeDelta;
+                // amount == 1 must stay bit-exact: do not touch timestamp/values.
+                if (count > 1) {
+                    p.timestamp = point.timestamp
+                                  + static_cast<quint64>(k) * static_cast<quint64>(stepSecs);
                 }
+                decompressed.append(p);
             }
-            // Финальная точка
-            auto final = point;
-            final.timestamp = currentTime;
-            final.amount = 1;
-            decompressed.append(final);
-            currentTime += timeDelta;
+            continue;
         }
-        prev = point;
 
+        // Interpolated group: the record's value is the last point of the group;
+        // intermediate values are interpolated from the previous record's value.
+        const Data::LogPoint &prev = (i > 0) ? compressed.at(i - 1) : point;
+        for (int k = 0; k < count; ++k) {
+            Data::LogPoint p = point;
+            p.amount = 1;
+            const float fraction = static_cast<float>(k + 1) / static_cast<float>(count);
+            p.tempCIn = prev.tempCIn + (point.tempCIn - prev.tempCIn) * fraction;
+            p.humidityIn = prev.humidityIn + (point.humidityIn - prev.humidityIn) * fraction;
+            p.tempCOut = prev.tempCOut + (point.tempCOut - prev.tempCOut) * fraction;
+            p.humidityOut = prev.humidityOut + (point.humidityOut - prev.humidityOut) * fraction;
+            p.timestamp = point.timestamp
+                          + static_cast<quint64>(k) * static_cast<quint64>(stepSecs);
+            decompressed.append(p);
         }
+    }
 
     return decompressed;
 }
 
 void LogProcessor::scoreRecords(QVector<Data::LogPoint>& data, float minTemp, float maxTemp, float minHumidity, float maxHumidity) {
+    const bool humidityControlled = (minHumidity != maxHumidity);
     for(auto& point : data) {
         point.tempCIn > maxTemp ? point.tooHot = true : point.tooHot = false;
         point.tempCIn < minTemp ? point.tooCold = true : point.tooCold = false;
-        if(minHumidity != maxHumidity) {
+        // Always reset the humidity flags, including when control is disabled --
+        // otherwise a point reused from an earlier scoring pass could keep stale
+        // tooDry/tooHumid=true and the report would claim a violation that no longer
+        // applies.
+        if(humidityControlled) {
             point.humidityIn > maxHumidity ? point.tooHumid = true : point.tooHumid = false;
             point.humidityIn < minHumidity ? point.tooDry = true : point.tooDry = false;
+        } else {
+            point.tooHumid = false;
+            point.tooDry = false;
         }
     }
 }
@@ -68,8 +85,14 @@ void LogProcessor::decimateToSize(QVector<Data::LogPoint>& data, float targetSiz
 
     int decimationRate = qRound(static_cast<double>(data.size()) / targetSize);
     for (int i = data.size() - 1; i >= 0; i--) {
-        if (i % decimationRate != 0 && !data.at(i).isInspectionPoint)
+        // Keep index 0 and the LAST point: the chart axis/period must end at the same
+        // timestamp as the report header. Previously a 4879-point session was sampled
+        // every 41st point and the tail (indices not divisible by 41) was dropped, so
+        // the axis ended 23:18 while the header said 23:57 (R6/R15).
+        if (i % decimationRate != 0 && i != static_cast<int>(data.size()) - 1
+            && !data.at(i).isInspectionPoint) {
             data.remove(i);
+        }
     }
 }
 
@@ -204,7 +227,9 @@ qint64 LogProcessor::calculateViolationTime(const QVector<Data::LogPoint>& data,
 qint64 LogProcessor::calculateNormTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     qint64 time = 0;
     for(auto& point : data) {
-        if(!point.tooHot && !point.tooCold)
+        // Norm = no violation on EITHER channel; previously humidity flags were
+        // ignored here, so every dry/humid point still counted as "norm" time.
+        if(!point.tooHot && !point.tooCold && !point.tooDry && !point.tooHumid)
             time += timeStep;
     }
     return time;
@@ -230,7 +255,7 @@ qint64 LogProcessor::calculateOvercoolTime(const QVector<Data::LogPoint>& data, 
 qint64 LogProcessor::calculateUnderHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     qint64 time = 0;
     for(auto& point : data)
-        if(point.tooHumid)
+        if(point.tooDry) // below the lower humidity limit
             time += timeStep;
     return time;
 }
@@ -238,7 +263,7 @@ qint64 LogProcessor::calculateUnderHumidTime(const QVector<Data::LogPoint>& data
 qint64 LogProcessor::calculateOverHumidTime(const QVector<Data::LogPoint>& data, int timeStep) const {
     qint64 time = 0;
     for(auto& point : data)
-        if(point.tooDry)
+        if(point.tooHumid) // above the upper humidity limit
             time += timeStep;
     return time;
 }

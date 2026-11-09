@@ -117,7 +117,7 @@ public:
     // show the real model, serial number and factory calibration date in reports
     // (previously every SD report was labelled 102 with no serial/date at all).
     void setIdentityFromSdRead(const QString &modelType, const QString &serial,
-                               const QDate &verificationDate);
+                               const QDate &verificationDate, bool force = false);
 
     Q_INVOKABLE int getControlRangeLower(Sensors::ReadingType type) const;
     Q_INVOKABLE int getControlRangeUpper(Sensors::ReadingType type) const;

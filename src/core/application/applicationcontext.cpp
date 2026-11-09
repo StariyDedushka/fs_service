@@ -262,10 +262,18 @@ void ApplicationContext::initConnections()
     connect(m_sdManager, &SDManager::logDataReady,
             this, [this](const ProcessedLogBatch &data) {
         const QString type = m_sdManager->lastModelType();
-        m_deviceStatus->setIdentityFromSdRead(
-            type,
-            m_sdManager->selectedDeviceSerial(),
-            QDate()); // set below together with the next-calibration date
+        const QString sdSerial = m_sdManager->selectedDeviceSerial();
+        // An SD report describes the CARD, not whatever device happens to be plugged
+        // in: take model/serial from the block header even if a live device is
+        // connected. For the date, prefer the live device only when it is the SAME
+        // unit AND its verification date is actually set; otherwise use the card's
+        // factory date (the device in the customer's session had flag=0, and the
+        // report used a manually typed date instead of the card's).
+        const QString liveSerial = m_deviceStatus->sn();
+        const bool sameDevice = liveSerial.isEmpty() || liveSerial == sdSerial;
+        const bool liveDateValid = sameDevice && m_deviceStatus->verificationDate().isValid();
+        constexpr bool forceSdIdentity = true;
+        m_deviceStatus->setIdentityFromSdRead(type, sdSerial, QDate(), forceSdIdentity);
 
         // The card may hold 102 and 212 blocks; switching devices must not leave the
         // previous device's ranges behind (they would be scored as violations).
@@ -286,9 +294,10 @@ void ApplicationContext::initConnections()
         // reference tool); SDManager derives it from the block header's THDate.
         const QDate nextCalibration = QDate::fromString(
             m_sdManager->selectedDeviceNextCalibrationDate(), "dd.MM.yyyy");
-        if (nextCalibration.isValid())
-            m_deviceStatus->setIdentityFromSdRead(type, m_sdManager->selectedDeviceSerial(),
-                                                  nextCalibration.addYears(-2));
+        if (nextCalibration.isValid() && !liveDateValid)
+            m_deviceStatus->setIdentityFromSdRead(type, sdSerial,
+                                                  nextCalibration.addYears(-2),
+                                                  forceSdIdentity);
 
         m_exportManager->setActiveTable(type);
         m_exportManager->setActivePdf(type);

@@ -105,6 +105,7 @@ private slots:
     void initTestCase();
     void exportTable102ContainsHumidityColumn();
     void exportTable212PrintsDashForDisabledExternalRange();
+    void exportTable212MarksHumidityViolation();
     void reportFileNamesCarry212SensorSuffix();
 };
 
@@ -172,6 +173,39 @@ void TestReportTables::exportTable212PrintsDashForDisabledExternalRange()
     QCOMPARE(doc.read(6, 3).toString(), QStringLiteral("-"));
     QCOMPARE(doc.read(7, 2).toString(), QStringLiteral("30.4"));
     QCOMPARE(doc.read(7, 3).toString(), QStringLiteral("27.9"));
+}
+
+void TestReportTables::exportTable212MarksHumidityViolation()
+{
+    // Customer R15: Rh 25..45 % against a 65..80 % range must be flagged "Да" even
+    // when the temperature is inside its range. The old column only checked
+    // tooHot/tooCold, so this report said "Нет" on every row.
+    FakeProvider provider;
+    provider.model = QStringLiteral("212");
+    provider.sn = QStringLiteral("000022");
+    provider.data = {
+        makePoint(QDate(2026, 11, 6), QTime(14, 40), 21.7f, 30.1f, 0.0f, 0.0f),
+        makePoint(QDate(2026, 11, 6), QTime(14, 41), 21.0f, 70.0f, 0.0f, 0.0f),
+    };
+    provider.ranges = {
+        {Sensors::TemperatureIn, {15.0, 30.0}},
+        {Sensors::HumidityIn, {65.0, 80.0}},
+    };
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath("table212_humidity.xlsx");
+
+    ExportTable212 table(&provider);
+    table.setOutputPath(path);
+    table.generateTable();
+    QVERIFY(QFile::exists(path));
+
+    QXlsx::Document doc(path);
+    QCOMPARE(doc.read(6, 3).toString(), QStringLiteral("с 65 до 80 %"));
+    QCOMPARE(doc.read(7, 4).toString(), QStringLiteral("Да"));  // Rh 30.1 < 65
+    QCOMPARE(doc.read(8, 4).toString(), QStringLiteral("Нет")); // Rh 70 inside
+    QCOMPARE(doc.read(7, 5).toString(), QStringLiteral("Да"));
 }
 
 void TestReportTables::reportFileNamesCarry212SensorSuffix()

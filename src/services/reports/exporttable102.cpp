@@ -29,6 +29,19 @@ void ExportTable102::generateTable()
     generateHeader();
 
     const auto data = m_dataProvider->getLogData();
+
+    // Violations are computed from the values actually printed against the ranges
+    // shown in the header. The pre-scored flags could be stale (ranges changed after
+    // download) and, for 212, ignored humidity entirely (complaint R15: every row
+    // said "Нет" while Rh was 25..45 % against a 65..80 % range).
+    const double tempLower = m_dataProvider->getControlRangeLower(Sensors::TemperatureIn);
+    const double tempUpper = m_dataProvider->getControlRangeUpper(Sensors::TemperatureIn);
+    const double humidLower = m_dataProvider->getControlRangeLower(Sensors::HumidityIn);
+    const double humidUpper = m_dataProvider->getControlRangeUpper(Sensors::HumidityIn);
+    const bool tempControlled = tempLower != tempUpper;
+    const bool humidControlled = humidLower != humidUpper;
+    const bool anyControl = tempControlled || humidControlled;
+
     for (const auto &entry : data) {
         m_xlsx->write(m_row, 1,
                      QDateTime::fromSecsSinceEpoch(entry.timestamp).toString("dd.MM.yy hh:mm"),
@@ -42,11 +55,15 @@ void ExportTable102::generateTable()
         m_xlsx->write(m_row, 3,
                      QString::number(entry.humidityIn, 'f', 1),
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
+        const bool violation = (tempControlled
+                                    && (entry.tempCIn < tempLower || entry.tempCIn > tempUpper))
+                               || (humidControlled
+                                   && (entry.humidityIn < humidLower || entry.humidityIn > humidUpper));
         m_xlsx->write(m_row, 4,
-                     entry.tooHot || entry.tooCold || entry.tooDry || entry.tooHumid ? "Да" : "Нет",
+                     violation ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         m_xlsx->write(m_row, 5,
-                     m_controlEnabled ? "Да" : "Нет",
+                     anyControl ? "Да" : "Нет",
                      m_row % 2 == 0 ? m_fmtCellEven : m_fmtCellOdd);
         ++m_row;
     }
