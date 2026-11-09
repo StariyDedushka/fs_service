@@ -531,10 +531,16 @@ std::map<Sensors::ReadingType, std::pair<int, int>> Protocol102::decodeControlFl
 
 bool Protocol102::hasControlRange(Sensors::ReadingType range)
 {
-    if(range == Sensors::TemperatureIn || range == Sensors::TemperatureOut)
+    // 102's single flags byte carries BOTH a temperature nibble and a humidity
+    // nibble (see rangesToFlags()/decodeControlFlags(); FSTool reads/writes it the
+    // same way). Humidity was missing here, so SerialManager::writeControlRange()
+    // silently dropped every humidity range for 102 -- the user could drag the
+    // humidity slider, press "Записать настройки", get a success popup, and the
+    // device's humidity control stayed untouched (customer complaint R7).
+    if (range == Sensors::TemperatureIn || range == Sensors::TemperatureOut
+        || range == Sensors::HumidityIn || range == Sensors::HumidityOut)
         return true;
-    else
-        return false;
+    return false;
 }
 
 QByteArray Protocol102::buildWriteControlSettingsCommand(
