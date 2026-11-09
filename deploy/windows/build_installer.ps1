@@ -3,7 +3,10 @@
   Builds fs_service (Release) and packages it into a Windows installer.
 
 .DESCRIPTION
-  1. Configures + builds the project in Release mode against a Qt 6.10+ install.
+  1. Configures + builds the project in Release mode against a Qt 6.10+ install,
+     using all CPU cores (cl /MP for compilation, MSBuild /m via
+     `cmake --build --parallel` for targets and their link steps), then runs the
+     whole ctest suite -- an installer is only produced from a passing build.
      The companion daemon lives in this repo (daemon/) and is built by the same
      configure/build pass, so this one build also produces
      appfs_service_daemon.exe - nothing else to run for that.
@@ -109,8 +112,16 @@ try {
     & cmake @cmakeArgs
     if ($LASTEXITCODE -ne 0) { throw "cmake configure failed (exit $LASTEXITCODE) - see the CMake output above for the actual error." }
 
-    & cmake --build $BuildDir --config Release
+    & cmake --build $BuildDir --config Release --parallel $env:NUMBER_OF_PROCESSORS
     if ($LASTEXITCODE -ne 0) { throw "cmake build failed (exit $LASTEXITCODE) - see the compiler output above for the actual error." }
+
+    # Installers are only ever produced for a tested build (this project's release
+    # rule): run the whole test suite before staging/packaging. ctest is invoked on
+    # the build dir so it picks up the exact binaries just built, and a single
+    # failure aborts the release instead of shipping an untested installer.
+    Write-Host "`n[3b/6] Running tests (ctest)..." -ForegroundColor Cyan
+    & ctest --test-dir $BuildDir -C Release --output-on-failure
+    if ($LASTEXITCODE -ne 0) { throw "ctest failed (exit $LASTEXITCODE) - not packaging an untested build." }
 
     # The exe is versioned (fs_service-<version>.exe, via CMakeLists.txt's
     # OUTPUT_NAME) so its filename carries the version end to end - wildcard match

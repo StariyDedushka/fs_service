@@ -24,6 +24,9 @@
 AppId={{B6C2D6C1-3F1D-4B7A-9C3D-8A1E2C4F9B70}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+; AppVersion only fills ProductVersion; without this the setup exe's FileVersion is
+; blank in Explorer -> Properties -> Details.
+VersionInfoVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}

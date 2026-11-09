@@ -16,6 +16,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
+# Parallel build: MSVC's cl.exe gets /MP so the translation units of ONE target are
+# compiled concurrently; the second half of the story is `cmake --build --parallel
+# <N>` (MSBuild /m), which every release build here uses to run independent targets
+# -- and their link steps -- concurrently. Without /MP, /m alone still serializes the
+# per-target compile of e.g. the reports library. GCC/Clang are parallelized by make/
+# ninja -j only, so this is MSVC-specific.
+if(MSVC)
+    add_compile_options(/MP)
+endif()
+
 # Lowered from 6.11 to 6.10: nothing in this codebase actually needs a 6.11-only
 # API — verified empirically by building the entire project (every .cpp and every
 # .qml file) against Qt 6.10.3 with zero errors. 6.11 was just whatever happened to

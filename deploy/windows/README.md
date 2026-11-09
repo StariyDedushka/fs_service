@@ -1,9 +1,19 @@
 # Windows packaging (installer)
 
-`build_installer.ps1` builds fs_service in Release, runs `windeployqt` to stage every
-Qt/WebEngine runtime file it needs next to the exe, then compiles
-`fs_service.iss` with Inno Setup into a single `FSServiceSetup-<version>.exe` under
-`dist\`.
+`build_installer.ps1` is the single command for a release: it configures and builds
+fs_service in Release **in parallel** (`cl /MP` for compilation, `cmake --build
+--parallel <cores>` / MSBuild `/m` for independent targets and their link steps), runs
+the full `ctest` suite, runs `windeployqt` to stage every Qt/WebEngine runtime file it
+needs next to the exe, then compiles `fs_service.iss` with Inno Setup into a single
+`FSServiceSetup-<version>.exe` under `dist\`.
+
+**Release rule:** no installer for an untested build. `ctest` runs between build and
+packaging and a single failure aborts the script before staging starts.
+
+**Parallelism note:** `/MP` parallelizes the translation units inside one target;
+`/m` parallelizes targets, hence the links of fs_service, the daemon and the tests run
+concurrently. A *single* MSVC `link.exe` invocation has no supported multithreading
+switch — cross-target parallelism is what "parallel linking" means here.
 
 ## Prerequisites
 
