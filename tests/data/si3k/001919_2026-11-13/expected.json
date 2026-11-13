@@ -19,6 +19,6 @@
   "temp_max": 32.6,
   "norm_min": 2.0,
   "norm_max": 25.0,
-  "violation_minutes": 656,
-  "notes": "Real SI-3K night recording; the binary log contains 0x3B bytes that used to truncate parsing."
+  "notes": "Real SI-3K night recording; the binary log contains 0x3B bytes that used to truncate parsing.",
+  "raw_minutes_outside_norm": 656
 }

@@ -5,12 +5,14 @@ ExportDataAggregator::ExportDataAggregator(DeviceStatus *deviceStatus,
                                            LogRepository *logRepository,
                                            ReportMetadata *reportMetadata,
                                            std::function<bool()> criticalViolationCheck,
+                                           std::function<bool()> violationDataReadyCheck,
                                            QObject *parent)
     : IExportDataProvider(parent)
     , m_deviceStatus(deviceStatus)
     , m_logRepository(logRepository)
     , m_reportMetadata(reportMetadata)
     , m_criticalViolationCheck(std::move(criticalViolationCheck))
+    , m_violationDataReadyCheck(std::move(violationDataReadyCheck))
 {
     Q_ASSERT(m_deviceStatus);
     Q_ASSERT(m_logRepository);

@@ -180,7 +180,8 @@ void ApplicationContext::initExportManager()
     // dereferenced later, at report-generation time, well after construction.
     m_exportDataProvider = new ExportDataAggregator(
         m_deviceStatus, m_logRepository, m_reportMetadata,
-        [this]() { return m_tableViolations->hasCriticalViolation(); }, this);
+        [this]() { return m_tableViolations->hasCriticalViolation(); },
+        [this]() { return m_tableViolations->hasViolationData(); }, this);
 
     m_exportManager = new ExportManager(m_exportDataProvider, this);
     m_exportManager->setChartExportBridge(m_chartExportBridge);

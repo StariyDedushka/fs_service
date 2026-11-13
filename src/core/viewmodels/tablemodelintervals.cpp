@@ -310,6 +310,7 @@ void TableModelIntervals::fillWithPresetValues(int range)
     if (range < 0 || range >= TablePresets::m_allPresets.size()) return;
 
     m_currentPreset = range;
+    m_loadedFromDevice = false;
     Logger::logInfo(QString("Current Preset index changed: %1").arg(range));
     beginResetModel();
     m_data.clear();
@@ -332,6 +333,7 @@ void TableModelIntervals::fillFromDeviceData(const QVector<TableIntervals::Range
 {
     if (data.size() != 15) return;
 
+    m_loadedFromDevice = true;
     beginResetModel();
     m_data.clear();
 

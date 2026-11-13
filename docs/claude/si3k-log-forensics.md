@@ -36,24 +36,40 @@ each record's `amount` points at the same interval.
 Result on the captured data: **316 bytes → 158 records → 332 points,
 13.11.2026 01:38–12:42**, matching the device's own end time.
 
-## Root cause 3 — report said "НОРМА" while overheating
+## Root cause 3 — the verdict was not table-driven / could be "НОРМА" by accident
 
-`PdfExporterSi3k` printed the final result solely from
-`TableModelViolations::hasCriticalViolation()`, which reads per-slot counters. On a
-fresh download those counters are empty, so a night with **ПЕРЕГРЕВ 10 ч 56 мин**
-still ended with "НОРМА". Fix: `IExportDataProvider::getViolationMinutes()` and the
-report result is now `getIsCriticalViolation() || getViolationMinutes() > 0`.
+The SI-3K verdict is defined by the **dynamic tolerance table stored in the device**:
+for each temperature range it defines `allowedDuration` and a type — one-off
+(`violationMinutes`) or cumulative (`totalMinutes`). A short excursion is still
+"НОРМА"; only exceeding the table's allowance is "НАРУШЕНИЕ".
+
+`PdfExporterSi3k` already asked `TableModelViolations::hasCriticalViolation()`, which
+implements exactly that comparison — but on a fresh download the table and counters
+were not read, so the model was empty and the report printed "НОРМА" by default.
+
+Fix:
+- the report now checks `getViolationDataReady()` (device table loaded AND counters
+  present). If not, it prints **"НЕТ ДАННЫХ"** — never a fabricated verdict;
+- when ready, the result is `getIsCriticalViolation()`, i.e. the table comparison
+  (`allowedDuration` vs one-off/cumulative counter);
+- `MainPage.qml` preloads the range table and violation counters on `onDeviceFound`;
+- an earlier attempt to use "any raw excursion > 0" was explicitly rejected by the
+  customer and is not used: raw minutes are diagnostics only.
 
 ## Tests
 
-`tests/serial/test_si3k_log_parse.cpp`:
+`tests/serial/test_si3k_log_parse.cpp` (real sample, mandatory):
 - synthetic payload containing `0x3B` inside a record is not truncated;
 - timestamps advance by `amount`;
-- optional real capture (`FS_SERVICE_SI3K_LOG_FILE` + `FS_SERVICE_SI3K_TS_FILE`)
-  asserts 158 records, start 01:38, report data ends at the device's 12:42, and
-  `getViolationMinutes() > 0` for the device's 2..25 °C norm range.
+- committed capture asserts 158 records, start 01:38, report data ends 12:40,
+  temp 24.5…32.6 °C, 656 raw minutes outside 2..25 °C and 332 xlsx rows.
+
+`tests/core/test_violation_table.cpp`:
+- one-off range: violationMinutes <= allowedDuration → no critical; > → critical;
+- cumulative range compares totalMinutes, not the one-off counter;
+- an unread/default preset table is **not** a verdict (`hasViolationData()` false).
 
 Live verification (1.3.3/1.3.6, real device):
 `SI3K log: 316 data bytes, 158 records, 332 points, interval 2 min,
 13.11.2026 01:38 - 13.11.2026 12:42 (device end 13.11.2026 12:42)`;
-the report table has 331 rows and the chart covers the whole night.
+the report table has 332 rows and the chart covers the whole night.

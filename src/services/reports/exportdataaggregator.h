@@ -37,6 +37,7 @@ public:
                                   LogRepository *logRepository,
                                   ReportMetadata *reportMetadata,
                                   std::function<bool()> criticalViolationCheck = {},
+                                  std::function<bool()> violationDataReadyCheck = {},
                                   QObject *parent = nullptr);
 
     // IExportDataProvider
@@ -73,6 +74,7 @@ public:
     // model with a configured allowedDuration/isCumulative tolerance table; returns
     // false (matches the old, always-false behavior) if no callback was supplied.
     bool getIsCriticalViolation() const override { return m_criticalViolationCheck ? m_criticalViolationCheck() : false; }
+    bool getViolationDataReady() const override { return m_violationDataReadyCheck ? m_violationDataReadyCheck() : true; }
     qint64 getViolationMinutes() const override;
     int getTimezone() const override;
     int getMeasureInterval() const override;
@@ -84,6 +86,7 @@ private:
     LogRepository *m_logRepository;
     ReportMetadata *m_reportMetadata;
     std::function<bool()> m_criticalViolationCheck;
+    std::function<bool()> m_violationDataReadyCheck;
 };
 
 #endif // EXPORTDATAAGGREGATOR_H

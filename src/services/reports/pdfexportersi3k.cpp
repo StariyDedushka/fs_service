@@ -201,13 +201,18 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
     drawRow("Средняя температура:", QString::number(m_dataProvider->getAverageTemperature()) + " °C");
     drawRow("Средневзвешенная температура:", QString::number(m_dataProvider->getMedianTemperature()) + " °C");
     drawRow("", "");
-    // The per-slot counters are only available after a separate range-table read and
-    // were empty on the customer's 13.11.2026 download -- the report then printed
-    // "НОРМА" right below "ПЕРЕГРЕВ 10 ч 56 мин". Any time outside the norm range is
-    // a violation, regardless of whether the counters were fetched.
-    const bool violationDetected = m_dataProvider->getIsCriticalViolation()
-                                   || m_dataProvider->getViolationMinutes() > 0;
-    QString violation = violationDetected ? "НАРУШЕНИЕ" : "НОРМА";
+    // The verdict is defined by the DEVICE's dynamic tolerance table: each range has
+    // an allowedDuration and a type (one-off / cumulative), and the counters read
+    // from the device are compared against it. Any raw excursion is NOT a violation
+    // by itself. If the table/counters have not been read, say so instead of
+    // guessing (previously this printed НОРМА with empty counters, then an equally
+    // wrong "any violation = НАРУШЕНИЕ" fallback was tried and rejected by the
+    // customer: the table is stored in the device and is dynamic).
+    QString violation;
+    if (!m_dataProvider->getViolationDataReady())
+        violation = "НЕТ ДАННЫХ";
+    else
+        violation = m_dataProvider->getIsCriticalViolation() ? "НАРУШЕНИЕ" : "НОРМА";
     drawRow("РЕЗУЛЬТАТ РЕГИСТРАЦИИ:", violation);
 
     painter.restore();

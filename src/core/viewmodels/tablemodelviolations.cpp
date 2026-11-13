@@ -287,6 +287,24 @@ void TableModelViolations::fillFromModel(const QVector<TableViolations::Violatio
     endResetModel();
 }
 
+bool TableModelViolations::hasViolationData() const
+{
+    if (!m_intervals || !m_intervals->isLoadedFromDevice() || m_data.isEmpty())
+        return false;
+
+    const QVector<TableIntervals::RangeTableEntry> ranges = m_intervals->data();
+    const int n = std::min(m_data.size(), ranges.size());
+    for (int i = 0; i < n; ++i) {
+        const TableViolations::ViolationCounters &counters = m_data.at(i);
+        const TableIntervals::RangeTableEntry &range = ranges.at(i);
+        if (range.allowedDuration == 404)
+            continue;
+        if (counters.violationMinutes != 404 || counters.totalMinutes != 404)
+            return true;
+    }
+    return false;
+}
+
 bool TableModelViolations::hasCriticalViolation() const
 {
     if (!m_intervals)

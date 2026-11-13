@@ -52,6 +52,10 @@ public:
     // checkForExceedingViolations() made (confirmed dead code at the time, never
     // actually reachable from anywhere) but fixes that version's missing-braces bug
     // (its "emit" ran unconditionally regardless of the else-if condition).
+    // True when both the device's range table and its violation counters are present.
+    // Until then the report must not claim НОРМА/НАРУШЕНИЕ -- the dynamic tolerance
+    // table stored in the device is what defines the result.
+    bool hasViolationData() const;
     bool hasCriticalViolation() const;
 
 signals:

@@ -60,10 +60,11 @@ public:
     virtual QString getUnderHumidTimeString() const = 0;
     virtual QString getOverHumidTimeString() const = 0;
     virtual bool getIsCriticalViolation() const = 0;
-    // Minutes spent outside the norm range. The SI-3K report's final RESULT must be
-    // НАРУШЕНИЕ whenever this is non-zero; previously it depended solely on the
-    // per-slot violation counters (empty on a fresh download), so a night with
-    // 10:56 of overheating still printed "НОРМА".
+    // False until the device's dynamic tolerance table AND its violation counters have
+    // been read. The SI-3K report must print "НЕТ ДАННЫХ" instead of guessing НОРМА.
+    virtual bool getViolationDataReady() const { return true; }
+    // Minutes outside the norm range (diagnostics; NOT the report verdict -- the
+    // verdict comes from the device's per-range allowedDuration table).
     virtual qint64 getViolationMinutes() const { return 0; }
 
     // Специфичные для протоколов параметры

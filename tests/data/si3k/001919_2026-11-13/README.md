@@ -12,6 +12,6 @@ Real night recording from a СИ-3К (serial 001919) on COM3, captured 13.11.202
   enforces.
 
 Expected: 158 records, 332 expanded points, 2-minute interval, temp 24.5…32.6 °C,
-report table 332 rows 01:38–12:40, 656 minutes outside the 2…25 °C norm.
+report table 332 rows 01:38–12:40, 656 raw minutes outside the 2…25 °C norm — this is a data metric, NOT the report verdict. The verdict follows the device's dynamic tolerance table (allowed minutes per range, one-off/cumulative); the app prints «НЕТ ДАННЫХ» until that table and the counters are read.
 
 The test also runs the real `ExportTableSi3k` over this data and checks the xlsx.

@@ -34,6 +34,10 @@ public:
     // was never actually the source of truth). Needed by callers that must hand the
     // whole preset to the device (SerialProtocolDispatcher::writeDataToTable()).
     Q_INVOKABLE QVector<TableIntervals::RangeTableEntry> data() const { return m_data; }
+    // True only after fillFromDeviceData(): the table currently shown came from the
+    // device, not from a built-in preset. The SI-3K report result must not be judged
+    // against a default preset.
+    bool isLoadedFromDevice() const { return m_loadedFromDevice; }
     bool setData(const QModelIndex &index, const QVariant &value, int role = Qt::EditRole) override;
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -63,6 +67,7 @@ private:
 
     QVector<TableIntervals::RowVisualData> m_visualData;
     QVector<TableIntervals::RangeTableEntry> m_data;
+    bool m_loadedFromDevice = false;
     int m_currentPreset = 0;
     const QVector<QVector<TableIntervals::RangeTableEntry>> m_presets = TablePresets::m_allPresets;
 };

@@ -206,7 +206,7 @@ void TestSi3kLogParse::realDeviceSample()
              qPrintable(QString::number(minTemp)));
     QVERIFY2(qAbs(maxTemp - expected.value("temp_max").toDouble()) < 0.05,
              qPrintable(QString::number(maxTemp)));
-    QCOMPARE(repository.getViolationMinutes(), qint64(expected.value("violation_minutes").toInt()));
+    QCOMPARE(repository.getViolationMinutes(), qint64(expected.value("raw_minutes_outside_norm").toInt()));
 
     // Real data -> real xlsx report (the same exporter the application uses).
     SampleProvider provider;

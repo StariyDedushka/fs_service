@@ -53,6 +53,30 @@ target_compile_definitions(test_si3k_log_parse
 add_test(NAME test_si3k_log_parse COMMAND test_si3k_log_parse)
 set_tests_properties(test_si3k_log_parse PROPERTIES LABELS "realdata")
 
+# SI-3K verdict policy: the device's dynamic tolerance table decides, not any raw
+# excursion; and an unread table must not produce a НОРМА/НАРУШЕНИЕ verdict.
+qt_add_executable(test_violation_table
+    core/test_violation_table.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/viewmodels/tablemodelintervals.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/viewmodels/tablemodelviolations.cpp
+)
+
+target_include_directories(test_violation_table
+    PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/core/viewmodels
+    ${CMAKE_SOURCE_DIR}/src/utils
+    ${CMAKE_BINARY_DIR}/generated
+)
+
+target_link_libraries(test_violation_table
+    PRIVATE
+    Qt6::Test
+    Qt6::Core
+    utils
+)
+
+add_test(NAME test_violation_table COMMAND test_violation_table)
+
 # SD block headers: device identity (model/serial/date) + per-device splitting, plus an
 # optional real-card check when FS_SERVICE_SD_TEST_FILE points at a TH_Data.bin.
 qt_add_executable(test_sd_block_headers
