@@ -151,6 +151,10 @@ QString LogRepository::getViolationTimeString() const {
     return formatDuration(m_processor->calculateViolationTime(m_logsReport, m_measureInterval));
 }
 
+qint64 LogRepository::getViolationMinutes() const {
+    return m_processor->calculateViolationTime(m_logsReport, m_measureInterval);
+}
+
 QString LogRepository::getUnderHumidTimeString() const {
     return formatDuration(m_processor->calculateUnderHumidTime(m_logsReport, m_measureInterval));
 }

@@ -139,6 +139,11 @@ void SerialManager::setPortOpen(const QString& port) {
     }
     emit deviceFound(m_protocol->type(), port);
     Logger::logInfo("Force opened a serial port with an id of " + port);
+    // Daemon hand-off path: the auto-search path calls updateAllData() itself after
+    // identifyDevice(), but a forced open only opened the port. Without this the app
+    // connected, showed the live date/time, and never downloaded the logs -- the
+    // "device connected, no tables/data" symptom. updateAllData() ends with readLogs().
+    updateAllData();
 }
 
 bool SerialManager::autoSearchComPorts()

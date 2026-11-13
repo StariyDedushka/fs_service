@@ -201,7 +201,13 @@ void PdfExporterSi3k::drawStatPage(QPainter &painter)
     drawRow("Средняя температура:", QString::number(m_dataProvider->getAverageTemperature()) + " °C");
     drawRow("Средневзвешенная температура:", QString::number(m_dataProvider->getMedianTemperature()) + " °C");
     drawRow("", "");
-    QString violation = m_dataProvider->getIsCriticalViolation() ? "НАРУШЕНИЕ" : "НОРМА";
+    // The per-slot counters are only available after a separate range-table read and
+    // were empty on the customer's 13.11.2026 download -- the report then printed
+    // "НОРМА" right below "ПЕРЕГРЕВ 10 ч 56 мин". Any time outside the norm range is
+    // a violation, regardless of whether the counters were fetched.
+    const bool violationDetected = m_dataProvider->getIsCriticalViolation()
+                                   || m_dataProvider->getViolationMinutes() > 0;
+    QString violation = violationDetected ? "НАРУШЕНИЕ" : "НОРМА";
     drawRow("РЕЗУЛЬТАТ РЕГИСТРАЦИИ:", violation);
 
     painter.restore();

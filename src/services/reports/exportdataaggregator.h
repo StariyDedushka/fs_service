@@ -73,6 +73,7 @@ public:
     // model with a configured allowedDuration/isCumulative tolerance table; returns
     // false (matches the old, always-false behavior) if no callback was supplied.
     bool getIsCriticalViolation() const override { return m_criticalViolationCheck ? m_criticalViolationCheck() : false; }
+    qint64 getViolationMinutes() const override;
     int getTimezone() const override;
     int getMeasureInterval() const override;
     int getStartDelay() const override;

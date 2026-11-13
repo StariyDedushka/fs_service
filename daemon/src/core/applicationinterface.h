@@ -21,7 +21,10 @@ public:
     enum class ServiceProgramState { NotRunning, Running };
 
     explicit ApplicationInterface(QObject *parent = nullptr);
-    void openApplication(bool noGuiMode, QString appPath, QString deviceName, const QString& port);
+    // Returns false only when the launch itself failed; true when a service program
+    // was started OR one is already running (m_pid stays -1 and the watch timer polls
+    // for any fs_service process instead of a specific PID).
+    bool openApplication(bool noGuiMode, QString appPath, QString deviceName, const QString& port);
     ServiceProgramState state() const { return m_state; }
 
 signals:
@@ -36,6 +39,9 @@ private:
     // Linux difference lives; everything else in this class and in main.cpp stays
     // platform-agnostic.
     static bool isProcessRunning(qint64 pid);
+    // Any fs_service-<version>.exe GUI already running for this user, regardless of
+    // who launched it. Used to avoid starting a second GUI (WebEngine profile clash).
+    static bool isServiceProgramRunning();
 
     qint64 m_pid = 0;
     QTimer *m_watchTimer = nullptr;

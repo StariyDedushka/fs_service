@@ -83,10 +83,21 @@ int main(int argc, char *argv[])
     });
 
     QObject::connect(&dispatcher, &SerialProtocolDispatcher::deviceFound, [&](const QString& device, const QString& port) {
+        // deviceFound can fire a second time from the already-in-progress scan while
+        // the first hand-off is still being set up. Don't launch/log again.
+        if (interface.state() == ApplicationInterface::ServiceProgramState::Running) {
+            dispatcher.stopPollTimer();
+            return;
+        }
         Logger::logInfo(QString("Daemon: device found (%1 on %2), launching service program").arg(device, port));
-        interface.openApplication(noGui, execPath, device, port);
-        dispatcher.stopPollTimer();
-        Logger::logInfo("Daemon: polling stopped, service program running");
+        if (interface.openApplication(noGui, execPath, device, port)) {
+            dispatcher.stopPollTimer();
+            Logger::logInfo("Daemon: polling stopped, service program running");
+        } else {
+            // Keep polling: without this the daemon would stop scanning while no
+            // service program exists, and the device would never be retried.
+            Logger::logWarning("Daemon: could not launch service program; continuing to poll");
+        }
     });
     // Deliberately NOT logged: a scan that finds no device. failedToConnect() fires on
     // every 2-second poll tick while no device is attached (~43 000 lines/day), which

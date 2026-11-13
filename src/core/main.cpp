@@ -1,7 +1,9 @@
 #include "application/applicationcontext.h"
 #include <QDir>
 #include <QApplication>
+#include <QLockFile>
 #include <QQuickStyle>
+#include <QStandardPaths>
 #include <QIcon>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <QtWebEngineQuick/QtWebEngineQuick>
@@ -16,6 +18,20 @@ Q_IMPORT_QML_PLUGIN(fs_service_UIPlugin)
 
 int main(int argc, char *argv[])
 {
+  // Single instance, acquired BEFORE QtWebEngineQuick::initialize(): two GUI
+  // instances share the default WebEngine profile and the second one aborts inside
+  // Qt6WebEngineCore.dll (exception 0x80000003). That is exactly what happened when
+  // the daemon launched its own instance while a manually opened one was running:
+  // the daemon saw each new process die after ~2 s and relaunched it in a loop, so
+  // no window/tables ever stayed open. A second launch now exits cleanly instead.
+  QLockFile instanceLock(QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                             .filePath("fs_service_single_instance.lock"));
+  instanceLock.setStaleLockTime(30000);
+  if (!instanceLock.tryLock(200)) {
+      qWarning("FS Service is already running; this instance will exit.");
+      return 0;
+  }
+
   // Web Engine is used for Canvas.js to render charts in a web browser environment
   QtWebEngineQuick::initialize();
   // Explicit, single cross-platform Quick Controls style — without this, Qt resolves

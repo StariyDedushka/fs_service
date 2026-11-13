@@ -95,6 +95,9 @@ public:
     float getAverageWeightedHumidity(bool external = false) const;
 
     QString getViolationTimeString() const;
+    // Raw minutes outside the norm range, for report decisions ("РЕЗУЛЬТАТ
+    // РЕГИСТРАЦИИ") that must not depend on parsing the formatted string.
+    qint64 getViolationMinutes() const;
     QString getOvercoolingTimeString() const;
     QString getOverheatingTimeString() const;
     QString getNormTimeString() const;

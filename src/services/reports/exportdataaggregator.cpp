@@ -26,6 +26,11 @@ ExportDataAggregator::ExportDataAggregator(DeviceStatus *deviceStatus,
 // actually runs, not a separate snapshot mechanism.
 QVector<Data::LogPoint> ExportDataAggregator::getLogData() const { return m_logRepository->getReportLogData(); }
 
+qint64 ExportDataAggregator::getViolationMinutes() const
+{
+    return m_logRepository->getViolationMinutes();
+}
+
 // Chart-only sample: the on-screen/PDF chart stays at ~120 points for rendering
 // speed and readable axis labels, while tables/journal/statistics use every point.
 QVector<Data::LogPoint> ExportDataAggregator::getChartLogData() const { return m_logRepository->getFilteredLogData(); }

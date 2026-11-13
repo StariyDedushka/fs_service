@@ -229,14 +229,25 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     QVector<Data::LogPoint> out;
     if (byteOffset < 0 || byteOffset > 1) return out;
 
-    const int sepIdx = raw.indexOf(';');
-    if (sepIdx < 0 || sepIdx + 8 >= raw.size()) {
-        Logger::logWarning("decodeLogOffset: invalid data format");
+    // The log payload is BINARY and can legitimately contain 0x3B (';') inside a
+    // temperature record. SerialManager::readLogs() builds
+    //   <log bytes> + ';' + <8 log-timestamp bytes>
+    // so the separator is at a KNOWN position: right after the log bytes and before
+    // the 8 timestamp bytes that were appended after it. Searching with indexOf(';')
+    // found the first 0x3B inside the binary stream instead: on the 13.11.2026 SI-3K
+    // session that truncated a 316-byte log to 42 bytes (21 of 157 records) and fed
+    // garbage to the date decoder, producing "26.09.2016" and a 42-minute period.
+    const int timestampLen = getLogTimestampEepromLength();
+    const int sepIdx = raw.size() - 1 - timestampLen;
+    if (sepIdx < 0 || raw.at(sepIdx) != ';') {
+        Logger::logWarning(QString("decodeLogOffset: separator not at expected offset %1 "
+                                   "(response %2 bytes, timestamp %3 bytes)")
+                               .arg(sepIdx).arg(raw.size()).arg(timestampLen));
         return out;
     }
 
     QByteArray logs = raw.left(sepIdx);
-    QByteArray dateTime = raw.mid(sepIdx + 1, 8);
+    QByteArray dateTime = raw.mid(sepIdx + 1, timestampLen);
 
     auto [startDt, endDt] = parseLogStartEndTime(dateTime);
     if (!startDt.isValid() || !endDt.isValid()) return out;
@@ -244,16 +255,33 @@ QVector<Data::LogPoint> ProtocolSi3k::decodeLogOffset(const QByteArray& raw, int
     const int m = (logs.size() - byteOffset) / 2;
     if (m <= 0) return out;
 
-    qint64 startSecs = startDt.toSecsSinceEpoch();
+    const int step = qMax(1, measureInterval);
+    qint64 cursor = startDt.toSecsSinceEpoch();
 
     for (int i = 0; i < m; ++i) {
         quint8 b0 = quint8(logs[byteOffset + 2*i]);
         quint8 b1 = quint8(logs[byteOffset + 2*i + 1]);
         auto record = decodeRecord(b1, b0, lower, upper);
-        record.timestamp = startSecs + qint64(60) * i * measureInterval;
+        record.timestamp = cursor;
         out.push_back(record);
+
+        // SI-3K compresses runs: `amount` is how many measurements this record
+        // represents. Timestamps must advance by amount*interval -- using the record
+        // INDEX (i*interval) collapsed a 157-record / 331-point night into ~5 hours
+        // and made all but the first point of every run overlap the next record.
+        const int points = qMax(1, static_cast<int>(record.amount));
+        cursor += qint64(60) * step * points;
     }
 
+    Logger::logInfo(QString("SI3K log: %1 data bytes, %2 records, %3 points, interval %4 min, "
+                            "%5 - %6 (device end %7)")
+                        .arg(logs.size())
+                        .arg(m)
+                        .arg((cursor - startDt.toSecsSinceEpoch()) / (60 * step))
+                        .arg(step)
+                        .arg(startDt.toString("dd.MM.yyyy hh:mm"),
+                             QDateTime::fromSecsSinceEpoch(cursor).toString("dd.MM.yyyy hh:mm"),
+                             endDt.toString("dd.MM.yyyy hh:mm")));
     return out;
 }
 

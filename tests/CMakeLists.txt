@@ -31,6 +31,22 @@ target_link_libraries(test_control_range_writes
 
 add_test(NAME test_control_range_writes COMMAND test_control_range_writes)
 
+# SI-3K log framing: 0x3B inside the binary payload must not truncate the log, and
+# timestamps must advance by the record's `amount`.
+qt_add_executable(test_si3k_log_parse
+    serial/test_si3k_log_parse.cpp
+)
+
+target_link_libraries(test_si3k_log_parse
+    PRIVATE
+    Qt6::Test
+    serial
+    storage
+    utils
+)
+
+add_test(NAME test_si3k_log_parse COMMAND test_si3k_log_parse)
+
 # SD block headers: device identity (model/serial/date) + per-device splitting, plus an
 # optional real-card check when FS_SERVICE_SD_TEST_FILE points at a TH_Data.bin.
 qt_add_executable(test_sd_block_headers

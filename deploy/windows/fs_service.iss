@@ -107,14 +107,19 @@ begin
   // wasn't running) isn't an error worth surfacing to the user.
   Exec('taskkill.exe', '/F /IM appfs_service_daemon.exe', '', SW_HIDE,
     ewWaitUntilTerminated, ResultCode);
-  Exec('taskkill.exe', '/F /IM fs_service-*.exe', '', SW_HIDE,
-    ewWaitUntilTerminated, ResultCode);
+
+  // taskkill /IM does NOT accept wildcards: with an older versioned GUI still open,
+  // '/IM fs_service-*.exe' reports "process not found", the exe stays locked, and the
+  // upgrade aborts (setup exit code 5). Enumerate by name via PowerShell instead.
+  Exec('powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -Command "Get-Process | Where-Object { $_.ProcessName -like ''fs_service-*'' } | Stop-Process -Force -ErrorAction SilentlyContinue"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   // Brief pause so Windows fully releases the just-killed processes' file/DLL
   // handles before installation/removal starts touching them -- taskkill /F
   // returns as soon as termination is requested, not necessarily once every
   // handle is actually released.
-  Sleep(500);
+  Sleep(1000);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

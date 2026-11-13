@@ -60,6 +60,11 @@ public:
     virtual QString getUnderHumidTimeString() const = 0;
     virtual QString getOverHumidTimeString() const = 0;
     virtual bool getIsCriticalViolation() const = 0;
+    // Minutes spent outside the norm range. The SI-3K report's final RESULT must be
+    // НАРУШЕНИЕ whenever this is non-zero; previously it depended solely on the
+    // per-slot violation counters (empty on a fresh download), so a night with
+    // 10:56 of overheating still printed "НОРМА".
+    virtual qint64 getViolationMinutes() const { return 0; }
 
     // Специфичные для протоколов параметры
     virtual int getTimezone() const = 0;

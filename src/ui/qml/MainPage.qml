@@ -29,6 +29,14 @@ Item {
             connected = true;
             tableRight.violationsFailed = false;
             tableRight.violationsResultReady = false;
+            // SI-3K keeps its per-slot range table and violation counters in separate
+            // EEPROM areas; nothing read them automatically, so a daemon-launched
+            // session showed the default preset table until the user pressed
+            // "Прочитать". Pull both as soon as the device is identified.
+            if (id === "si3k") {
+                Si3kTableGateway.preloadTableData()
+                Si3kTableGateway.readViolationCounters()
+            }
         }
         function onDisconnected() {
             connected = false;

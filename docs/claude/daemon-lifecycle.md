@@ -64,6 +64,42 @@ launched a short-lived dummy process in place of the real GUI exe and confirmed
 consecutive cycles. The Windows branch of `isProcessRunning()` is unverified here
 (no Windows machine) but uses the standard, documented Win32 pattern for this check.
 
+## Existing GUI / second instance (13.11.2026)
+
+The daemon used to launch its GUI unconditionally on `deviceFound`. If the user had
+already opened the program manually, the second instance aborted inside
+`Qt6WebEngineCore.dll` (exception `0x80000003` — two instances sharing the default
+WebEngine profile), the daemon saw the PID disappear ~2 s later and launched again:
+four crashes in a row, no window/table ever stayed open ("device connected, no
+tables/data").
+
+Two independent guards now prevent this:
+
+1. **GUI single instance** — `src/core/main.cpp` takes a `QLockFile` in the temp
+   directory **before** `QtWebEngineQuick::initialize()`; a second launch exits
+   cleanly (code 0) without touching WebEngine.
+2. **Daemon existing-process check** — `ApplicationInterface::isServiceProgramRunning()`
+   scans the process list (Toolhelp on Windows, `/proc` on Linux) for
+   `fs_service-*.exe`. If found, no second process is started; the daemon watches the
+   existing one and resumes polling when it closes. A failed `startDetached()` now
+   returns `false`, so polling continues instead of stopping with no GUI.
+
+Two further gaps found during the same investigation:
+
+- the forced-open (daemon hand-off) path only opened the port, unlike the auto-search
+  path which calls `updateAllData()` — so logs were never downloaded automatically.
+  `SerialManager::setPortOpen()` now calls `updateAllData()` after announcing the
+  device;
+- SI-3K's per-slot range table and violation counters are separate EEPROM reads.
+  `MainPage.qml` now calls `Si3kTableGateway.preloadTableData()` and
+  `readViolationCounters()` on `onDeviceFound`, instead of waiting for the user to
+  press "Прочитать".
+
+Installer note: `taskkill /IM fs_service-*.exe` does **not** support wildcards
+("process not found"), so an upgrade with an older GUI open aborted with exit code 5.
+`fs_service.iss` now enumerates matching processes via PowerShell and stops them
+before `[InstallDelete]`/`[Files]`.
+
 ## Serial port ownership
 
 | State | Daemon | Service program | Port |
