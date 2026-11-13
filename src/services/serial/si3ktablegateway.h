@@ -33,6 +33,12 @@ public:
     Q_INVOKABLE void readViolationCounters();
 
 signals:
+    // Forwarded from Si3kRangeTableHandler -- QML needs explicit started/finished/
+    // failed events to show a loading indicator and a success/error state instead of
+    // silently guessing from the table model resetting.
+    void rangeTableReadStarted();
+    void rangeTableReadFinished(int rows);
+    void rangeTableReadFailed();
     // Forwarded from Si3kRangeTableHandler::violationCountersReadFailed() -- QML
     // only has access to this gateway (the handler itself lives worker-thread-side
     // and isn't a context property), so the failure needs a hop through here same as

@@ -56,11 +56,37 @@ Fix:
 - an earlier attempt to use "any raw excursion > 0" was explicitly rejected by the
   customer and is not used: raw minutes are diagnostics only.
 
+## Counter read + UI feedback (13.11.2026, live)
+
+The range table read worked, but the violation counters never did:
+`readViolationCounters()` sent all 12 EEPROM commands concatenated in one request and
+`parseViolationCounters()` used `getRangeTableCount()` (15 display rows) instead of
+6 data ranges — the response was rejected as "insufficient data" (and a 15-iteration
+loop would have overflowed the fixed `violations[6]` arrays). The UI then showed
+"no violations" even though nothing had been read.
+
+Fixed:
+- 12 counter bytes are read **one by one** (same pattern as the range table), then the
+  total-time command returns 12 bytes;
+- parsing uses exactly 6 ranges; empty/garbage results emit `violationCountersReadFailed`;
+- handler/gateway now emit `rangeTableReadStarted/Finished/Failed`;
+- `MainPage.qml` shows a spinner overlay over the table while reading and
+  "Таблица прочитана (15 строк)" on success, red "Не удалось прочитать таблицу" on
+  failure. This also covers the automatic preload on connect.
+
+Live result (13.11.2026, СИ-3К №001919): table
+`120 / 50 / 2880 / 1200 / 600 / 60` minutes, counters
+`violations 0,0,658,658,624,0`, totals `0,0,0,34,624,0`. The cumulative range with a
+600-minute allowance has 624 minutes → 24 minutes over, so the table-driven report
+says **НАРУШЕНИЕ** (not "any excursion", and not an invented НОРМА).
+
 ## Tests
 
 `tests/serial/test_si3k_log_parse.cpp` (real sample, mandatory):
 - synthetic payload containing `0x3B` inside a record is not truncated;
 - timestamps advance by `amount`;
+- real raw counter bytes parse into 16 model rows (6 ranges, 624/624 in the
+  cumulative 600-minute range);
 - committed capture asserts 158 records, start 01:38, report data ends 12:40,
   temp 24.5…32.6 °C, 656 raw minutes outside 2..25 °C and 332 xlsx rows.
 
@@ -69,7 +95,8 @@ Fix:
 - cumulative range compares totalMinutes, not the one-off counter;
 - an unread/default preset table is **not** a verdict (`hasViolationData()` false).
 
-Live verification (1.3.3/1.3.6, real device):
+Live verification (1.4.0, real device):
 `SI3K log: 316 data bytes, 158 records, 332 points, interval 2 min,
 13.11.2026 01:38 - 13.11.2026 12:42 (device end 13.11.2026 12:42)`;
-the report table has 332 rows and the chart covers the whole night.
+table read shows "Таблица прочитана (15 строк)", counters read 16 entries, and the
+report's table-driven verdict is НАРУШЕНИЕ (624 > 600 min in one cumulative range).

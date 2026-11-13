@@ -725,7 +725,9 @@ QByteArray ProtocolSi3k::buildWriteRangeTableCommand(const QVector<TableInterval
 QByteArray ProtocolSi3k::buildReadViolationCountersCommand() const
 {
     QByteArray commands;
-    const uint8_t count = getRangeTableCount();
+    // Six DATA ranges (not getRangeTableCount(), which is the 15-row display table
+    // including boundary/norm rows): 6 ranges x 2 bytes = 12 counter bytes.
+    constexpr uint8_t count = 6;
     const uint8_t start = getViolationCountersEepromStart();
     for (int i = 0; i < count * 2; ++i) {
         commands.append(buildReadEepromCommand(start + i));
@@ -743,7 +745,9 @@ QVector<TableViolations::ViolationCounters> ProtocolSi3k::parseViolationCounters
     const QByteArray &totalTimeData) const
 {
     QVector<TableViolations::ViolationCounters> result;
-    const int count = getRangeTableCount();  // 6
+    // 6 counters, NOT the 15 display rows. Using getRangeTableCount() here also made
+    // the fixed-size violations[6]/totals[6] arrays overflow for count=15.
+    constexpr int count = 6;
 
     if (violationData.size() < count * 2 || totalTimeData.size() < count * 2) {
         Logger::logError("parseViolationCounters: insufficient data");

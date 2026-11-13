@@ -344,6 +344,14 @@ void ApplicationContext::initConnections()
             });
 
     // === Таблицы (si3k) — подключены напрямую к моделям, без промежуточного storage ===
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadStarted,
+            m_si3kTableGateway, &Si3kTableGateway::rangeTableReadStarted, Qt::QueuedConnection);
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFinished,
+            m_si3kTableGateway, [gateway = m_si3kTableGateway](const QVector<TableIntervals::RangeTableEntry> &table) {
+                emit gateway->rangeTableReadFinished(table.size());
+            }, Qt::QueuedConnection);
+    connect(m_si3kTableHandler, &Si3kRangeTableHandler::rangeTableReadFailed,
+            m_si3kTableGateway, &Si3kTableGateway::rangeTableReadFailed, Qt::QueuedConnection);
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFinished,
             m_tableViolations, &TableModelViolations::fillFromModel, Qt::QueuedConnection);
     connect(m_si3kTableHandler, &Si3kRangeTableHandler::violationCountersReadFailed,

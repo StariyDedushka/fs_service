@@ -18,6 +18,13 @@ Item {
     property bool sdDataReceived: false
     property bool connected: false
     property string device: DeviceStatus.modelDevice
+    // Feedback for the SI-3K range-table read (auto-preload on connect AND the
+    // "Прочитать" button): without this the table just sat on the previous/default
+    // values with no indication whether a read was running, succeeded or failed.
+    property bool tableReadInProgress: false
+    property bool tableReadSucceeded: false
+    property bool tableReadFailed: false
+    property int tableReadRows: 0
 
     Connections {
         target: SerialDispatcher
@@ -29,6 +36,10 @@ Item {
             connected = true;
             tableRight.violationsFailed = false;
             tableRight.violationsResultReady = false;
+            root.tableReadInProgress = false;
+            root.tableReadSucceeded = false;
+            root.tableReadFailed = false;
+            root.tableReadRows = 0;
             // SI-3K keeps its per-slot range table and violation counters in separate
             // EEPROM areas; nothing read them automatically, so a daemon-launched
             // session showed the default preset table until the user pressed
@@ -43,6 +54,10 @@ Item {
             root.sdDataReceived = false;
             tableRight.violationsFailed = false;
             tableRight.violationsResultReady = false;
+            root.tableReadInProgress = false;
+            root.tableReadSucceeded = false;
+            root.tableReadFailed = false;
+            root.tableReadRows = 0;
         }
     }
 
@@ -192,6 +207,9 @@ Item {
                             "От +15°C до +25°C", "Не ниже 2°C"]
                 onCurrentIndexChanged: {
                     tableIntervals.fillWithPresetValues(currentIndex)
+                    root.tableReadSucceeded = false
+                    root.tableReadFailed = false
+                    root.tableReadRows = 0
                     console.log("Interval combobox's current index changed! New index: " + currentIndex)
                 }
 
@@ -203,7 +221,7 @@ Item {
                 width: tableLeft.width / 2; height: 40
                 anchors.top: tableLeft.bottom
                 anchors.left: tableLeft.left
-                enabled: tableLeft.enabled
+                enabled: tableLeft.enabled && !root.tableReadInProgress
                 topLeftRadius: 0
                 topRightRadius: 0
                 bottomRightRadius: 0
@@ -292,6 +310,22 @@ Item {
             // from "nothing has happened yet" while a read is still in flight.
             Connections {
                 target: Si3kTableGateway
+                function onRangeTableReadStarted() {
+                    root.tableReadInProgress = true
+                    root.tableReadSucceeded = false
+                    root.tableReadFailed = false
+                }
+                function onRangeTableReadFinished(rows) {
+                    root.tableReadInProgress = false
+                    root.tableReadSucceeded = true
+                    root.tableReadFailed = false
+                    root.tableReadRows = rows
+                }
+                function onRangeTableReadFailed() {
+                    root.tableReadInProgress = false
+                    root.tableReadSucceeded = false
+                    root.tableReadFailed = true
+                }
                 function onViolationCountersReadFinished(count) {
                     tableRight.violationsResultReady = true
                     if (count === 0) {
@@ -313,6 +347,58 @@ Item {
                 y: isVisible ? parent.y + 90 : 0
                 x: parent.x + 50
 
+            }
+
+            // Loading feedback over the table itself: the auto-preload on connect and
+            // the "Прочитать" button both go through the worker thread, which takes
+            // several seconds (12 EEPROM reads). Without this the UI looked frozen.
+            Rectangle {
+                id: tableReadOverlay
+                anchors.fill: tableLeft
+                visible: root.tableReadInProgress
+                z: 10
+                color: Qt.rgba(1, 1, 1, 0.85)
+                radius: AppTheme.radiusCard
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: AppTheme.spacingSmall
+
+                    BusyIndicator {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        running: tableReadOverlay.visible
+                        width: 48
+                        height: 48
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("Чтение таблицы с прибора…")
+                        color: AppTheme.textPrimary
+                        font.pixelSize: AppTheme.fontSecondary
+                    }
+                }
+            }
+
+            // Result feedback under the table buttons: green success with the row
+            // count, red failure, grey while running.
+            Text {
+                id: tableReadStatus
+                anchors.top: readTableBtn.bottom
+                anchors.topMargin: 6
+                anchors.left: tableLeft.left
+                width: tableLeft.width
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: AppTheme.fontSecondary
+                color: root.tableReadFailed ? "#c62828"
+                                            : root.tableReadSucceeded ? "#2e7d32"
+                                                                      : AppTheme.textSecondary
+                text: root.tableReadInProgress
+                      ? qsTr("Чтение таблицы…")
+                      : root.tableReadFailed
+                        ? qsTr("Не удалось прочитать таблицу")
+                        : root.tableReadSucceeded
+                          ? qsTr("Таблица прочитана (%1 строк)").arg(root.tableReadRows)
+                          : ""
             }
 
             // Таблица 2

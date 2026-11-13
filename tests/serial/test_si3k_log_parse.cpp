@@ -116,6 +116,7 @@ private slots:
     void initTestCase();
     void separatorInsideBinaryPayloadDoesNotTruncate();
     void timestampsAdvanceByAmount();
+    void violationCountersUseSixRanges();
     void realDeviceSample();
 };
 
@@ -148,6 +149,30 @@ void TestSi3kLogParse::timestampsAdvanceByAmount()
     QCOMPARE(static_cast<qint64>(points.at(0).timestamp), start);
     QCOMPARE(static_cast<qint64>(points.at(1).timestamp), start + 4 * 60);
     QCOMPARE(static_cast<qint64>(points.at(2).timestamp), start + 8 * 60);
+}
+
+void TestSi3kLogParse::violationCountersUseSixRanges()
+{
+    // Real raw counter bytes from the 13.11.2026 device (logged during the live
+    // read). Six ranges x 2 bytes; using getRangeTableCount()=15 here both rejected
+    // the read as "insufficient data" and would have overflowed violations[6].
+    const QByteArray violation = QByteArray::fromHex("000000000292029202700000");
+    const QByteArray totals    = QByteArray::fromHex("000000000000002202700000");
+
+    ProtocolSi3k protocol;
+    const QVector<TableViolations::ViolationCounters> counters =
+        protocol.parseViolationCounters(violation, totals);
+    QCOMPARE(counters.size(), 16);
+
+    // Model rows are header/boundary + data; data rows are 2,4,8,10,12,14.
+    QCOMPARE(counters.at(2).violationMinutes, 0);
+    QCOMPARE(counters.at(4).violationMinutes, 0);
+    QCOMPARE(counters.at(8).violationMinutes, 658);
+    QCOMPARE(counters.at(10).violationMinutes, 658);
+    QCOMPARE(counters.at(12).violationMinutes, 624);
+    QCOMPARE(counters.at(14).violationMinutes, 0);
+    QCOMPARE(counters.at(10).totalMinutes, 34);
+    QCOMPARE(counters.at(12).totalMinutes, 624);
 }
 
 void TestSi3kLogParse::realDeviceSample()

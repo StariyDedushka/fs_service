@@ -23,7 +23,12 @@ public:
     void readViolationCounters();
 
 signals:
+    void rangeTableReadStarted();
     void rangeTableReadFinished(const QVector<TableIntervals::RangeTableEntry> &table);
+    // Read itself failed (no si3k protocol, missing/short EEPROM response). Separate
+    // from "read succeeded and the table is valid", so the UI never shows a success
+    // state for a failed read.
+    void rangeTableReadFailed();
     void rangeTableWriteFinished();
     void violationCountersReadFinished(const QVector<TableViolations::ViolationCounters> &counters);
     // Distinct from violationCountersReadFinished() with an empty result: this fires
