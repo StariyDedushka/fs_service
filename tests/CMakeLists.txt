@@ -42,10 +42,16 @@ target_link_libraries(test_si3k_log_parse
     Qt6::Test
     serial
     storage
+    reports
     utils
 )
 
+target_compile_definitions(test_si3k_log_parse
+    PRIVATE FS_SERVICE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+
 add_test(NAME test_si3k_log_parse COMMAND test_si3k_log_parse)
+set_tests_properties(test_si3k_log_parse PROPERTIES LABELS "realdata")
 
 # SD block headers: device identity (model/serial/date) + per-device splitting, plus an
 # optional real-card check when FS_SERVICE_SD_TEST_FILE points at a TH_Data.bin.
@@ -63,6 +69,10 @@ target_link_libraries(test_sd_block_headers
 )
 
 add_test(NAME test_sd_block_headers COMMAND test_sd_block_headers)
+target_compile_definitions(test_sd_block_headers
+    PRIVATE FS_SERVICE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+set_tests_properties(test_sd_block_headers PROPERTIES LABELS "realdata")
 
 qt_add_executable(test_log_timestamp_types
     storage/test_log_timestamp_types.cpp

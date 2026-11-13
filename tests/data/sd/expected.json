@@ -1,0 +1,27 @@
+{
+  "file": "TH_Data.bin",
+  "sha256": "bc0e292c398dab5f4b92cfa57b8b10e98fb955c3e55936b57fab5fcdcbd01e1c",
+  "bytes": 17920,
+  "source": "FARMSIBSD SD card",
+  "devices": [
+    {
+      "model": "102",
+      "serial": "000036",
+      "blocks": 8
+    },
+    {
+      "model": "212",
+      "serial": "000022",
+      "blocks": 3
+    }
+  ],
+  "block_212_1608": {
+    "sector": 22,
+    "points": 12,
+    "start": "2026-08-16T15:43:00",
+    "end": "2026-08-16T15:54:00",
+    "first_temp": 26.1,
+    "last_temp": 24.9
+  },
+  "notes": "Real card holding data from two devices; used to verify per-device splitting and SD report rows."
+}

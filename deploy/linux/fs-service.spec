@@ -90,6 +90,13 @@ than relying on system Qt packages.
 %cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%{qt_prefix} -DFS_SERVICE_DEV_RPATH=OFF
 %cmake_build
 
+%check
+# Same release gate as the Windows installer: the committed real-device samples under
+# tests/data are parsed and driven through the report pipeline. Do not remove this to
+# "make the build pass" -- a synthetic-only build is exactly how the SI-3K log parser
+# regressed.
+ctest --test-dir %{_vpath_builddir} --output-on-failure
+
 %install
 # --- The application binary itself ---
 # The built exe is versioned (fs_service-%{version}, see the root CMakeLists.txt's

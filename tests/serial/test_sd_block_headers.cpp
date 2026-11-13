@@ -10,9 +10,13 @@
 // same test additionally parses it and asserts per-device grouping there.
 #include <QtTest>
 
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTime>
@@ -27,6 +31,30 @@
 #include "sdlogextractor.h"
 #include "sdmanager.h"
 #include "xlsxdocument.h"
+
+#ifndef FS_SERVICE_TEST_DATA_DIR
+#define FS_SERVICE_TEST_DATA_DIR "tests/data"
+#endif
+
+namespace {
+
+// Mandatory real-card sample: tests/data/sd/TH_Data.bin. An explicit env var can
+// point at a fresh card dump, but the committed sample is the default and the test
+// FAILS (not skips) when it is missing.
+QString sdSamplePath()
+{
+    const QString override = qEnvironmentVariable("FS_SERVICE_SD_TEST_FILE");
+    return override.isEmpty()
+               ? QStringLiteral(FS_SERVICE_TEST_DATA_DIR) + QStringLiteral("/sd/TH_Data.bin")
+               : override;
+}
+
+QByteArray sha256Hex(const QByteArray &data)
+{
+    return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+}
+
+} // namespace
 
 namespace {
 
@@ -206,14 +234,21 @@ void TestSdBlockHeaders::splitByHeaderGroupsRecordsPerDevice()
 
 void TestSdBlockHeaders::realCardIfProvided()
 {
-    const QString path = qEnvironmentVariable("FS_SERVICE_SD_TEST_FILE");
-    if (path.isEmpty() || !QFile::exists(path))
-        QSKIP("FS_SERVICE_SD_TEST_FILE not set -- skipping real-card check");
+    const QString path = sdSamplePath();
+    QVERIFY2(QFile::exists(path), qPrintable(path));
 
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray data = file.readAll();
     QVERIFY(data.size() > 1024);
+
+    // Integrity of the committed sample (expected.json next to TH_Data.bin).
+    const QString manifestPath = QFileInfo(path).dir().filePath(QStringLiteral("expected.json"));
+    QVERIFY2(QFile::exists(manifestPath), qPrintable(manifestPath));
+    QFile manifest(manifestPath);
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    const QJsonObject expected = QJsonDocument::fromJson(manifest.readAll()).object();
+    QCOMPARE(sha256Hex(data), expected.value("sha256").toString().toLatin1());
 
     const SdExtractionResult result = SdLogExtractor::extract(data);
     QVERIFY2(result.headers.size() >= 2, "expected at least two device block headers");
@@ -239,9 +274,8 @@ void TestSdBlockHeaders::realCardIfProvided()
 
 void TestSdBlockHeaders::sdManagerSelectsDevicesOnRealCard()
 {
-    const QString path = qEnvironmentVariable("FS_SERVICE_SD_TEST_FILE");
-    if (path.isEmpty() || !QFile::exists(path))
-        QSKIP("FS_SERVICE_SD_TEST_FILE not set -- skipping real SDManager check");
+    const QString path = sdSamplePath();
+    QVERIFY2(QFile::exists(path), qPrintable(path));
 
     SDManager manager;
     QSignalSpy readySpy(&manager, &SDManager::logDataReady);

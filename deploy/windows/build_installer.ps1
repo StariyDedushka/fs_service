@@ -123,6 +123,14 @@ try {
     & ctest --test-dir $BuildDir -C Release --output-on-failure
     if ($LASTEXITCODE -ne 0) { throw "ctest failed (exit $LASTEXITCODE) - not packaging an untested build." }
 
+    # Explicit real-device gate: these tests parse committed captures from actual
+    # 102/212/SI-3K hardware (tests/data) and run them through the report pipeline.
+    # They fail (not skip) when a sample is missing, so a synthetic-only build cannot
+    # produce an installer.
+    Write-Host "`n[3c/6] Running real-device regression samples (ctest -L realdata)..." -ForegroundColor Cyan
+    & ctest --test-dir $BuildDir -C Release -L realdata --output-on-failure
+    if ($LASTEXITCODE -ne 0) { throw "real-device sample tests failed (exit $LASTEXITCODE) - not packaging." }
+
     # The exe is versioned (fs_service-<version>.exe, via CMakeLists.txt's
     # OUTPUT_NAME). Resolve EXACTLY the version being packaged: a wildcard
     # "fs_service*.exe" + First picked the previous release's exe left in the build

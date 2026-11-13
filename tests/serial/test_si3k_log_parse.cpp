@@ -1,36 +1,111 @@
 // test_si3k_log_parse.cpp
 //
-// SI-3K log framing has two traps that made a full night look like 42 minutes of
-// 2016 data:
-//  1. The payload is binary and may contain 0x3B (';'). SerialManager builds
-//     <log bytes> + ';' + <8 timestamp bytes>, so the separator is at a KNOWN index;
-//     searching for the first ';' truncated the log and decoded garbage as the date.
-//  2. Each 2-byte record carries `amount` measurements; timestamps must advance by
-//     amount*interval, not by record index.
+// REAL-DEVICE REGRESSION (mandatory on every build/deploy).
+//
+// Sample: tests/data/si3k/001919_2026-11-13/ — a real 316-byte SI-3K log captured
+// from COM3 on 13.11.2026 plus the 8 EEPROM log-timestamp bytes. The payload contains
+// 0x3B (';') inside its temperature records, which used to truncate parsing to 21
+// records / 42 minutes and decode a fake "26.09.2016" date.
+//
+// The test drives the real parser and LogRepository over the committed bytes, then
+// generates the SI-3K xlsx report from that data and checks its rows.
 #include <QtTest>
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QVector>
 
-#include "protocolsi3k.h"
+#include "exporttablesi3k.h"
 #include "logrepository.h"
+#include "protocolsi3k.h"
+#include "xlsxdocument.h"
+
+#ifndef FS_SERVICE_TEST_DATA_DIR
+#define FS_SERVICE_TEST_DATA_DIR "tests/data"
+#endif
 
 namespace {
-// Real EEPROM log-timestamp bytes from the 13.11.2026 device session:
-// start 13.11.2026 01:38, end 13.11.2026 12:42.
+
 const QByteArray kTimestampBytes = QByteArray::fromHex("356dbcc1356dbd4c");
+
+QString sampleDir()
+{
+    const QString override = qEnvironmentVariable("FS_SERVICE_SI3K_SAMPLE_DIR");
+    return override.isEmpty()
+               ? QStringLiteral(FS_SERVICE_TEST_DATA_DIR) + QStringLiteral("/si3k/001919_2026-11-13")
+               : override;
+}
+
+QByteArray sha256Hex(const QByteArray &data)
+{
+    return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+}
 
 QByteArray makeRecord(int amount, int tempDeci)
 {
-    // decodeLogOffset() calls decodeRecord(b1, b0) where b0 = first byte,
-    // b1 = second byte; decodeRecord builds raw = b0 | b1<<8. So the two bytes on
-    // the wire are big-endian: [high, low].
     const quint16 raw = quint16((amount & 0xF) << 12) | quint16(tempDeci & 0x7FF);
     QByteArray record;
     record.append(char((raw >> 8) & 0xFF));
     record.append(char(raw & 0xFF));
     return record;
 }
+
+class SampleProvider : public IExportDataProvider
+{
+public:
+    QVector<Data::LogPoint> data;
+    QString sn = QStringLiteral("001919");
+    QString model = QStringLiteral("si3k");
+    QString start;
+    QString end;
+
+    QVector<Data::LogPoint> getLogData() const override { return data; }
+    QString getSn() const override { return sn; }
+    QString getModelDevice() const override { return model; }
+    QString getCompany() const override { return QStringLiteral("Реальный сэмпл"); }
+    QString getLocation() const override { return QStringLiteral("Палатка"); }
+    QString getResponsible() const override { return QString(); }
+    QString getNextCalibrationDate() const override { return QString(); }
+    bool getIsExternalSensor() const override { return false; }
+    QString getLogStartTimeString() const override { return start; }
+    QString getLogEndTimeString() const override { return end; }
+    QString getLogDurationString() const override { return QString(); }
+
+    double getControlRangeLower(Sensors::ReadingType type) const override
+    {
+        return type == Sensors::TemperatureIn ? 2.0 : 0.0;
+    }
+    double getControlRangeUpper(Sensors::ReadingType type) const override
+    {
+        return type == Sensors::TemperatureIn ? 25.0 : 0.0;
+    }
+
+    double getMaxTemperature(bool) const override { return 0; }
+    double getMinTemperature(bool) const override { return 0; }
+    double getAverageTemperature(bool) const override { return 0; }
+    double getMedianTemperature(bool) const override { return 0; }
+    double getMaxHumidity(bool) const override { return 0; }
+    double getMinHumidity(bool) const override { return 0; }
+    double getAverageHumidity(bool) const override { return 0; }
+    double getAverageWeightedHumidity(bool) const override { return 0; }
+    QString getNormTimeString() const override { return QString(); }
+    QString getOvercoolingTimeString() const override { return QString(); }
+    QString getOverheatingTimeString() const override { return QString(); }
+    QString getViolationTimeString() const override { return QString(); }
+    QString getUnderHumidTimeString() const override { return QString(); }
+    QString getOverHumidTimeString() const override { return QString(); }
+    bool getIsCriticalViolation() const override { return false; }
+    qint64 getViolationMinutes() const override { return 0; }
+    int getTimezone() const override { return 3; }
+    int getMeasureInterval() const override { return 2; }
+    int getStartDelay() const override { return 0; }
+    QVector<Data::Inspection> getInspectionDateTimes() const override { return {}; }
+};
+
 } // namespace
 
 class TestSi3kLogParse : public QObject
@@ -38,30 +113,31 @@ class TestSi3kLogParse : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void separatorInsideBinaryPayloadDoesNotTruncate();
     void timestampsAdvanceByAmount();
-    void realCapturedLogIfProvided();
+    void realDeviceSample();
 };
+
+void TestSi3kLogParse::initTestCase()
+{
+    qputenv("FS_SERVICE_DISABLE_REPORT_OPEN", "1");
+}
 
 void TestSi3kLogParse::separatorInsideBinaryPayloadDoesNotTruncate()
 {
-    // Second record contains 0x3B as its low byte (temperature bits 0x13B).
     QByteArray logs = makeRecord(2, 0x0FA) + makeRecord(2, 0x13B) + makeRecord(2, 0x0F0);
-    QVERIFY(logs.contains(';')); // 0x3B is present INSIDE the binary payload
-
-    QByteArray raw = logs + ';' + kTimestampBytes;
+    QVERIFY(logs.contains(';'));
 
     ProtocolSi3k protocol;
-    const QVector<Data::LogPoint> points = protocol.parseLogs(raw, 2);
-
-    QCOMPARE(points.size(), 3); // not 1, which is what indexOf(';') produced
+    const QVector<Data::LogPoint> points = protocol.parseLogs(logs + ';' + kTimestampBytes, 2);
+    QCOMPARE(points.size(), 3); // indexOf(';') produced 1
     QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(points.first().timestamp)),
              QDateTime(QDate(2026, 11, 13), QTime(1, 38)));
 }
 
 void TestSi3kLogParse::timestampsAdvanceByAmount()
 {
-    // Three records x amount=2 x 2-minute interval => 8, 12, 16 minutes after start.
     QByteArray raw = makeRecord(2, 0x0FA) + makeRecord(2, 0x0FA) + makeRecord(2, 0x0FA)
                      + ';' + kTimestampBytes;
 
@@ -74,53 +150,93 @@ void TestSi3kLogParse::timestampsAdvanceByAmount()
     QCOMPARE(static_cast<qint64>(points.at(2).timestamp), start + 8 * 60);
 }
 
-void TestSi3kLogParse::realCapturedLogIfProvided()
+void TestSi3kLogParse::realDeviceSample()
 {
-    const QString logPath = qEnvironmentVariable("FS_SERVICE_SI3K_LOG_FILE");
-    const QString tsPath = qEnvironmentVariable("FS_SERVICE_SI3K_TS_FILE");
-    if (logPath.isEmpty() || tsPath.isEmpty() || !QFile::exists(logPath) || !QFile::exists(tsPath))
-        QSKIP("FS_SERVICE_SI3K_LOG_FILE/FS_SERVICE_SI3K_TS_FILE not set");
+    const QString dir = sampleDir();
+    const QString logPath = dir + QStringLiteral("/log.bin");
+    const QString tsPath = dir + QStringLiteral("/timestamp.bin");
+    const QString expectedPath = dir + QStringLiteral("/expected.json");
+    QVERIFY2(QFile::exists(logPath), qPrintable(logPath));
+    QVERIFY2(QFile::exists(tsPath), qPrintable(tsPath));
+    QVERIFY2(QFile::exists(expectedPath), qPrintable(expectedPath));
 
     QFile logFile(logPath);
     QFile tsFile(tsPath);
+    QFile expectedFile(expectedPath);
     QVERIFY(logFile.open(QIODevice::ReadOnly));
     QVERIFY(tsFile.open(QIODevice::ReadOnly));
+    QVERIFY(expectedFile.open(QIODevice::ReadOnly));
     const QByteArray logs = logFile.readAll();
     const QByteArray ts = tsFile.readAll();
-    QCOMPARE(ts.size(), 8);
+    const QJsonObject expected = QJsonDocument::fromJson(expectedFile.readAll()).object();
+
+    QCOMPARE(sha256Hex(logs), expected.value("log_sha256").toString().toLatin1());
+    QCOMPARE(sha256Hex(ts), expected.value("timestamp_sha256").toString().toLatin1());
+    QCOMPARE(logs.size(), expected.value("log_bytes").toInt());
+    QCOMPARE(ts.size(), expected.value("timestamp_bytes").toInt());
 
     ProtocolSi3k protocol;
     const auto [start, end] = protocol.parseLogStartEndTime(ts);
-    QCOMPARE(start, QDateTime(QDate(2026, 11, 13), QTime(1, 38)));
-    QCOMPARE(end, QDateTime(QDate(2026, 11, 13), QTime(12, 42)));
+    QCOMPARE(start.toString("yyyy-MM-ddTHH:mm:ss"), expected.value("device_start").toString());
+    QCOMPARE(end.toString("yyyy-MM-ddTHH:mm:ss"), expected.value("device_end").toString());
 
     const QVector<Data::LogPoint> points = protocol.parseLogs(logs + ';' + ts, 2);
-    QVERIFY2(points.size() > 150, qPrintable(QString::number(points.size())));
-    QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(points.first().timestamp)), start);
-    const QDateTime last = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(points.last().timestamp));
-    QVERIFY2(last.date() == QDate(2026, 11, 13) && last.time() > QTime(10, 0),
-             qPrintable(last.toString("dd.MM.yyyy hh:mm")));
+    QCOMPARE(points.size(), expected.value("records").toInt());
 
-    // Full pipeline: LogRepository must expand each record's `amount` into that many
-    // points without overlapping the next record, ending at the device's 12:42 end.
     LogRepository repository;
-    repository.setLogData(points, -40, 50, 0, 0);
+    repository.setMeasureInterval(2);
+    repository.setLogData(points, 2, 25, 0, 0);
     const QVector<Data::LogPoint> reportData = repository.getReportLogData();
-    QVERIFY2(reportData.size() >= 300, qPrintable(QString::number(reportData.size())));
-    QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.first().timestamp)), start);
-    const QDateTime reportLast = QDateTime::fromSecsSinceEpoch(
-        static_cast<qint64>(reportData.last().timestamp));
-    QVERIFY2(reportLast >= QDateTime(QDate(2026, 11, 13), QTime(12, 30)),
-             qPrintable(reportLast.toString("dd.MM.yyyy hh:mm")));
-    QVERIFY2(reportLast <= end, qPrintable(reportLast.toString("dd.MM.yyyy hh:mm")));
 
-    // Same data against the real norm range (2..25 °C): the night spent >10 h above
-    // 25 °C, so the report must be able to see a non-zero violation duration (this
-    // drives "РЕЗУЛЬТАТ РЕГИСТРАЦИИ", which used to print НОРМА).
-    LogRepository scored;
-    scored.setLogData(points, 2, 25, 0, 0);
-    QVERIFY2(scored.getViolationMinutes() > 0,
-             qPrintable(QString::number(scored.getViolationMinutes())));
+    QCOMPARE(reportData.size(), expected.value("points").toInt());
+    QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.first().timestamp))
+                 .toString("yyyy-MM-ddTHH:mm:ss"),
+             expected.value("report_start").toString());
+    QCOMPARE(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.last().timestamp))
+                 .toString("yyyy-MM-ddTHH:mm:ss"),
+             expected.value("report_end").toString());
+
+    double minTemp = reportData.first().tempCIn;
+    double maxTemp = minTemp;
+    for (const auto &point : reportData) {
+        minTemp = std::min(minTemp, static_cast<double>(point.tempCIn));
+        maxTemp = std::max(maxTemp, static_cast<double>(point.tempCIn));
+    }
+    QVERIFY2(qAbs(minTemp - expected.value("temp_min").toDouble()) < 0.05,
+             qPrintable(QString::number(minTemp)));
+    QVERIFY2(qAbs(maxTemp - expected.value("temp_max").toDouble()) < 0.05,
+             qPrintable(QString::number(maxTemp)));
+    QCOMPARE(repository.getViolationMinutes(), qint64(expected.value("violation_minutes").toInt()));
+
+    // Real data -> real xlsx report (the same exporter the application uses).
+    SampleProvider provider;
+    provider.data = reportData;
+    provider.start = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.first().timestamp))
+                         .toString("dd.MM.yyyy hh:mm:ss");
+    provider.end = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(reportData.last().timestamp))
+                       .toString("dd.MM.yyyy hh:mm:ss");
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const QString xlsxPath = tempDir.filePath("si3k_real.xlsx");
+    ExportTableSi3k table(&provider);
+    table.setOutputPath(xlsxPath);
+    table.generateTable();
+    QVERIFY(QFile::exists(xlsxPath));
+
+    QXlsx::Document doc(xlsxPath);
+    int rows = 0;
+    for (int row = 6; row < 1000; ++row) {
+        // Stop at the first row that is not a measurement (header/footer rows have
+        // an empty temperature cell).
+        if (doc.read(row, 1).toString().isEmpty() || doc.read(row, 2).toString().isEmpty())
+            break;
+        ++rows;
+    }
+    QCOMPARE(rows, expected.value("report_rows").toInt());
+    QVERIFY(doc.read(3, 2).toString().contains(QStringLiteral("13.11.2026")));
+    QCOMPARE(doc.read(6, 1).toString(), QStringLiteral("13.11.26 01:38"));
+    QCOMPARE(doc.read(6 + rows - 1, 1).toString(), QStringLiteral("13.11.26 12:40"));
 }
 
 QTEST_GUILESS_MAIN(TestSi3kLogParse)

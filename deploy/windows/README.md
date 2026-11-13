@@ -8,7 +8,10 @@ needs next to the exe, then compiles `fs_service.iss` with Inno Setup into a sin
 `FSServiceSetup-<version>.exe` under `dist\`.
 
 **Release rule:** no installer for an untested build. `ctest` runs between build and
-packaging and a single failure aborts the script before staging starts.
+packaging (and again with `-L realdata`) and a single failure aborts the script before
+staging starts. The `realdata` tests parse committed captures from physical devices in
+`tests/data/`; they fail rather than skip when a sample is missing. Adding a device
+type or changing a parser/report without a real sample is not a releasable change.
 
 **Exact-version packaging:** the script resolves `fs_service-<VERSION>.exe`
 specifically and aborts if its `ProductVersion` differs from `VERSION`. Do not relax
